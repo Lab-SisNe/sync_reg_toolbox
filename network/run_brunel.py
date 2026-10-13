@@ -1,14 +1,16 @@
 from brian2 import *
 import numpy as np
 
-start_scope ( )
-seed (12345)
-
 
 def run_brunel(g=5.0,
                N=12500, eta=2.0, simtime=2*second,
                epsilon=0.1,
-               J=0.1*mV, D=1.5*ms):
+               J=0.1*mV, D=1.5*ms, n_seed = 12345):
+
+    seed(n_seed)
+
+    # Reset session
+    start_scope()
     
     NE = int(0.8*N)
     NI = N - NE
