@@ -1,8 +1,8 @@
 from brian2 import *
-import elephant
-import neo
-# from quantities import s, ms
-import quantities as pq
+import numpy as np
+
+start_scope ( )
+seed (12345)
 
 
 def run_brunel(g=5.0,
