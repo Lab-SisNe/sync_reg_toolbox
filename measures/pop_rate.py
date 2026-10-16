@@ -1,0 +1,54 @@
+# Returns the binned population firing rate
+
+import numpy as np
+from brian2 import second
+
+
+def binned_rate_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end):
+    """Binned population rate r(t_m; Delta t) (eq. 1.25), in Hz, of the
+    cells in a SpikeMonitor.
+
+    bin_size : bin width Delta t (seconds)
+
+    [t_start, t_end) (seconds) is divided into consecutive bins
+    [t_m, t_m + bin_size), with t_m = t_start + m * bin_size; an incomplete
+    last bin is discarded. Returns (t_m, r), where t_m are the bin starts.
+    """
+    if t_end <= t_start:
+        raise ValueError("t_end must be greater than t_start")
+    n_bins = int(np.floor((t_end - t_start) / bin_size))
+    if n_bins < 1:
+        raise ValueError("bin_size is larger than [t_start, t_end)")
+    t_m = t_start + np.arange(n_bins) * bin_size
+
+    # bin index m of every spike, i.e. t_m <= t_ik < t_m + bin_size.
+    # Spikes that fall exactly on a bin edge can give e.g. 2.9999999999999996
+    # instead of 3 because of float rounding, so round before taking floor.
+    t = np.asarray(spike_monitor.t / second)
+    m = np.floor(np.round((t - t_start) / bin_size, 6)).astype(int)
+    m = m[(m >= 0) & (m < n_bins)]
+
+    # total number of spikes of the population in each bin
+    counts = np.bincount(m, minlength=n_bins)
+
+    r = counts / (n_neurons * bin_size)
+    return t_m, r
+
+
+def binned_rate(result, bin_size, t_start=0.0, t_end=None):
+    """Binned population rate (Hz) of each population, from the dict
+    returned by run_brunel.
+
+    bin_size : bin width (seconds)
+
+    t_end defaults to the end of the simulation (from the rate monitor).
+    Returns (t_m, r_E, r_I).
+    """
+    if t_end is None:
+        rm = result['rateE']
+        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
+    t_m, r_E = binned_rate_monitor(result['spE'], result['NE'], bin_size,
+                                   t_start, t_end)
+    _, r_I = binned_rate_monitor(result['spI'], result['NI'], bin_size,
+                                 t_start, t_end)
+    return t_m, r_E, r_I
