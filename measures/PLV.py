@@ -70,13 +70,13 @@ transient; t_end defaults to the end of the simulation.
 freq_band must bracket the population rhythm, and it is required for the
 spike PLV. Find the rhythm in the power spectrum of the population signal:
 
-    from scipy.signal import welch
     from measures.PLV import population_signal
+    from measures.PSD import psd
 
     y, dt = population_signal(result)
     y = y[int(0.2 / dt):]                      # drop the transient
-    f, power = welch(y - y.mean(), fs=1 / dt, nperseg=4096)
-    print(f[np.argmax(power[1:]) + 1])         # ~100 Hz for the defaults
+    f, S = psd(y, dt, segment_length=0.4)      # Welch, 2.5 Hz resolution
+    print(f[np.argmax(S)])                     # ~100 Hz for the defaults
 
 and take a band around the peak, e.g. (80, 140). With freq_band=None the
 signal is not filtered, only its mean is removed; the phase of a broadband

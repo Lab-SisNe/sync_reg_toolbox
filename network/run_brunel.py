@@ -63,4 +63,5 @@ def run_brunel(g=5.0,
     run(simtime)
 
     return dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
-                NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext)
+                NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext,
+                S_E=S_E, S_I=S_I, J=J, D=D)
