@@ -2,16 +2,46 @@ from brian2 import *
 import numpy as np
 
 
+# (g, eta) of the four regimes of Brunel (2000), Fig. 8:
+# synchronous regular, synchronous irregular (fast and slow oscillations),
+# and asynchronous irregular
+REGIMES = {'SR': dict(g=3.0, eta=2.0),
+           'SI_fast': dict(g=6.0, eta=4.0),
+           'AI': dict(g=5.0, eta=2.0),
+           'SI_slow': dict(g=4.5, eta=0.9)}
+
+
 def run_brunel(g=5.0,
                N=12500, eta=2.0, simtime=2*second,
                epsilon=0.1,
-               J=0.1*mV, D=1.5*ms, n_seed = 12345):
+               J=0.1*mV, D=1.5*ms, n_seed = 12345,
+               synapse='delta', tau_syn_E=2*ms, tau_syn_I=2*ms):
+    """Brunel (2000) network of LIF neurons.
+
+    synapse : 'delta'       each input spike makes v jump by J (or -g*J)
+                            after the delay D (original model)
+              'exponential' each input spike starts a postsynaptic current
+                            that decays with time constant tau_syn_E
+                            (excitatory) or tau_syn_I (inhibitory)
+                            (current-based synapses)
+
+    The exponential currents are normalized so that one input spike moves
+    v by the same total amount as the delta jump (J, or -g*J): the jump of
+    the current is J*tau_m/tau_syn_E (or g*J*tau_m/tau_syn_I), so the mean
+    input, and nu_thr, are the same for both synapses, and tau_syn -> 0
+    recovers the delta model. The external Poisson input is excitatory and
+    goes through the same kind of synapse (tau_syn_E).
+
+    The regimes of Brunel (2000) are obtained with run_brunel(**REGIMES[name]).
+    """
+    if synapse not in ('delta', 'exponential'):
+        raise ValueError("synapse must be 'delta' or 'exponential'")
 
     seed(n_seed)
 
     # Reset session
     start_scope()
-    
+
     NE = int(0.8*N)
     NI = N - NE
     CE = int(epsilon*NE)
@@ -22,9 +52,26 @@ def run_brunel(g=5.0,
     V_r = 10*mV
     V_th = 20*mV
 
-    eqs = '''
-    dv/dt = -(v - V_L)/tau_m : volt (unless refractory)
-    '''
+    if synapse == 'delta':
+        eqs = '''
+        dv/dt = -(v - V_L)/tau_m : volt (unless refractory)
+        '''
+        on_pre_E = 'v_post += J'
+        on_pre_I = 'v_post -= g*J'
+        ext_target, ext_weight = 'v', J
+    else:
+        # I_E and I_I are the recurrent currents, I_ext the external one,
+        # all in units of voltage (current times membrane resistance)
+        eqs = '''
+        dv/dt = (-(v - V_L) + I_E + I_I + I_ext)/tau_m : volt (unless refractory)
+        dI_E/dt = -I_E/tau_syn_E : volt
+        dI_I/dt = -I_I/tau_syn_I : volt
+        dI_ext/dt = -I_ext/tau_syn_E : volt
+        '''
+        on_pre_E = 'I_E_post += J*tau_m/tau_syn_E'
+        on_pre_I = 'I_I_post -= g*J*tau_m/tau_syn_I'
+        ext_target, ext_weight = 'I_ext', J*tau_m/tau_syn_E
+
     G = NeuronGroup(N,
                     eqs,
                     threshold='v >= V_th',
@@ -36,24 +83,25 @@ def run_brunel(g=5.0,
     I = G[NE:]
 
     S_E = Synapses(E, G,
-                   on_pre='v_post += J',
+                   on_pre=on_pre_E,
                    delay=D)
     S_E.connect(p=epsilon)
     S_I = Synapses(I, G,
-                   on_pre='v_post -= g*J',
+                   on_pre=on_pre_I,
                    delay=D)
     S_I.connect(p=epsilon)
 
     # Threshold external rate for delta-like voltage jumps.
     # For the canonical Brunel parameterization, each neuron
     # receives CE external excitatory afferents of weight J.
+    # (Also valid for exponential synapses: same total input per spike.)
     nu_thr = (V_th - V_L)/(J*CE*tau_m)
     nu_ext = eta*nu_thr
 
     P = PoissonInput(G,
-                     'v', N=CE,
+                     ext_target, N=CE,
                      rate=nu_ext,
-                     weight=J)
+                     weight=ext_weight)
 
     spE = SpikeMonitor(E)
     spI = SpikeMonitor(I)
@@ -64,4 +112,6 @@ def run_brunel(g=5.0,
 
     return dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
                 NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext,
-                S_E=S_E, S_I=S_I, J=J, D=D)
+                S_E=S_E, S_I=S_I, J=J, D=D,
+                synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
+                tau_m=tau_m)

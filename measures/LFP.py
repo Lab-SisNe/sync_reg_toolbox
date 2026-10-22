@@ -1,28 +1,81 @@
-# Returns an LFP proxy of the network: the weighted average of the
-# excitatory and inhibitory synaptic currents into a sample of neurons, or
-# the population rate smoothed with a Gaussian kernel
+# Returns LFP proxies of the network: the E and I population spike trains
+# filtered by exponential kernels (phenomenological proxy), the weighted
+# average of the synaptic currents into a sample of neurons, or the
+# population rate smoothed with a Gaussian kernel
 
 """
 LFP proxy - user tutorial
 =========================
 
-Synaptic-current proxy (main definition):
+Phenomenological proxy (filtered population spike trains)
+---------------------------------------------------------
+The normalized population spike train of population X in {E, I},
+
+    s_X(t) = 1/N_X sum_{j in X} sum_k delta(t - t_j^k),
+
+is convolved with a causal exponential kernel of unit area,
+
+    k_X(t) = (1/tau_X) exp(-t/tau_X) Theta(t),
+
+giving the filtered population activity (in Hz, same mean as the rate)
+
+    S_X(t) = (s_X * k_X)(t) = 1/N_X sum_{j in X} sum_k k_X(t - t_j^k),
+
+and the proxy is
+
+    L(t) = w_E S_E(t) + w_I S_I(t).
+
+tau_E, tau_I, w_E and w_I are user-defined and must be reported. Example
+values (illustrative, not biophysically calibrated): tau_E = 5 ms,
+tau_I = 10 ms, w_E = 1, w_I = 0.5. These are the defaults of
+phenomenological_lfp. This proxy only uses the spikes, so it works for any
+run of the network (delta or exponential synapses).
+
+    from network.run_brunel import run_brunel, REGIMES
+    from measures.LFP import phenomenological_lfp
+
+    result = run_brunel(**REGIMES['SI_fast'])
+    L, S_E, S_I, dt = phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3,
+                                           w_E=1.0, w_I=0.5)
+
+For any spike monitor, filtered_population_activity(spike_monitor,
+n_neurons, tau, dt, t_end) returns S_X alone.
+
+
+Synaptic-current proxy
+----------------------
 
     L(t) = 1/N_s sum_{i=1}^{N_s} [ w_E I_{E,i}(t) + w_I I_{I,i}(t) ]
 
 over a random sample of N_s neurons of the network.
 
-Synaptic currents in the Brunel model: synapses are delta pulses (each
-presynaptic spike makes v jump by J, or by -g J for inhibition, after the
-delay D), so the current into neuron i is a train of pulses
+Synaptic currents in the Brunel model depend on run_brunel(synapse=...).
+Currents are expressed by their effect on the membrane potential, in mV/ms
+(the current term of dv/dt).
 
-    I_{E,i}(t) =  J   sum_k delta(t - t_k - D)   over its E inputs,
-    I_{I,i}(t) = -g J sum_k delta(t - t_k - D)   over its I inputs.
+- synapse='delta' (default): each presynaptic spike makes v jump by J, or
+  by -g J for inhibition, after the delay D, so the current into neuron i
+  is a train of pulses
 
-Binned at the simulation step dt this is J x (input spikes arriving in the
-step) / dt, in mV/ms. The currents are rebuilt exactly from the recorded
-spikes and the connectivity, so the simulation itself is unchanged. The
-external Poisson drive is not included: it is not recorded, and it is
+      I_{E,i}(t) =  J   sum_k delta(t - t_k - D)   over its E inputs,
+      I_{I,i}(t) = -g J sum_k delta(t - t_k - D)   over its I inputs.
+
+  Binned at the simulation step dt this is J x (input spikes arriving in
+  the step) / dt.
+
+- synapse='exponential': each presynaptic spike starts a current that
+  decays with time constant tau_syn_E (E inputs) or tau_syn_I (I inputs),
+  normalized to the same total effect on v (J, or -g J):
+
+      I_{E,i}(t) =  (J / tau_syn_E)   sum_k exp(-(t - t_k - D) / tau_syn_E)
+      I_{I,i}(t) = -(g J / tau_syn_I) sum_k exp(-(t - t_k - D) / tau_syn_I)
+
+  for t > t_k + D. This equals I_E / tau_m and I_I / tau_m of the network
+  equations.
+
+In both cases the currents are rebuilt exactly from the recorded spikes and
+the connectivity, so the simulation itself is unchanged and no currents
+need to be recorded. The external Poisson drive is not included: it is
 independent across neurons (it adds a constant mean and noise that
 averages out over the sample).
 
@@ -41,7 +94,8 @@ Usage
     from network.run_brunel import run_brunel
     from measures.LFP import lfp_proxy, lfp_rate_proxy, synaptic_currents
 
-    result = run_brunel()
+    result = run_brunel()      # or run_brunel(synapse='exponential',
+                               #               tau_syn_E=2*ms, tau_syn_I=5*ms)
 
     L, dt = lfp_proxy(result, n_sample=1000, seed=0)       # w_E = w_I = 1
     L_abs, dt = lfp_proxy(result, w_E=1, w_I=-1, n_sample=1000, seed=0)
@@ -67,6 +121,42 @@ the initial transient (e.g. t < 0.2 s) before analysing L(t).
 import numpy as np
 from brian2 import Hz, mV, second
 from scipy.ndimage import gaussian_filter1d
+from scipy.signal import lfilter
+
+
+def filtered_population_activity(spike_monitor, n_neurons, tau, dt, t_end):
+    """S_X(t) = 1/N_X sum_j sum_k k_X(t - t_j^k), with the unit-area kernel
+    k_X(t) = exp(-t/tau) / tau for t >= 0, sampled at t = 0, dt, 2 dt, ...
+    up to t_end (seconds). tau in seconds; S_X in Hz.
+
+    Exact at the sample times: a spike at t_s contributes
+    exp(-(t - t_s)/tau) / tau to every sample t >= t_s.
+    """
+    n_steps = int(round(t_end / dt))
+    t = np.asarray(spike_monitor.t / second)
+    # first sample at or after each spike (rounding guards spikes on the grid)
+    k = np.ceil(np.round(t / dt, 6)).astype(int)
+    keep = k < n_steps
+    weight = np.exp(-(k[keep] * dt - t[keep]) / tau)
+    jumps = np.bincount(k[keep], weights=weight, minlength=n_steps)
+    # S[k] = exp(-dt/tau) S[k-1] + jumps[k] / (N tau)
+    return lfilter([1], [1, -np.exp(-dt / tau)], jumps / (n_neurons * tau))
+
+
+def phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3, w_E=1.0, w_I=0.5):
+    """L(t) = w_E S_E(t) + w_I S_I(t), with S_E and S_I the E and I
+    population spike trains filtered by exponential kernels with time
+    constants tau_E and tau_I (seconds), from the dict returned by
+    run_brunel. Returns (L, S_E, S_I, dt), sampled every dt (the
+    simulation step) from t = 0, in Hz.
+    """
+    dt = float(result['rateE'].clock.dt / second)
+    t_end = len(result['rateE'].t) * dt
+    S_E = filtered_population_activity(result['spE'], result['NE'], tau_E,
+                                       dt, t_end)
+    S_I = filtered_population_activity(result['spI'], result['NI'], tau_I,
+                                       dt, t_end)
+    return w_E * S_E + w_I * S_I, S_E, S_I, dt
 
 
 def arriving_input(spike_monitor, synapses, targets, delay, dt, n_steps):
@@ -112,11 +202,20 @@ def synaptic_currents(result, n_sample=1000, seed=None):
                          n_steps)
     n_I = arriving_input(result['spI'], result['S_I'], targets, delay, dt,
                          n_steps)
-    # pulse of J (mV) per arriving spike, spread over one step (ms)
     dt_ms = dt * 1e3
-    I_E = J * n_E / dt_ms / len(targets)
-    I_I = -result['g'] * J * n_I / dt_ms / len(targets)
-    return I_E, I_I, dt
+    if result.get('synapse', 'delta') == 'delta':
+        # pulse of J (mV) per arriving spike, spread over one step (ms)
+        I_E = J * n_E / dt_ms
+        I_I = -result['g'] * J * n_I / dt_ms
+    else:
+        # each arriving spike adds J / tau, then the current decays by
+        # exp(-dt / tau) per step: I[k] = decay * I[k-1] + jump[k]
+        tau_E = float(result['tau_syn_E'] / second) * 1e3       # ms
+        tau_I = float(result['tau_syn_I'] / second) * 1e3
+        I_E = lfilter([1], [1, -np.exp(-dt_ms / tau_E)], J * n_E / tau_E)
+        I_I = lfilter([1], [1, -np.exp(-dt_ms / tau_I)],
+                      -result['g'] * J * n_I / tau_I)
+    return I_E / len(targets), I_I / len(targets), dt
 
 
 def lfp_proxy(result, w_E=1.0, w_I=1.0, n_sample=1000, seed=None):
