@@ -105,7 +105,8 @@ NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | CV of interspike intervals | `ISI_CV.py` | `isi_cv`, `isi_cv_monitor` |
 | | Local coefficient of variation CV₂ | `CV2.py` | `cv2`, `cv2_monitor` |
 | | Local variation L_V | `LV.py` | `lv`, `lv_monitor` |
-| (ii) pairwise | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor` |
+| (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_monitor`, `cross_correlogram_pair` |
+| | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_monitor`, `sttc_pair` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_monitor`, `victor_purpura_pair` |
 | | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_monitor`, `van_rossum_pair` |
@@ -128,7 +129,6 @@ the network as a single population.
 ### Not implemented yet
 
 - (i) Fano factor F(w)
-- (ii) Cross-correlation function / cross-correlogram R_ij(τ)
 - (iv) Synchrony index χ (normalized population variance)
 - Optional recording of membrane potentials in `run_brunel` (needed for χ
   computed from membrane potentials)
@@ -143,15 +143,15 @@ micromamba run -p ./.micromamba python tests/test_plv.py        # spike and cont
 micromamba run -p ./.micromamba python tests/test_coherence.py  # coherence
 micromamba run -p ./.micromamba python tests/test_psd.py        # Welch vs multitaper, f_peak
 micromamba run -p ./.micromamba python tests/test_autocovariance.py   # autocovariance, period
+micromamba run -p ./.micromamba python tests/test_cross_correlation.py  # cross-correlograms
 micromamba run -p ./.micromamba python tests/test_spike_distances.py  # VP, van Rossum, ISI-, SPIKE-distance
 micromamba run -p ./.micromamba python tests/lfp_proxy.py       # LFP proxy in the four regimes
 micromamba run -p ./.micromamba python tests/lfp_proxy.py SI_fast   # one regime
 ```
 
-Each network simulation takes about a minute. In `test_plv.py`,
-`test_coherence.py`, `test_psd.py`, `test_autocovariance.py` and
-`test_spike_distances.py`, set
-`RUN_NETWORK = False` at the top to run only the synthetic examples.
+Each network simulation takes about a minute. In every script except
+`lfp_proxy.py`, set `RUN_NETWORK = False` at the top to run only the
+synthetic examples.
 `test_spike_distances.py` also compares the ISI- and SPIKE-distances with
 [PySpike](https://github.com/mariomulansky/PySpike) when it is installed
 (it is optional and not needed otherwise).
