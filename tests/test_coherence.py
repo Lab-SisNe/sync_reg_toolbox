@@ -1,155 +1,122 @@
-# Simple examples of measures/coherence.py with known answers, and a figure
-# with each pair of signals next to their coherence.
+# Tests of measures/coherence.py on cases with known answers.
 #
 # Run from the repository root:
 #   python tests/test_coherence.py
 
-import os
-import sys
-from types import SimpleNamespace
-
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal
-from brian2 import Hz, second
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+from helpers import COLORS, legend, panels, save, style
+from measures.coherence import coherence, cross_spectrum
+from measures.PLV import plv_signal_pair
 
-from measures.coherence import coherence
-
-RUN_NETWORK = True          # set to False to skip the Brunel simulation
-
-DT = 1e-3                   # s, sampling step of the example signals
-T = 100.0                   # s, duration
-SEG = 0.5                   # s, Welch segment length (2 Hz resolution)
-K = int(2 * T / SEG) - 1    # number of segments (50% overlap)
-
-t = np.arange(0, T, DT)
 rng = np.random.default_rng(0)
+DT = 1e-3                   # s
+T = 100.0                   # s
+SEG = 0.5                   # s, Welch segments: 2 Hz resolution
+n = int(T / DT)
+t = np.arange(n) * DT
 
 
 # --- 1. Same result as scipy.signal.coherence -----------------------------
 
-x = rng.standard_normal(t.size)
-y = x + rng.standard_normal(t.size)
+x = rng.standard_normal(n)
+y = x + rng.standard_normal(n)
 f, C = coherence(x, y, DT, SEG)
 assert np.allclose(C, scipy.signal.coherence(x, y, fs=1 / DT,
                                              nperseg=int(SEG / DT))[1])
 
 
-# --- 2. Shared component plus independent noise: C = 1/4 ------------------
+# --- 2. Shared component plus noise: C = 1/4 ------------------------------
 
-# x = s + n_x, y = s + n_y, all white with equal variance:
-# C = var(s)^2 / (var(s) + var(n))^2 = 1/4 at every frequency
-s = rng.standard_normal(t.size)
-x_shared = s + rng.standard_normal(t.size)
-y_shared = s + rng.standard_normal(t.size)
-f, C_shared = coherence(x_shared, y_shared, DT, SEG)
+# x = s + n_x, y = s + n_y, equal variances: C = var(s)^2 / (var(s) + var(n))^2
+s = rng.standard_normal(n)
+f, C_shared = coherence(s + rng.standard_normal(n), s + rng.standard_normal(n),
+                        DT, SEG)
 print(f"shared + noise: mean C = {C_shared.mean():.3f} (expected 0.25)")
 assert abs(C_shared.mean() - 0.25) < 0.02
 
 
-# --- 3. Scaled and delayed copy: C = 1 (amplitude and lag do not matter) --
+# --- 3. Scaled and delayed copy: C = 1, phase of S_xy = -2 pi f d ---------
 
-x_copy = rng.standard_normal(t.size)
-y_copy = 3 * np.roll(x_copy, 5)              # 3 times larger, 5 ms later
-f, C_copy = coherence(x_copy, y_copy, DT, SEG)
-print(f"scaled delayed copy: median C = {np.median(C_copy):.3f} "
-      f"(expected ~1)")
+x = rng.standard_normal(n)
+d = 5                                              # samples (5 ms)
+y = 3 * np.roll(x, d)
+f, C_copy = coherence(x, y, DT, SEG)
+f, S_xy = cross_spectrum(x, y, DT, SEG)
+low = (f > 0) & (f < 50)
 assert np.median(C_copy) > 0.95
+assert np.allclose(np.angle(S_xy[low]), -2 * np.pi * f[low] * d * DT, atol=0.05)
 
 
-# --- 4. Independent signals: C ~ 1/K (finite-sample bias), not 0 ----------
+# --- 4. Independent signals: C ~ 1/K, not 0 -------------------------------
 
-x_ind = rng.standard_normal(t.size)
-y_ind = rng.standard_normal(t.size)
-f, C_ind = coherence(x_ind, y_ind, DT, SEG)
-print(f"independent: mean C = {C_ind.mean():.4f} (1/K = {1 / K:.4f})")
-assert C_ind.mean() < 3 / K
+segments = np.array([0.05, 0.1, 0.25, 0.5, 1, 2])
+K = 2 * T / segments - 1                           # 50% overlap
+# mean over frequencies (without 0 Hz and Nyquist) and 3 realizations; the
+# 50% overlap makes the segments not fully independent, so C is ~1/K
+bias = [np.mean([coherence(rng.standard_normal(n), rng.standard_normal(n), DT,
+                           seg)[1][1:-1].mean() for _ in range(3)])
+        for seg in segments]
+print("independent: mean C x K =", np.round(np.array(bias) * K, 2))
+assert np.allclose(np.array(bias) * K, 1, atol=0.3)
 
 
-# --- 5. Brunel network ---------------------------------------------------
+# --- 5. Coherence vs PLV: locked phases, independent amplitudes ----------
 
-if RUN_NETWORK:
-    from measures.LFP import filtered_population_activity, phenomenological_lfp
-    from network.run_brunel import run_brunel
-
-    result = run_brunel()
-    k0 = int(0.2 / 1e-4)                    # drop the 0.2 s transient
-
-    # (a) proxy L(t) vs E population rate. L is a linear filter of the E
-    # (and I) rate, so C is close to 1 at all frequencies by construction
-    L, S_E, S_I, dt_net = phenomenological_lfp(result)  # tau 5/10 ms, w 1/0.5
-    rate_E = np.asarray(result['rateE'].rate / Hz)
-    f_net, C_rate = coherence(L[k0:], rate_E[k0:], dt_net, segment_length=0.1)
-    print(f"Brunel, L vs E rate: median C = {np.median(C_rate):.2f}")
-
-    # (b) two "areas": filtered spikes (tau = 5 ms) of two disjoint halves
-    # of the E population. Coherent only where they share fluctuations
-    ids = np.asarray(result['spE'].i)
-    ts = np.asarray(result['spE'].t / second)
-    half = result['NE'] // 2
-    t_end = len(L) * dt_net
-    S_a = filtered_population_activity(
-        SimpleNamespace(t=ts[ids < half] * second), half, 5e-3, dt_net, t_end)
-    S_b = filtered_population_activity(
-        SimpleNamespace(t=ts[ids >= half] * second), half, 5e-3, dt_net, t_end)
-    f_net, C_halves = coherence(S_a[k0:], S_b[k0:], dt_net, segment_length=0.1)
-    print(f"Brunel, two halves: C = "
-          f"{C_halves[np.argmin(abs(f_net - 100))]:.2f} at 100 Hz, "
-          f"{C_halves[np.argmin(abs(f_net - 400))]:.2f} at 400 Hz")
-    assert np.all((C_halves >= 0) & (C_halves <= 1 + 1e-12))
+# 40 Hz with a fixed 1 rad lag; amplitudes constant over 2 s epochs and
+# drawn independently for x and y (or equal). The PLV ignores amplitudes
+# (~1 in both cases); the coherence at 40 Hz is (sum a b)^2 / (sum a^2 sum b^2)
+epochs = int(T / 2)
+a_x = rng.uniform(0.2, 2, epochs)
+cases = {'same amplitudes': a_x, 'independent amplitudes':
+         rng.uniform(0.2, 2, epochs)}
+plv_vs_coh = {}
+for name, a_y in cases.items():
+    x = np.repeat(a_x, n // epochs) * np.sin(2 * np.pi * 40 * t)
+    y = np.repeat(a_y, n // epochs) * np.sin(2 * np.pi * 40 * t + 1.0)
+    x += 0.05 * rng.standard_normal(n)
+    y += 0.05 * rng.standard_normal(n)
+    f, C = coherence(x, y, DT, SEG)
+    c40 = C[np.argmin(np.abs(f - 40))]
+    plv = plv_signal_pair(x, y, 1 / DT, (30, 50))
+    expected = np.sum(a_x * a_y) ** 2 / (np.sum(a_x ** 2) * np.sum(a_y ** 2))
+    plv_vs_coh[name] = (plv, c40, expected)
+    print(f"{name:22s}: PLV = {plv:.3f}, C(40 Hz) = {c40:.3f} "
+          f"(expected {expected:.3f})")
+    assert plv > 0.98 and abs(c40 - expected) < 0.05
 
 
 # --- Figure ---------------------------------------------------------------
 
-def plot_pair(ax, x, y, dt, title, window=0.1):
-    n = int(window / dt)
-    ts = np.arange(n) * dt * 1e3
-    ax.plot(ts, x[:n], label='x')
-    ax.plot(ts, y[:n] - 2 * np.std(y[:n]) - 2 * np.std(x[:n]), label='y')
-    ax.set_title(title, loc='left')
-    ax.set_yticks([])
-    ax.set_xlabel('time (ms)')
-    ax.legend(loc='upper right', fontsize=8)
+fig, ax = panels(3)
+keep = f <= 200
+ax[0].plot(f[keep], C_shared[keep], color='k', lw=0.8, label='measured')
+ax[0].axhline(0.25, color='C3', ls='--', lw=1, label='theory 1/4')
+ax[0].set_ylim(0, 1)
+ax[0].set_xlabel('f (Hz)')
+ax[0].set_ylabel(r'$C_{xy}(f)$')
+ax[0].set_title('shared signal + noise')
+legend(ax[0])
 
+ax[1].loglog(K, 1 / K, color='C3', lw=1, label='1/K')
+ax[1].loglog(K, bias, 'o', color='k', markersize=3, label='measured')
+ax[1].set_xlabel('number of segments K')
+ax[1].set_ylabel(r'mean $C_{xy}$')
+ax[1].set_title('independent signals')
+legend(ax[1])
 
-def plot_coherence(ax, f, C, expected=None, f_max=500):
-    keep = f <= f_max
-    ax.plot(f[keep], C[keep], color='k')
-    if expected is not None:
-        ax.axhline(expected, color='tab:red', ls='--', label='expected')
-        ax.legend(loc='upper right', fontsize=8)
-    ax.set_ylim(0, 1.05)
-    ax.set_title('coherence $C_{xy}(f)$', loc='left')
-    ax.set_xlabel('frequency (Hz)')
+x_pos = np.arange(2)
+ax[2].bar(x_pos - 0.2, [v[0] for v in plv_vs_coh.values()], width=0.4,
+          color=COLORS[0], label='PLV')
+ax[2].bar(x_pos + 0.2, [v[1] for v in plv_vs_coh.values()], width=0.4,
+          color='k', label='C(40 Hz)')
+ax[2].plot(x_pos + 0.2, [v[2] for v in plv_vs_coh.values()], '_', color='C3',
+           markersize=12, mew=2, label='theory')
+ax[2].set_xticks(x_pos, ['same', 'indep.'])
+ax[2].set_xlabel('amplitudes')
+ax[2].set_title('locked phases')
+legend(ax[2])
 
-
-rows = 5 if RUN_NETWORK else 3
-fig, axes = plt.subplots(rows, 2, figsize=(11, 2.4 * rows),
-                         gridspec_kw=dict(width_ratios=[2, 1]))
-plot_pair(axes[0, 0], x_shared, y_shared, DT, 'Shared signal + noise')
-plot_coherence(axes[0, 1], f, C_shared, 0.25)
-plot_pair(axes[1, 0], x_copy, y_copy, DT, 'y = 3 x(t − 5 ms)')
-plot_coherence(axes[1, 1], f, C_copy, 1)
-plot_pair(axes[2, 0], x_ind, y_ind, DT, 'Independent signals')
-plot_coherence(axes[2, 1], f, C_ind, 1 / K)
-if RUN_NETWORK:
-    show = slice(k0, k0 + int(0.05 / dt_net))
-    plot_pair(axes[3, 0], L[show], rate_E[show], dt_net,
-              'Brunel: proxy L(t) (x) vs E rate (y), ≈1 by construction',
-              window=0.05)
-    plot_coherence(axes[3, 1], f_net, C_rate)
-    plot_pair(axes[4, 0], S_a[show], S_b[show], dt_net,
-              'Brunel: filtered spikes of two disjoint halves of E',
-              window=0.05)
-    plot_coherence(axes[4, 1], f_net, C_halves)
-
-fig.tight_layout()
-out = os.path.join(ROOT, 'tests', 'output', 'coherence_tests.png')
-os.makedirs(os.path.dirname(out), exist_ok=True)
-fig.savefig(out, dpi=150)
-print(f"all checks passed, figure saved to {out}")
+style(ax)
+save(fig, 'test_coherence')

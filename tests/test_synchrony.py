@@ -1,61 +1,39 @@
-# Simple examples of measures/synchrony.py on well-known cases with known
-# answers, and a figure of the synchrony index chi against the kernel width
-# h for each case and for the regimes of the Brunel network.
+# Tests of measures/synchrony.py on well-known cases with known answers.
 #
-# What the cases show: with sigma the spike-time jitter and P the period of
-# the population rhythm, chi is meaningful for sigma << h << P. There,
-# chi^2 ~ nu / f_pop, the fraction of population cycles in which a cell
-# fires (nu its rate, f_pop = 1/P), plus 1/N for N independent cells:
+# With sigma the spike-time jitter and P the period of the population
+# rhythm, chi is meaningful for sigma << h << P. There, chi^2 ~ nu / f_pop,
+# the fraction of population cycles in which a cell fires, plus 1/N:
 #   - independent or asynchronous cells          chi ~ 1/sqrt(N)
 #   - one cluster, every cell in every cycle      chi ~ 1
 #   - every cell in a fraction p of the cycles    chi ~ sqrt(p)
 #   - k clusters firing in turn                   chi ~ 1/sqrt(k)
-# So a strongly synchronous network can have a low chi when its cells skip
-# cycles (sparse synchrony) or split into clusters.
 #
 # Run from the repository root:
 #   python tests/test_synchrony.py
 
-import os
-import sys
-from types import SimpleNamespace
-
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-from brian2 import second
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-
+from helpers import fake_result, legend, on_grid, poisson, raster, save, \
+    spike_monitor, style
 from measures.synchrony import synchrony_index, synchrony_index_monitor, \
     synchrony_index_signals
 
-RUN_NETWORK = True          # set to False to skip the Brunel simulations
-
-DT = 1e-4                   # s, time step of the example spike trains
-T = 5.0                     # s, duration
+rng = np.random.default_rng(0)
+T = 5.0                     # s
 N = 200                     # cells
 F = 20.0                    # Hz, population rhythm of the synchronous cases
-JITTER = 0.2e-3             # s, spike-time jitter around each cycle
+JITTER = 0.2e-3             # s
 P_SPARSE = 0.25             # fraction of cycles joined in the sparse case
-H = [0.2e-3, 0.5e-3, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3, 50e-3]   # s, kernels
-rng = np.random.default_rng(0)
-
-
-def spike_monitor(trains):
-    """Turn a list of spike-time arrays (s) into an object like a Brian
-    SpikeMonitor (.i, .t and the time step .clock.dt)."""
-    trains = [np.round(np.sort(ts[(ts >= 0) & (ts < T)]) / DT) * DT
-              for ts in trains]
-    i = np.concatenate([np.full(len(ts), n) for n, ts in enumerate(trains)])
-    return SimpleNamespace(i=i, t=np.concatenate(trains) * second,
-                           clock=SimpleNamespace(dt=DT * second))
+H = np.array([0.2, 0.5, 1, 2, 5, 10, 20, 50]) * 1e-3     # s
 
 
 def jittered(times):
     return times + JITTER * rng.standard_normal(times.size)
+
+
+def cells_of(trains):
+    return spike_monitor([on_grid(ts[(ts >= 0) & (ts < T)]) for ts in trains])
 
 
 # --- 1. Continuous signals: chi = 1 if identical, 1/sqrt(N) if independent
@@ -63,123 +41,82 @@ def jittered(times):
 s = rng.standard_normal(5000)
 assert np.isclose(synchrony_index_signals(np.tile(s, (50, 1))), 1)
 chi_ind = synchrony_index_signals(rng.standard_normal((100, 5000)))
-print(f"100 independent signals: chi = {chi_ind:.3f} (1/sqrt(N) = 0.100)")
 assert abs(chi_ind - 0.1) < 0.01
+# shared signal plus independent noise: chi^2 = (a + b/N) / (a + b)
+u = s + np.sqrt(3) * rng.standard_normal((100, 5000))
+assert abs(synchrony_index_signals(u) ** 2 - (1 + 3 / 100) / 4) < 0.02
+
+result = fake_result([on_grid(poisson(20, 2, rng)) for _ in range(20)],
+                     [on_grid(poisson(20, 2, rng)) for _ in range(20)], 2.0)
+chi_E, chi_I = synchrony_index(result, 2e-3)
+assert 0 < chi_E < 1 and 0 < chi_I < 1
 
 
-# --- 2. Well-known spiking cases ------------------------------------------
+# --- 2. Cells keeping each shared Poisson event with probability p --------
+
+# exact for any kernel: chi^2 = p + (1 - p) / N
+common = poisson(50, T, rng)
+for p in [0.05, 0.2, 0.5, 1.0]:
+    cells = cells_of([common[rng.random(common.size) < p] for _ in range(100)])
+    chi2 = synchrony_index_monitor(cells, 100, 2e-3, 0, T) ** 2
+    print(f"shared events kept with p = {p:4.2f}: chi^2 = {chi2:.3f} "
+          f"(theory {p + (1 - p) / 100:.3f})")
+    assert abs(chi2 - (p + (1 - p) / 100)) < 0.02
+
+
+# --- 3. Well-known cases --------------------------------------------------
 
 cycles = np.arange(0.5 / F, T, 1 / F)          # times of the population rhythm
 cases = [
-    ('Independent Poisson cells (20 Hz)',
-     [rng.uniform(0, T, rng.poisson(20 * T)) for _ in range(N)],
-     1 / np.sqrt(N)),
-    ('Regular cells, random phases (asynchronous regular)',
+    ('independent\nPoisson',
+     [poisson(20, T, rng) for _ in range(N)], 1 / np.sqrt(N)),
+    ('regular,\nrandom phases',
      [jittered(np.arange(rng.uniform(0, 1 / F), T, 1 / F)) for _ in range(N)],
      1 / np.sqrt(N)),
-    ('One cluster: every cell fires in every cycle',
-     [jittered(cycles) for _ in range(N)],
-     1.0),
-    (f'Sparse: each cell fires in {P_SPARSE:.0%} of the cycles',
+    ('one cluster,\nevery cycle',
+     [jittered(cycles) for _ in range(N)], 1.0),
+    (f'sparse: {P_SPARSE:.0%}\nof the cycles',
      [jittered(cycles[rng.random(cycles.size) < P_SPARSE]) for _ in range(N)],
      np.sqrt(P_SPARSE + (1 - P_SPARSE) / N)),
-    ('Two clusters firing in antiphase',
+    ('two clusters\nin antiphase',
      [jittered(cycles + (0.5 / F if n % 2 else 0)) for n in range(N)],
      np.sqrt(0.5)),
 ]
-
 results = []
 for title, trains, theory in cases:
-    cells = spike_monitor(trains)
+    cells = cells_of(trains)
     chi = np.array([synchrony_index_monitor(cells, N, h, 0, T, block=50)
                     for h in H])
-    results.append((title, cells, chi, theory))
-    # inside the window jitter << h << period (h = 1 ms here)
-    print(f"{title:55s} chi(h = 1 ms) = {chi[2]:.2f} (theory {theory:.2f})")
-    assert abs(chi[2] - theory) < 0.06
-
-
-# --- 3. Brunel network: chi vs h, and the participation bound -------------
-
-if RUN_NETWORK:
-    from brian2 import Hz
-    from measures.PSD import peak_frequency, psd
-    from network.run_brunel import REGIMES, run_brunel
-
-    T_START = 0.2
-    H_NET = [0.2e-3, 0.5e-3, 1e-3, 2e-3, 5e-3, 20e-3]
-    network = {}
-    for name in REGIMES:
-        result = run_brunel(**REGIMES[name])
-        chi_E = np.array([synchrony_index(result, h, t_start=T_START)[0]
-                          for h in H_NET])
-        # participation bound sqrt(nu / f_pop): nu the mean E rate, f_pop
-        # the population rhythm (PSD peak of the E rate, up to Nyquist)
-        rate = np.asarray(result['rateE'].rate / Hz)
-        dt = float(result['rateE'].clock.dt / second)
-        rate = rate[int(T_START / dt):]
-        f, S = psd(rate, dt, segment_length=0.4)
-        f_pop = peak_frequency(f, S, 1, 0.5 / dt)
-        bound = np.sqrt(min(1, rate.mean() / f_pop))
-        network[name] = (chi_E, bound)
-        print(f"{name:8s} rate {rate.mean():5.1f} Hz, rhythm {f_pop:5.1f} Hz,"
-              f" bound sqrt(nu/f) = {bound:.2f}, max chi_E = {chi_E.max():.2f}"
-              f" (h = {H_NET[np.argmax(chi_E)] * 1e3:g} ms)")
+    results.append((title, trains, chi, theory))
+    print(f"{title.replace(chr(10), ' '):30s} chi(h = 1 ms) = {chi[2]:.2f} "
+          f"(theory {theory:.2f})")
+    assert abs(chi[2] - theory) < 0.06       # inside jitter << h << period
 
 
 # --- Figure ---------------------------------------------------------------
 
-rows = len(results) + (1 if RUN_NETWORK else 0)
-fig, axes = plt.subplots(rows, 2, figsize=(11, 2.6 * rows),
-                         gridspec_kw=dict(width_ratios=[1.2, 1]))
-for k, ((ax_raster, ax_chi), (title, cells, chi, theory)) in enumerate(
-        zip(axes, results)):
-    ts = np.asarray(cells.t / second)
-    ids = np.asarray(cells.i)
-    keep = (ids < 40) & (ts >= 1.0) & (ts < 1.15)
-    ax_raster.plot((ts[keep] - 1.0) * 1e3, ids[keep], '|', color='k', ms=3)
-    ax_raster.set_title(title, loc='left', fontsize=10)
-    ax_raster.set_xlabel('time (ms)')
-    ax_raster.set_ylabel('cell')
+fig, axes = plt.subplots(2, len(results), figsize=(1.8 * len(results), 3.4),
+                         gridspec_kw=dict(height_ratios=[1, 1.2]))
+plt.subplots_adjust(wspace=0.6, hspace=0.6)
+for (ax_raster, ax_chi), (title, trains, chi, theory) in zip(axes.T, results):
+    raster(ax_raster, [ts[(ts >= 1) & (ts < 1.15)] - 1 for ts in trains[:30]])
+    ax_raster.set_xlim(0, 150)
+    ax_raster.set_title(title)
+    ax_raster.set_xlabel('t (ms)')
 
-    ax_chi.semilogx(np.array(H) * 1e3, chi, 'o-', color='k', label='χ')
-    ax_chi.axhline(theory, color='tab:red', ls='--',
-                   label=f'theory {theory:.2f}')
-    ax_chi.axhline(1 / np.sqrt(N), color='0.6', ls=':', label='1/√N')
-    for x, label in [(JITTER, 'jitter'), (1 / F, 'period')]:
-        ax_chi.axvline(x * 1e3, color='tab:blue', lw=0.8, alpha=0.6)
-        ax_chi.text(x * 1e3, 1.02, label, ha='center', fontsize=7,
-                    color='tab:blue')
+    ax_chi.semilogx(H * 1e3, chi, 'o-', color='k', markersize=3,
+                    label=r'measured $\chi$')
+    ax_chi.axhline(theory, color='C3', ls='--', lw=1, label='theory')
+    ax_chi.axhline(1 / np.sqrt(N), color='0.6', ls=':', lw=1,
+                   label=r'$1/\sqrt{N}$')
+    for x in (JITTER, 1 / F):                  # jitter and period
+        ax_chi.axvline(x * 1e3, color='C0', lw=0.8, alpha=0.6)
     ax_chi.set_ylim(0, 1.1)
-    ax_chi.set_xlabel('kernel width h (ms)')
-    ax_chi.set_ylabel('χ')
-    if k == 0:                          # same legend for all cases
-        ax_chi.legend(fontsize=7, loc='upper center', ncol=3)
-
-if RUN_NETWORK:
-    ax_cmp, ax_net = axes[-1]
-    for name, (chi_E, bound) in network.items():
-        line, = ax_net.semilogx(np.array(H_NET) * 1e3, chi_E, 'o-', label=name)
-        ax_net.axhline(bound, color=line.get_color(), ls='--', lw=0.8)
-        ax_cmp.plot(bound, chi_E.max(), 'o', color=line.get_color(), ms=8)
-        ax_cmp.annotate(name, (bound, chi_E.max()), xytext=(6, -3),
-                        textcoords='offset points', fontsize=8)
-    ax_net.set_ylim(0, 1.1)
-    ax_net.set_xlabel('kernel width h (ms)')
-    ax_net.set_ylabel('χ (E cells)')
-    ax_net.set_title('Brunel regimes (dashed: √(ν / f_pop))', loc='left',
-                     fontsize=10)
-    ax_net.legend(fontsize=7, loc='upper right')
-    ax_cmp.plot([0, 1], [0, 1], color='0.6', ls=':')
-    ax_cmp.set_xlim(0, 1)
-    ax_cmp.set_ylim(0, 1)
-    ax_cmp.set_xlabel('participation bound √(ν / f_pop)')
-    ax_cmp.set_ylabel('largest χ over h')
-    ax_cmp.set_title('Brunel regimes: χ vs participation bound', loc='left',
-                     fontsize=10)
-
-fig.tight_layout()
-out = os.path.join(ROOT, 'tests', 'output', 'synchrony_tests.png')
-os.makedirs(os.path.dirname(out), exist_ok=True)
-fig.savefig(out, dpi=150)
-print(f"all checks passed, figure saved to {out}")
+    ax_chi.set_xlabel('h (ms)')
+axes[0, 0].set_ylabel('# neuron')
+axes[1, 0].set_ylabel(r'$\chi$')
+handles, labels = axes[1, 0].get_legend_handles_labels()
+fig.legend(handles, labels, fontsize=8, frameon=False, ncol=3,
+           loc='upper center', bbox_to_anchor=(0.5, 0.02))
+style(axes)
+save(fig, 'test_synchrony')

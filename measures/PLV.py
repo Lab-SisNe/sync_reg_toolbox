@@ -2,157 +2,55 @@
 # the population signal, and the PLV between pairs of continuous signals
 
 """
-Phase locking value (PLV) - user tutorial
-=========================================
+Phase locking value (PLV) - user guide
+======================================
 
-The PLV measures how consistent a phase is: every phase value becomes a unit
-arrow exp(i phi), and the PLV is the length of the average arrow, from 0
-(arrows in all directions) to 1 (all arrows aligned). This module computes
-it in two ways:
-
-1. Spike-derived PLV (spike-field locking), one value per neuron:
-       PLV_i = | 1/M sum_k exp[i phi_pop(t_ik)] |
-   where phi_pop(t_ik) is the phase of the population signal y(t) at each
-   of the M spikes of neuron i. Do neurons fire at a preferred phase of the
-   population rhythm?
-
-2. Continuous PLV between two signals x(t) and y(t):
-       PLV = | <exp[i (phi_x(t) - phi_y(t))]>_t |
-   Is their phase difference stable over time? Amplitudes are ignored.
-
-Phases always come from the analytic signal z(t) = y(t) + i H[y(t)]
-(Hilbert transform), after a zero-phase Butterworth band-pass filter.
-
-Units: times in seconds, frequencies in Hz. Run from the repository root so
-that `measures` and `network` can be imported.
-
+Metric
+    How consistent a phase is: each phase becomes a unit arrow exp(i phi)
+    and the PLV is the length of their average, from 0 (arrows in all
+    directions) to 1 (all aligned). Phases come from the analytic signal
+    z(t) = y(t) + i H[y(t)] = A(t) exp(i phi(t)) after band-pass filtering.
+    - Spike-derived PLV of neuron i, with phi_pop the phase of a population
+      signal at its M_i spike times:
+          PLV_i = | 1/M_i sum_k exp(i phi_pop(t_ik)) |
+    - Continuous PLV of two signals x, y (amplitudes ignored):
+          PLV = | <exp(i (phi_x(t) - phi_y(t)))>_t |
 
 Functions
----------
-Spike-derived PLV
-    plv(result, freq_band, t_start, t_end)       -> PLV_i per neuron
+    instantaneous_phase(y, fs, freq_band=None)
+        phi(t) in (-pi, pi]; freq_band=None only removes the mean
+    spike_phases(ts, phase, dt, t0=0.0)
+        phi_pop at the spike times ts
+    plv_spikes(phases)
+        PLV of one neuron from its spike phases (NaN if no spikes)
     plv_monitor(spike_monitor, n_neurons, signal, dt, t_start, t_end,
-                freq_band)                       -> PLV_i per neuron
-    population_signal(result)                    -> (y, dt) whole-network rate
-    network_spikes(result)                       -> whole-network spikes
-    spike_phases(ts, phase, dt, t0)              -> phi_pop at spike times
-    plv_spikes(phases)                           -> PLV of one neuron
-Continuous PLV
-    plv_signal_pair(x, y, fs, freq_band)         -> one pair of signals
-    plv_signals(signals, fs, freq_band, n_pairs) -> random pairs of channels
-    plv_pair(phase_a, phase_b)                   -> PLV of two phase series
-Shared
-    instantaneous_phase(y, fs, freq_band)        -> phi(t) in (-pi, pi]
+                freq_band)
+        PLV_i of every neuron of a SpikeMonitor against any population
+        signal sampled every dt from t = 0 (e.g. an LFP proxy)
+    population_signal(result), network_spikes(result)
+        whole-network rate (y, dt) and spikes, from run_brunel's dict
+    plv(result, freq_band, t_start=0.0, t_end=None)
+        PLV_i of every neuron of the network against the network rate
+    plv_pair(phase_a, phase_b)
+        PLV of two phase series
+    plv_signal_pair(x, y, fs, freq_band=None)
+        continuous PLV of two signals sampled at fs Hz
+    plv_signals(signals, fs, freq_band=None, n_pairs=500, seed=None)
+        continuous PLV of random pairs of rows of an (n, n_samples) array
 
-
-1. Spike-derived PLV of the Brunel network
-------------------------------------------
-    import numpy as np
-    from network.run_brunel import run_brunel
-    from measures.PLV import plv
-
-    result = run_brunel()
+Example
+    from measures.PLV import plv, plv_signal_pair
     plv_i = plv(result, freq_band=(80, 140), t_start=0.2)
+    value = plv_signal_pair(x, y, fs=1e4, freq_band=(30, 50))
 
-    print(np.nanmean(plv_i), np.nanmedian(plv_i))
-
-plv_i[i] is PLV_i of neuron i (NaN if it did not spike in [t_start,
-t_end)), for all N neurons of the network. E and I cells are not
-separated, since in the Brunel model they have the same dynamics and
-inputs; they keep the network's indexing (E cells first, see
-network_spikes). The population signal is the firing rate of the whole
-network (see population_signal). t_start=0.2 discards the initial
-transient; t_end defaults to the end of the simulation.
-
-
-2. Choosing freq_band
----------------------
-freq_band must bracket the population rhythm, and it is required for the
-spike PLV. Find the rhythm in the power spectrum of the population signal:
-
-    from measures.PLV import population_signal
-    from measures.PSD import psd
-
-    y, dt = population_signal(result)
-    y = y[int(0.2 / dt):]                      # drop the transient
-    f, S = psd(y, dt, segment_length=0.4)      # Welch, 2.5 Hz resolution
-    print(f[np.argmax(S)])                     # ~100 Hz for the defaults
-
-and take a band around the peak, e.g. (80, 140). With freq_band=None the
-signal is not filtered, only its mean is removed; the phase of a broadband
-signal is then dominated by noise, so prefer an explicit band. The band
-must lie below the Nyquist frequency, 1 / (2 dt).
-
-
-3. Spike-derived PLV with your own population signal
-----------------------------------------------------
-plv_monitor works with any spike monitor (an object with .i, the neuron
-indices, and .t, the spike times with Brian units) and any population
-signal sampled every dt seconds from t = 0, e.g. an LFP proxy. plv() is
-this call with the whole-network spikes and rate:
-
-    from measures.PLV import plv_monitor, network_spikes
-
-    y, dt = population_signal(result)          # replace y with your signal
-    n_neurons = result['NE'] + result['NI']
-    plv_i = plv_monitor(network_spikes(result), n_neurons, y, dt,
-                        t_start=0.2, t_end=2.0, freq_band=(80, 140))
-
-
-4. One neuron, step by step (and its preferred phase)
------------------------------------------------------
-    from brian2 import second
-    from measures.PLV import instantaneous_phase, spike_phases, plv_spikes
-
-    y, dt = population_signal(result)
-    phase = instantaneous_phase(y, 1 / dt, (80, 140))        # phi_pop(t)
-    sp = network_spikes(result)
-    ts = np.asarray(sp.t / second)[np.asarray(sp.i) == 0]  # neuron 0
-    phi = spike_phases(ts, phase, dt)                      # phi_pop(t_ik)
-    print(plv_spikes(phi))                                 # PLV_0
-    print(np.angle(np.mean(np.exp(1j * phi))))   # preferred phase (rad)
-
-A preferred phase of 0 means spikes at the peaks of the filtered
-population signal, +-pi at its troughs. Note that plv() filters only the
-analysed window [t_start, t_end), so its values differ slightly from this
-whole-recording version.
-
-
-5. Continuous PLV
------------------
-    from measures.PLV import plv_signal_pair, plv_signals
-
-    # two signals sampled at fs Hz
-    fs = 1000.0
-    t = np.arange(0, 5, 1 / fs)
-    x = np.sin(2 * np.pi * 40 * t)
-    y = np.sin(2 * np.pi * 40 * t + 1.0)          # constant lag
-    print(plv_signal_pair(x, y, fs, freq_band=(30, 50)))   # ~1
-
-    # random pairs of rows of an (n_channels, n_samples) array
-    channels = np.random.default_rng(0).standard_normal((10, t.size))
-    values = plv_signals(channels, fs, freq_band=(30, 50), n_pairs=100,
-                         seed=1)
-    print(values.mean())                  # small: independent noise
-
-A constant lag still gives PLV ~ 1: the PLV measures consistency of the
-phase difference, not zero lag. The continuous functions default to
-freq_band=None (no filter, mean removed); pass a band for meaningful
-phases.
-
-
-6. Interpreting the values
---------------------------
-- Chance level is not 0. M random arrows average to a length of about
-  sqrt(pi / (4 M)): ~0.11 for a neuron with 68 spikes, ~0.40 for 5 spikes.
-  Compare PLV_i with this level, or require a minimum number of spikes.
-- A neuron with a single spike has PLV_i = 1 by definition.
-- For continuous signals the chance level shrinks as
-  1 / sqrt(duration * bandwidth).
-- The filter needs a few cycles to settle at the edges of the analysed
-  window; keep the window much longer than one cycle of the rhythm.
-- Run tests/test_plv.py for examples with known answers and a figure of
-  each signal next to its PLV distribution.
+Notes
+    Times in seconds, frequencies in Hz; note that the continuous functions
+    take the sampling rate fs, the spike functions the step dt. Choose
+    freq_band around the rhythm (from the PSD): the Hilbert phase of a
+    broadband signal is mostly noise. PLV is not 0 without locking: M
+    random arrows average to ~sqrt(pi / 4M), so neurons with few spikes
+    have inflated PLV_i (a single spike gives 1). A constant phase lag
+    still gives PLV = 1.
 """
 
 from types import SimpleNamespace

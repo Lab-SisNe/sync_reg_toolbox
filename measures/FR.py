@@ -1,7 +1,54 @@
-# Returns the mean firing rate of each population
+# Returns the firing rate of each cell and the mean firing rate of each
+# population
+
+"""
+Firing rate - user guide
+========================
+
+Metric
+    Time-averaged firing rate of neuron i over an observation interval of
+    duration T, and the population mean over its N neurons:
+        nu_i = n_i / T,        nu_bar = 1/N sum_i nu_i
+    with n_i the number of spikes of neuron i in the interval. Silent
+    neurons count as nu_i = 0.
+
+Functions
+    neuron_rates_monitor(spike_monitor, n_neurons, t_start, t_end)
+        nu_i (Hz) of every neuron of a SpikeMonitor
+    mean_rate_monitor(spike_monitor, n_neurons, t_start, t_end)
+        nu_bar (Hz) of the neurons of a SpikeMonitor
+    firing_rate(result, t_start=0.0, t_end=None)
+        (nu_bar_E, nu_bar_I) from the dict returned by run_brunel
+
+Example
+    from measures.FR import firing_rate, neuron_rates_monitor
+    rate_E, rate_I = firing_rate(result, t_start=0.2)
+    nu_i = neuron_rates_monitor(result['spE'], result['NE'], 0.2, 2.0)
+
+Notes
+    Times in seconds; spikes in [t_start, t_end) are counted. The rate hides
+    when the spikes occur: combine it with the regularity measures (ISI_CV,
+    CV2, LV) and the synchrony measures.
+"""
 
 import numpy as np
 from brian2 import second
+
+
+def neuron_rates_monitor(spike_monitor, n_neurons, t_start, t_end):
+    """Firing rate nu_i = n_i / T (eq. 1.2) in Hz of each of the n_neurons
+    cells of a SpikeMonitor, with the spikes counted in [t_start, t_end)
+    (seconds) and T = t_end - t_start. Returns an array of n_neurons rates
+    (0 for silent cells).
+    """
+    T = t_end - t_start
+    if T <= 0:
+        raise ValueError("t_end must be greater than t_start")
+    idx = np.asarray(spike_monitor.i)
+    t = np.asarray(spike_monitor.t / second)
+    keep = (t >= t_start) & (t < t_end)
+    n_i = np.bincount(idx[keep], minlength=n_neurons)
+    return n_i / T                        # eq. 1.2
 
 
 def mean_rate_monitor(spike_monitor, n_neurons, t_start, t_end):
@@ -11,14 +58,7 @@ def mean_rate_monitor(spike_monitor, n_neurons, t_start, t_end):
     over all n_neurons (silent cells count as 0). Spikes are counted in
     [t_start, t_end) (seconds).
     """
-    T = t_end - t_start
-    if T <= 0:
-        raise ValueError("t_end must be greater than t_start")
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
-    n_i = np.bincount(idx[keep], minlength=n_neurons)
-    rates = n_i / T                       # eq. 1.2
+    rates = neuron_rates_monitor(spike_monitor, n_neurons, t_start, t_end)
     return np.mean(rates)                 # eq. 1.3
 
 

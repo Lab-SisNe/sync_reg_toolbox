@@ -1,5 +1,33 @@
 # Returns the normalized spectral entropy of a power spectral density
 
+"""
+Spectral entropy - user guide
+=============================
+
+Metric
+    Normalized Shannon entropy of a power spectrum over N_f frequency bins,
+        p_k = S(f_k) / sum_j S(f_j),    H_S = -sum_k p_k log p_k / log N_f
+    between 0 and 1: 1 = flat spectrum (broadband, e.g. asynchronous
+    activity), close to 0 = power concentrated in a narrow peak (rhythmic,
+    synchronous activity).
+
+Functions
+    spectral_entropy(f, psd, f_min=None, f_max=None)
+        H_S of a spectrum (e.g. from PSD.psd), restricted to
+        f_min <= f <= f_max
+
+Example
+    from measures.PSD import psd
+    from measures.spectral_entropy import spectral_entropy
+    f, S = psd(rate, dt=1e-4, segment_length=0.4)
+    H = spectral_entropy(f, S, f_min=1, f_max=500)
+
+Notes
+    H_S depends on the frequency range and on the estimator (its
+    resolution and variance: a noisy estimate of a flat spectrum gives
+    H_S slightly below 1): report both.
+"""
+
 import numpy as np
 
 

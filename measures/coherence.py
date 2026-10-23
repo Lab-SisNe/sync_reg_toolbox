@@ -1,62 +1,38 @@
 # Returns the magnitude-squared coherence between two continuous signals
 
 """
-Coherence - user tutorial
-=========================
+Coherence - user guide
+======================
 
-Magnitude-squared coherence between two signals x(t) and y(t):
+Metric
+    Magnitude-squared coherence of two continuous signals x(t), y(t):
+        C_xy(f) = |S_xy(f)|^2 / (S_xx(f) S_yy(f))
+    with S_xx, S_yy their power spectra and S_xy their cross-spectrum.
+    Between 0 and 1: 1 = y is a linear function of x at frequency f (any
+    amplitude ratio, any fixed phase lag), 0 = no linear relation at f.
+    The angle of S_xy is the phase of y relative to x.
 
-    C_xy(f) = |S_xy(f)|^2 / (S_xx(f) S_yy(f)),
+Functions
+    coherence(x, y, dt, segment_length)
+        (f, C) with Welch estimates of all spectra
+    cross_spectrum(x, y, dt, segment_length)
+        (f, S_xy), complex
+    welch_segments(n_samples, dt, segment_length)
+        samples per Welch segment (checks it fits the signal)
 
-where S_xx and S_yy are the power spectral densities (autospectra) of x
-and y, and S_xy is their cross-spectral density. C_xy(f) lies in [0, 1]:
-1 when y is a linear function of x at frequency f (any amplitude ratio and
-any fixed phase lag), 0 when they are linearly unrelated at f.
+Example
+    from measures.coherence import coherence
+    f, C = coherence(L_area1, L_area2, dt=1e-4, segment_length=0.1)
 
-All spectra are estimated by Welch's method with the same settings as
-measures.PSD.psd: segments of segment_length seconds overlapping by 50%,
-mean removed and Hann window applied in each segment, and averaged over
-segments. The averaging is essential: with a single segment C_xy(f) = 1 at
-every frequency. With K independent segments, two unrelated signals give
-C_xy(f) of about 1/K (bias), so shorter segments lower this floor but
-coarsen the frequency resolution 1/segment_length.
-
-
-Usage
------
-    import numpy as np
-    from measures.coherence import coherence, cross_spectrum
-
-    dt = 1e-3                                  # s (1 kHz sampling)
-    t = np.arange(0, 20, dt)
-    rng = np.random.default_rng(0)
-    x = np.sin(2 * np.pi * 40 * t) + rng.standard_normal(t.size)
-    y = np.sin(2 * np.pi * 40 * t + 1.0) + rng.standard_normal(t.size)
-
-    f, C = coherence(x, y, dt, segment_length=0.5)
-    print(C[np.argmin(abs(f - 40))])           # close to 1 at 40 Hz
-    print(np.median(C))                        # ~1/K elsewhere
-
-    f, S_xy = cross_spectrum(x, y, dt, segment_length=0.5)
-    print(np.angle(S_xy[np.argmin(abs(f - 40))]))   # phase lag at 40 Hz
-
-Proxy LFP vs population rate of the Brunel network:
-
-    from brian2 import Hz
-    from network.run_brunel import run_brunel
-    from measures.LFP import phenomenological_lfp
-
-    result = run_brunel()
-    L, S_E, S_I, dt = phenomenological_lfp(result)
-    rate_E = np.asarray(result['rateE'].rate / Hz)
-    k0 = int(0.2 / dt)                         # drop the transient
-    f, C = coherence(L[k0:], rate_E[k0:], dt, segment_length=0.1)
-
-Here C is close to 1 at all frequencies by construction: L is a linear
-filter of the E and I rates, and a filtered copy of a signal is fully
-coherent with it. To measure coordination, compare signals that do not
-share their spikes, e.g. proxies of two disjoint groups of neurons
-(see tests/test_coherence.py).
+Notes
+    dt and segment_length in seconds, same Welch settings as PSD.psd. The
+    spectra must be averaged over segments: with one segment C = 1 at all
+    frequencies, and with K segments unrelated signals still give C ~ 1/K.
+    Coherence is driven by both phase consistency and amplitude
+    co-variation (compare with PLV.plv_signal_pair, which ignores
+    amplitudes). A filtered copy of a signal (e.g. an LFP proxy built from
+    a population rate, against that rate) is coherent with it by
+    construction.
 """
 
 import numpy as np

@@ -1,6 +1,37 @@
 # Returns the autocovariance function of a continuous signal and the
 # oscillation period read from it
 
+"""
+Autocovariance and oscillation period - user guide
+==================================================
+
+Metric
+    Temporal structure of a continuous signal y(t) (mean removed):
+        C_yy(tau) = 1/T int_0^(T - tau) y(t) y(t + tau) dt
+    C(0) is the variance. A rhythm shows up as a sequence of peaks; the lag
+    of the first peak after tau = 0 is the duration of one cycle, and its
+    height C(period) / C(0) says how strongly the signal repeats itself.
+    The Fourier transform of C_yy is the periodogram (Wiener-Khinchin).
+
+Functions
+    autocovariance(signal, dt, max_lag, normalize=False)
+        (lags, C) for 0 <= tau <= max_lag; normalize=True gives C / C(0)
+    oscillation_period(lags, C, min_height=0.0)
+        (period, height) of the first peak after the first zero crossing,
+        (NaN, NaN) if there is none
+
+Example
+    from measures.autocovariance import autocovariance, oscillation_period
+    lags, C = autocovariance(rate, dt=1e-4, max_lag=0.1)
+    period, height = oscillation_period(lags, C)
+
+Notes
+    dt, max_lag and the lags in seconds, C in (signal units)^2. Dividing by
+    T (not T - tau) makes C decay as (1 - tau/T): keep max_lag << T. Noise
+    gives small ripples after the zero crossing even without a rhythm:
+    read the period together with its height, or set min_height.
+"""
+
 import numpy as np
 
 

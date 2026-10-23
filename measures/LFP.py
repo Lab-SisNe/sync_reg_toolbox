@@ -4,118 +4,52 @@
 # population rate smoothed with a Gaussian kernel
 
 """
-LFP proxy - user tutorial
-=========================
+LFP proxies - user guide
+========================
 
-Phenomenological proxy (filtered population spike trains)
----------------------------------------------------------
-The normalized population spike train of population X in {E, I},
+Metric
+    Continuous population signals that stand in for a local field potential
+    in a point-neuron network (not an extracellular voltage):
+    - phenomenological proxy (filtered population spikes): the normalized
+      population spike trains s_X(t) = 1/N_X sum_j s_j(t), X in {E, I},
+      convolved with causal exponential kernels of unit area,
+          k_X(t) = exp(-t/tau_X) Theta(t) / tau_X,   S_X = s_X * k_X,
+          L(t) = w_E S_E(t) + w_I S_I(t);
+    - synaptic-current proxy: the E and I synaptic currents received by a
+      random sample of N_s neurons,
+          L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)],
+      rebuilt exactly from the spikes and the connectivity (delta synapses:
+      pulses of J and -gJ; exponential synapses: currents decaying with
+      tau_syn_E, tau_syn_I), in mV/ms, I_I negative;
+    - Gaussian-smoothed whole-network rate.
 
-    s_X(t) = 1/N_X sum_{j in X} sum_k delta(t - t_j^k),
+Functions
+    filtered_population_activity(spike_monitor, n_neurons, tau, dt, t_end)
+        S_X (Hz) of the neurons of a SpikeMonitor
+    phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3, w_E=1.0, w_I=0.5)
+        (L, S_E, S_I, dt) from the dict returned by run_brunel
+    synaptic_currents(result, n_sample=1000, seed=None)
+        (I_E, I_I, dt), sample averages, from run_brunel's dict
+    lfp_proxy(result, w_E=1.0, w_I=1.0, n_sample=1000, seed=None)
+        (L_syn, dt) from run_brunel's dict
+    lfp_rate_proxy(result, sigma)
+        (rate smoothed with a Gaussian of width sigma, dt)
+    arriving_input(spike_monitor, synapses, targets, delay, dt, n_steps)
+        input spikes arriving at the neurons in targets at each step
 
-is convolved with a causal exponential kernel of unit area,
-
-    k_X(t) = (1/tau_X) exp(-t/tau_X) Theta(t),
-
-giving the filtered population activity (in Hz, same mean as the rate)
-
-    S_X(t) = (s_X * k_X)(t) = 1/N_X sum_{j in X} sum_k k_X(t - t_j^k),
-
-and the proxy is
-
-    L(t) = w_E S_E(t) + w_I S_I(t).
-
-tau_E, tau_I, w_E and w_I are user-defined and must be reported. Example
-values (illustrative, not biophysically calibrated): tau_E = 5 ms,
-tau_I = 10 ms, w_E = 1, w_I = 0.5. These are the defaults of
-phenomenological_lfp. This proxy only uses the spikes, so it works for any
-run of the network (delta or exponential synapses).
-
-    from network.run_brunel import run_brunel, REGIMES
-    from measures.LFP import phenomenological_lfp
-
-    result = run_brunel(**REGIMES['SI_fast'])
+Example
+    from measures.LFP import phenomenological_lfp, lfp_proxy
     L, S_E, S_I, dt = phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3,
                                            w_E=1.0, w_I=0.5)
+    L_syn, dt = lfp_proxy(result, w_E=1, w_I=-1, n_sample=1000, seed=0)
 
-For any spike monitor, filtered_population_activity(spike_monitor,
-n_neurons, tau, dt, t_end) returns S_X alone.
-
-
-Synaptic-current proxy
-----------------------
-
-    L(t) = 1/N_s sum_{i=1}^{N_s} [ w_E I_{E,i}(t) + w_I I_{I,i}(t) ]
-
-over a random sample of N_s neurons of the network.
-
-Synaptic currents in the Brunel model depend on run_brunel(synapse=...).
-Currents are expressed by their effect on the membrane potential, in mV/ms
-(the current term of dv/dt).
-
-- synapse='delta' (default): each presynaptic spike makes v jump by J, or
-  by -g J for inhibition, after the delay D, so the current into neuron i
-  is a train of pulses
-
-      I_{E,i}(t) =  J   sum_k delta(t - t_k - D)   over its E inputs,
-      I_{I,i}(t) = -g J sum_k delta(t - t_k - D)   over its I inputs.
-
-  Binned at the simulation step dt this is J x (input spikes arriving in
-  the step) / dt.
-
-- synapse='exponential': each presynaptic spike starts a current that
-  decays with time constant tau_syn_E (E inputs) or tau_syn_I (I inputs),
-  normalized to the same total effect on v (J, or -g J):
-
-      I_{E,i}(t) =  (J / tau_syn_E)   sum_k exp(-(t - t_k - D) / tau_syn_E)
-      I_{I,i}(t) = -(g J / tau_syn_I) sum_k exp(-(t - t_k - D) / tau_syn_I)
-
-  for t > t_k + D. This equals I_E / tau_m and I_I / tau_m of the network
-  equations.
-
-In both cases the currents are rebuilt exactly from the recorded spikes and
-the connectivity, so the simulation itself is unchanged and no currents
-need to be recorded. The external Poisson drive is not included: it is
-independent across neurons (it adds a constant mean and noise that
-averages out over the sample).
-
-Weights (the currents already carry their coupling strength and sign):
-    w_E = 1,  w_I = 1        net synaptic input, E - |I| (default)
-    w_E = 1,  w_I = -1       sum of absolute currents, |E| + |I|
-    w_E = 1/J, w_I = -1/(gJ) unweighted count of input spikes per second
-
-Gaussian-rate proxy (simpler alternative): the whole-network firing rate
-convolved with a Gaussian kernel of width sigma.
-
-
-Usage
------
-    import numpy as np
-    from network.run_brunel import run_brunel
-    from measures.LFP import lfp_proxy, lfp_rate_proxy, synaptic_currents
-
-    result = run_brunel()      # or run_brunel(synapse='exponential',
-                               #               tau_syn_E=2*ms, tau_syn_I=5*ms)
-
-    L, dt = lfp_proxy(result, n_sample=1000, seed=0)       # w_E = w_I = 1
-    L_abs, dt = lfp_proxy(result, w_E=1, w_I=-1, n_sample=1000, seed=0)
-    I_E, I_I, dt = synaptic_currents(result, n_sample=1000, seed=0)
-    L_rate, dt = lfp_rate_proxy(result, sigma=1e-3)        # 1 ms kernel
-
-    t = np.arange(len(L)) * dt                 # time axis (s)
-
-All proxies are sampled every dt (the simulation step) from t = 0, the
-format expected by measures.PLV.plv_monitor, so an LFP proxy can be used as
-the population signal of the spike-derived PLV:
-
-    from measures.PLV import network_spikes, plv_monitor
-
-    n_neurons = result['NE'] + result['NI']
-    plv_i = plv_monitor(network_spikes(result), n_neurons, L, dt,
-                        t_start=0.2, t_end=2.0, freq_band=(80, 140))
-
-Use the same seed to compare weights on the same sample of neurons. Discard
-the initial transient (e.g. t < 0.2 s) before analysing L(t).
+Notes
+    Times in seconds. All proxies are sampled every dt (the simulation
+    step) from t = 0, the format used by PLV.plv_monitor. tau_X, w_X (and
+    N_s) must be reported. Weights for the current proxy: w_E = w_I = 1
+    gives the net input E - |I|, w_I = -1 gives |E| + |I|. The external
+    Poisson drive is not included in the currents. An LFP proxy built from
+    the population rate is coherent with that rate by construction.
 """
 
 import numpy as np

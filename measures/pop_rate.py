@@ -1,5 +1,31 @@
 # Returns the binned population firing rate
 
+"""
+Binned population rate - user guide
+===================================
+
+Metric
+    Population firing rate in consecutive bins of width Delta t:
+        r(t_m; Delta t) = 1/(N Delta t) sum_i sum_k 1[t_m <= t_ik < t_m + Delta t]
+    the number of spikes of the N neurons in the bin, per neuron and per
+    second.
+
+Functions
+    binned_rate_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end)
+        (t_m, r) for the neurons of a SpikeMonitor
+    binned_rate(result, bin_size, t_start=0.0, t_end=None)
+        (t_m, r_E, r_I) from the dict returned by run_brunel
+
+Example
+    from measures.pop_rate import binned_rate
+    t_m, r_E, r_I = binned_rate(result, bin_size=1e-3, t_start=0.2)
+
+Notes
+    Times in seconds, r in Hz; t_m are the bin starts and an incomplete
+    last bin is discarded. Large bins smooth out fast synchrony; small bins
+    are noisy: for independent Poisson neurons Var(r) = nu / (N Delta t).
+"""
+
 import numpy as np
 from brian2 import second
 

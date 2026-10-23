@@ -1,5 +1,43 @@
 # Returns the synchrony index chi (normalized population variance)
 
+"""
+Synchrony index chi - user guide
+================================
+
+Metric
+    Normalized population variance (Hansel & Sompolinsky 1992; Golomb &
+    Rinzel 1993) of N continuous single-neuron signals u_i(t):
+        chi^2 = var_t[u_bar(t)] / (1/N sum_i var_t[u_i(t)]),
+        u_bar(t) = 1/N sum_i u_i(t)
+    chi = 1 when all neurons follow the same signal; independent neurons
+    cancel in the average and give chi ~ 1/sqrt(N).
+
+Functions
+    synchrony_index_signals(u)
+        chi of an (N, n_samples) array, e.g. membrane potentials
+    synchrony_index_monitor(spike_monitor, n_neurons, h, t_start, t_end,
+                            block=500)
+        chi of the neurons of a SpikeMonitor, with u_i the spike train of
+        neuron i filtered by a Gaussian kernel of width h (as in
+        pop_rate_kernel), computed block neurons at a time
+    synchrony_index(result, h, t_start=0.0, t_end=None)
+        (chi_E, chi_I) from the dict returned by run_brunel
+
+Example
+    from measures.synchrony import synchrony_index
+    chi_E, chi_I = synchrony_index(result, h=2e-3, t_start=0.2)
+
+Notes
+    Times and h in seconds. chi is meaningful for h between the spike
+    jitter and the period of the population rhythm; there,
+    chi^2 ~ nu / f_pop (the fraction of cycles in which a neuron fires) +
+    1/N. So chi stays low when neurons skip cycles (sparse synchrony) or
+    split into clusters firing in turn (k clusters: chi ~ 1/sqrt(k)), even
+    if the population rhythm is sharp. Report h, and compare chi with
+    sqrt(nu / f_pop) and 1/sqrt(N). Variances are taken 4h away from the
+    edges of the window, where the kernel is cut off.
+"""
+
 import numpy as np
 from brian2 import second
 from scipy.signal import fftconvolve

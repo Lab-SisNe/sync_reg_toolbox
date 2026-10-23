@@ -1,5 +1,43 @@
 # Returns the spike-time tiling coefficient STTC of random pairs of cells
 
+"""
+Spike-time tiling coefficient (STTC) - user guide
+=================================================
+
+Metric
+    Coincidence measure of two spike trains A and B within +-Delta that
+    corrects for the coincidences expected from their firing rates (Cutts
+    and Eglen 2014):
+        STTC = 1/2 [ (P_A - T_B) / (1 - P_A T_B) + (P_B - T_A) / (1 - P_B T_A) ]
+    P_A: fraction of the spikes of A within Delta of a spike of B;
+    T_A: fraction of the recording within Delta of a spike of A.
+    1 = all spikes coincide, 0 = chance level, < 0 = fewer coincidences
+    than chance.
+
+Functions
+    tiling_fraction(ts, delta_t, t_start, t_end)
+        T_A of one train
+    coincidence_fraction(ts_a, ts_b, delta_t)
+        P_A
+    sttc_pair(ts_a, ts_b, delta_t, t_start, t_end)
+        STTC of two sorted, non-empty trains
+    sttc_monitor(spike_monitor, delta_t, t_start, t_end, n_pairs=500,
+                 seed=None)
+        STTC of random pairs of spiking neurons of a SpikeMonitor
+    sttc(result, delta_t, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+        (sttc_E, sttc_I) from the dict returned by run_brunel
+
+Example
+    from measures.STTC import sttc
+    sttc_E, sttc_I = sttc(result, delta_t=5e-3, t_start=0.2)
+
+Notes
+    Times and delta_t in seconds. A spike counts as coincident when it is
+    strictly closer than delta_t to a spike of the other train. Unlike
+    binned correlations, STTC does not grow with the firing rates; sweep
+    delta_t, since coordination can appear only at coarser time scales.
+"""
+
 import numpy as np
 from brian2 import second
 

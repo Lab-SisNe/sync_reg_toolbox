@@ -1,6 +1,44 @@
 # Returns the power spectral density of a signal (Welch or multitaper) and
 # its dominant oscillation frequency
 
+"""
+Power spectral density (PSD) and dominant frequency - user guide
+================================================================
+
+Metric
+    S_yy(f): how the variance of a continuous signal y(t) (e.g. a population
+    rate or an LFP proxy) is distributed over frequencies. The raw
+    periodogram |y~(f)|^2 / T is too noisy, so two averaged estimators are
+    provided:
+    - Welch: periodograms of overlapping, Hann-windowed segments, averaged
+      (resolution 1 / segment length);
+    - multitaper (Thomson): the whole signal multiplied by K orthogonal
+      Slepian tapers, periodograms averaged (resolution +-W, K = 2TW - 1).
+    f_peak, the dominant oscillation frequency, is the frequency of the
+    largest spectral peak in a chosen range.
+
+Functions
+    psd(signal, dt, segment_length)
+        (f, S) by Welch's method
+    multitaper_psd(signal, dt, half_bandwidth)
+        (f, S) by the multitaper method, half-bandwidth W in Hz
+    peak_frequency(f, psd, f_min, f_max)
+        f_peak: largest local maximum with f_min <= f <= f_max (NaN if none)
+
+Example
+    from measures.PSD import psd, multitaper_psd, peak_frequency
+    f, S = psd(rate, dt=1e-4, segment_length=0.4)
+    f, S = multitaper_psd(rate, dt=1e-4, half_bandwidth=2.0)
+    f_peak = peak_frequency(f, S, 1, 200)
+
+Notes
+    dt and segment_length in seconds, f in Hz, S in (signal units)^2/Hz,
+    one-sided (the integral of S over f >= 0 is the variance). The mean is
+    removed. Every estimated spectrum has ripples, so f_peak is only
+    meaningful when the spectrum has a clear peak; its precision is the
+    frequency resolution.
+"""
+
 import numpy as np
 from scipy.signal import find_peaks, welch
 from scipy.signal.windows import dpss

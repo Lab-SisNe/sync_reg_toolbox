@@ -1,5 +1,36 @@
 # Returns the Victor-Purpura distance of random pairs of cells
 
+"""
+Victor-Purpura distance - user guide
+====================================
+
+Metric
+    Spike-train metric of Victor and Purpura (1996): the minimum total cost
+    of transforming train A into train B, where inserting or deleting a
+    spike costs 1 and shifting a spike by Delta t costs q |Delta t|.
+    q (1/s) sets the time scale: spikes closer than ~2/q are matched by
+    shifting. q = 0 gives |n_A - n_B| (only counts matter), a very large q
+    gives n_A + n_B (only exact coincidences match).
+
+Functions
+    victor_purpura_pair(ts_a, ts_b, q)
+        d_VP of two sorted spike trains (either may be empty)
+    victor_purpura_monitor(spike_monitor, q, t_start, t_end, n_pairs=500,
+                           seed=None)
+        d_VP of random pairs of spiking neurons of a SpikeMonitor
+    victor_purpura(result, q, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+        (d_E, d_I) from the dict returned by run_brunel
+
+Example
+    from measures.victor_purpura import victor_purpura
+    d_E, d_I = victor_purpura(result, q=100, t_start=0.2)   # 1/q = 10 ms
+
+Notes
+    Times in seconds, q in 1/s. d_VP is a count (it grows with the number
+    of spikes); report q, and compare with independent trains of the same
+    rates to interpret it.
+"""
+
 import numpy as np
 from brian2 import second
 

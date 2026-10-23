@@ -1,132 +1,98 @@
-# Simple examples of measures/autocovariance.py with known answers, and a
-# figure of each autocovariance with the oscillation period read from it.
+# Tests of measures/autocovariance.py on cases with known answers.
 #
 # Run from the repository root:
 #   python tests/test_autocovariance.py
 
-import os
-import sys
-
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import numpy as np
-from brian2 import Hz, second
-from scipy.signal import periodogram
+from scipy.signal import lfilter, periodogram
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-
+from helpers import legend, panels, save, style
 from measures.autocovariance import autocovariance, oscillation_period
-from measures.PSD import peak_frequency, psd
 
-RUN_NETWORK = True          # set to False to skip the Brunel simulations
-
-DT = 1e-3                   # s, sampling step of the example signals
-T = 20.0                    # s, duration
-t = np.arange(0, T, DT)
 rng = np.random.default_rng(0)
+DT = 1e-3                   # s
+T = 20.0                    # s
+n = int(T / DT)
+t = np.arange(n) * DT
 
 
-# --- 1. Definition: C(0) = variance, Fourier transform = periodogram ------
+# --- 1. Definition: C(0) = variance, direct sum, Wiener-Khinchin ----------
 
 y = rng.standard_normal(2000) + 3
-n = len(y)
-lags, C = autocovariance(y, DT, max_lag=(n - 1) * DT)
-assert np.isclose(C[0], np.var(y))
-
-# Wiener-Khinchin: sum_tau C(tau) exp(-i 2 pi f tau) dt is the periodogram
-c = np.concatenate([C[:0:-1], C])                   # lags -(n-1) .. n-1
-m = np.arange(-(n - 1), n)
-f, P = periodogram(y, fs=1 / DT)                    # one-sided, mean removed
+lags, C = autocovariance(y, DT, max_lag=(len(y) - 1) * DT)
+yc = y - y.mean()
+direct = [np.sum(yc[:len(y) - m] * yc[m:]) / len(y) for m in range(50)]
+assert np.isclose(C[0], y.var()) and np.allclose(C[:50], direct)
+# the Fourier transform of C (all lags) is the periodogram
+c = np.concatenate([C[:0:-1], C])
+m = np.arange(-(len(y) - 1), len(y))
+f, P = periodogram(y, fs=1 / DT)
 S = np.array([DT * np.real(np.sum(c * np.exp(-2j * np.pi * fk * m * DT)))
               for fk in f])
 S[(f > 0) & (f < 0.5 / DT)] *= 2                    # one-sided
-print(f"Wiener-Khinchin: max rel. difference {np.abs(S - P).max() / P.max():.1e}")
 assert np.allclose(S, P, atol=1e-10 * P.max())
+# white noise: no correlation at tau > 0
+lags_w, C_w = autocovariance(rng.standard_normal(n), DT, 0.05, normalize=True)
+assert np.isclose(C_w[0], 1) and np.abs(C_w[1:]).max() < 0.03
 
 
-# --- 2. Oscillation: C = A^2/2 cos(2 pi f tau), period 1/f ----------------
+# --- 2. Oscillation: C = A^2/2 cos(2 pi f tau), period 1/f -----------------
 
-sine = np.sin(2 * np.pi * 40 * t) + 0.5 * rng.standard_normal(t.size)
-lags_sine, C_sine = autocovariance(sine, DT, max_lag=0.1)
-theory_sine = 0.5 * np.cos(2 * np.pi * 40 * lags_sine) * (1 - lags_sine / T)
-period_sine, height_sine = oscillation_period(lags_sine, C_sine)
-print(f"40 Hz sine + noise: period {period_sine * 1e3:.1f} ms "
-      f"(expected 25.0), height {height_sine:.2f}")
+sine = np.sin(2 * np.pi * 40 * t) + 0.5 * rng.standard_normal(n)
+lags, C_sine = autocovariance(sine, DT, max_lag=0.1)
+theory_sine = 0.5 * np.cos(2 * np.pi * 40 * lags) * (1 - lags / T)
+period, height = oscillation_period(lags, C_sine)
+print(f"40 Hz sine: period {period * 1e3:.1f} ms (expected 25), height "
+      f"{height:.2f} (expected 0.5 / 0.75 = 0.67)")
 assert np.abs(C_sine[1:] - theory_sine[1:]).max() < 0.02
-assert np.isclose(period_sine, 0.025)
+assert np.isclose(period, 0.025) and abs(height - 0.5 / 0.75) < 0.02
 
 
-# --- 3. No oscillation: Ornstein-Uhlenbeck, C = exp(-tau / theta) ---------
+# --- 3. No oscillation: AR(1) / Ornstein-Uhlenbeck, C = exp(-tau/theta) ---
 
-theta = 0.01                                        # s, correlation time
+theta = 0.01
 a = np.exp(-DT / theta)
-ou = np.zeros(t.size)
-kicks = rng.standard_normal(t.size) * np.sqrt(1 - a ** 2)
-for k in range(1, t.size):
-    ou[k] = a * ou[k - 1] + kicks[k]
-lags_ou, C_ou = autocovariance(ou, DT, max_lag=0.1)
-period_ou, height_ou = oscillation_period(lags_ou, C_ou)
-print(f"Ornstein-Uhlenbeck: C(theta)/C(0) = {C_ou[10] / C_ou[0]:.2f} "
-      f"(expected {np.exp(-1):.2f}); ripple 'period' {period_ou * 1e3:.0f} ms "
-      f"with height only {height_ou:.3f}")
-assert abs(C_ou[10] / C_ou[0] - np.exp(-1)) < 0.05
-assert np.isnan(period_ou) or height_ou < 0.1
+ou = lfilter([1], [1, -a], rng.standard_normal(n))
+lags, C_ou = autocovariance(ou, DT, max_lag=0.1, normalize=True)
+assert np.abs(C_ou[:30] - np.exp(-lags[:30] / theta)).max() < 0.05
+period_ou, height_ou = oscillation_period(lags, C_ou)
+assert np.isnan(period_ou) or height_ou < 0.1        # only a small ripple
 
 
-# --- 4. Brunel network: E population rate in each regime ------------------
+# --- 4. Damped oscillation: AR(2), rho(m) = r^m sin(m w + phi) / sin(phi) -
 
-if RUN_NETWORK:
-    from network.run_brunel import REGIMES, run_brunel
-
-    network = {}
-    for name in REGIMES:
-        result = run_brunel(**REGIMES[name])
-        rate = np.asarray(result['rateE'].rate / Hz)
-        dt = float(result['rateE'].clock.dt / second)
-        rate = rate[int(0.2 / dt):]                       # drop the transient
-        lags_net, C_net = autocovariance(rate, dt, max_lag=0.1)
-        period, height = oscillation_period(lags_net, C_net)
-        f_net, S_net = psd(rate, dt, segment_length=0.4)
-        f_peak = peak_frequency(f_net, S_net, 1, 0.5 / dt)   # up to Nyquist
-        network[name] = (lags_net, C_net, period, height)
-        print(f"{name:8s} period {period * 1e3:5.1f} ms (height {height:.2f})"
-              f"   1/f_peak {1e3 / f_peak:5.1f} ms")
+r, w = 0.99, 2 * np.pi * 20 * DT                     # 20 Hz, damped
+ar2 = lfilter([1], [1, -2 * r * np.cos(w), r ** 2], rng.standard_normal(n))
+lags, C_ar2 = autocovariance(ar2, DT, max_lag=0.2, normalize=True)
+phi = np.arctan((1 + r ** 2) / (1 - r ** 2) * np.tan(w))
+k = np.arange(len(lags))
+theory_ar2 = r ** k * np.sin(k * w + phi) / np.sin(phi)
+period_ar2, _ = oscillation_period(lags, C_ar2)
+period_theory, _ = oscillation_period(lags, theory_ar2)
+print(f"AR(2): period {period_ar2 * 1e3:.0f} ms (theory "
+      f"{period_theory * 1e3:.0f} ms)")
+assert np.abs(C_ar2 - theory_ar2).max() < 0.1
+assert abs(period_ar2 - period_theory) <= 2e-3
 
 
 # --- Figure ---------------------------------------------------------------
 
-def plot_autocovariance(ax, lags, C, title, theory=None):
-    ax.axhline(0, color='0.8', lw=0.8)
-    ax.plot(lags * 1e3, C / C[0], color='k', label='C(τ) / C(0)')
-    if theory is not None:
-        ax.plot(lags * 1e3, theory / C[0], color='tab:blue', ls='--',
-                label='theory')
-    period, height = oscillation_period(lags, C)
-    if np.isfinite(period):
-        ax.axvline(period * 1e3, color='tab:red', ls='--',
-                   label=f'period {period * 1e3:.1f} ms (height {height:.2f})')
-    ax.set_title(title, loc='left')
-    ax.set_xlabel('lag τ (ms)')
-    ax.legend(fontsize=8)
-
-
-rows = [(lags_sine, C_sine, '40 Hz sine + noise', theory_sine),
-        (lags_ou, C_ou, 'Ornstein–Uhlenbeck (no oscillation)',
-         np.exp(-lags_ou / theta) * C_ou[0])]
-if RUN_NETWORK:
-    rows += [(lags_net, C_net, f'Brunel {name}, E rate', None)
-             for name, (lags_net, C_net, _, _) in network.items()]
-n_rows = int(np.ceil(len(rows) / 2))
-fig, axes = plt.subplots(n_rows, 2, figsize=(11, 3 * n_rows), squeeze=False)
-for ax, row in zip(axes.flat, rows):
-    plot_autocovariance(ax, *row)
-for ax in axes.flat[len(rows):]:
-    ax.set_visible(False)
-
-fig.tight_layout()
-out = os.path.join(ROOT, 'tests', 'output', 'autocovariance_tests.png')
-os.makedirs(os.path.dirname(out), exist_ok=True)
-fig.savefig(out, dpi=150)
-print(f"all checks passed, figure saved to {out}")
+fig, ax = panels(3)
+tau = np.arange(len(C_sine)) * DT
+rows = [(tau, C_sine / C_sine[0], theory_sine / C_sine[0],
+         '40 Hz sine + noise'),
+        (tau, C_ou, np.exp(-tau / theta), 'AR(1), no oscillation'),
+        (lags, C_ar2, theory_ar2, 'AR(2), damped 20 Hz')]
+for a, (x, C, curve, title) in zip(ax, rows):
+    a.axhline(0, color='0.8', lw=0.8)
+    a.plot(x * 1e3, curve, color='C3', lw=1.5, label='theory')
+    a.plot(x * 1e3, C, color='k', lw=0.8, label='measured')
+    period, height = oscillation_period(x, C)
+    if np.isfinite(period) and height > 0.1:
+        a.axvline(period * 1e3, color='C0', ls='--', lw=1)
+    a.set_xlabel(r'$\tau$ (ms)')
+    a.set_title(title)
+ax[0].set_ylabel(r'$C_{yy}(\tau) / C_{yy}(0)$')
+legend(ax[0])
+style(ax)
+save(fig, 'test_autocovariance')

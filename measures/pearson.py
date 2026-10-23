@@ -1,5 +1,37 @@
 # Returns the binned Pearson correlation coefficient of random pairs of cells
 
+"""
+Binned Pearson correlation - user guide
+=======================================
+
+Metric
+    Zero-lag correlation of the spike counts n_i(m), n_j(m) of two neurons
+    in consecutive time bins m of width Delta:
+        rho_ij = Cov[n_i, n_j] / (sigma_ni sigma_nj)
+    between -1 and 1; the network is summarized by the mean over many pairs.
+
+Functions
+    binned_counts(ts, bin_size, t_start, n_bins)
+        spike counts of one train in each bin
+    pearson_pair(n_i, n_j)
+        rho_ij of two count vectors (NaN if either is constant)
+    pearson_monitor(spike_monitor, bin_size, t_start, t_end, n_pairs=500,
+                    seed=None)
+        rho_ij of random pairs of spiking neurons of a SpikeMonitor
+    pearson(result, bin_size, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+        (rho_E, rho_I) from the dict returned by run_brunel
+
+Example
+    from measures.pearson import pearson
+    rho_E, rho_I = pearson(result, bin_size=5e-3, t_start=0.2)
+    np.nanmean(rho_E)
+
+Notes
+    Times in seconds; an incomplete last bin is discarded. rho depends
+    strongly on the bin width (coincidences closer than the bin count),
+    is noisy for low rates, and only captures linear count relations.
+"""
+
 import numpy as np
 from brian2 import second
 

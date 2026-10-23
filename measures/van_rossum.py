@@ -1,5 +1,38 @@
 # Returns the van Rossum distance of random pairs of cells
 
+"""
+van Rossum distance - user guide
+================================
+
+Metric
+    Spike-train metric of van Rossum (2001): each train is filtered with a
+    causal exponential, f(t) = sum_k Theta(t - t_k) exp(-(t - t_k)/tau),
+    and the distance is the normalized Euclidean distance between them:
+        d_vR = sqrt( (1/tau) int_0^T [f_A(t) - f_B(t)]^2 dt )
+    tau sets the time scale. One spike against an empty train gives
+    sqrt(1/2); two single spikes delta apart give sqrt(1 - exp(-delta/tau)).
+
+Functions
+    filtered_train(ts, tau, t)
+        f(t) of a spike train at the times t
+    van_rossum_pair(ts_a, ts_b, tau, t_end)
+        d_vR of two sorted spike trains, computed exactly (no time grid);
+        t_end = np.inf integrates to infinity, as in van Rossum (2001)
+    van_rossum_monitor(spike_monitor, tau, t_start, t_end, n_pairs=500,
+                       seed=None)
+        d_vR of random pairs of spiking neurons of a SpikeMonitor
+    van_rossum(result, tau, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+        (d_E, d_I) from the dict returned by run_brunel
+
+Example
+    from measures.van_rossum import van_rossum
+    d_E, d_I = van_rossum(result, tau=10e-3, t_start=0.2)
+
+Notes
+    Times and tau in seconds. For tau -> 0, d_vR^2 -> (n_A + n_B)/2; for
+    tau >> T only the spike counts matter. Report tau.
+"""
+
 import numpy as np
 from brian2 import second
 

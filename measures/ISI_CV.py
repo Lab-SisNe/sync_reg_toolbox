@@ -1,18 +1,50 @@
 # Returns the ISI CV for all cells in the network
 
+"""
+Coefficient of variation of interspike intervals (CV_ISI) - user guide
+=====================================================================
+
+Metric
+    Global irregularity of each neuron's firing:
+        CV_ISI,i = sigma_I / mu_I
+    with mu_I and sigma_I the mean and the sample standard deviation
+    (n - 1 normalization) of its interspike intervals I_k = t_(k+1) - t_k.
+    0 = perfectly periodic, 1 = Poisson, > 1 = bursty or rate-modulated.
+
+Functions
+    isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None)
+        CV_ISI of every neuron of a SpikeMonitor
+    isi_cv(result, t_start=0.0, t_end=None)
+        (cv_E, cv_I) from the dict returned by run_brunel
+
+Example
+    from measures.ISI_CV import isi_cv
+    cv_E, cv_I = isi_cv(result, t_start=0.2)
+    np.nanmedian(cv_E)
+
+Notes
+    Neurons with fewer than 3 spikes get NaN: summarize with np.nanmean or
+    np.nanmedian, or report the distribution. CV_ISI uses all intervals at
+    once, so slow changes of the rate inflate it even for clock-like
+    firing; CV2 and LV are robust to this.
+"""
+
 import numpy as np
 from brian2 import second
 
 
-def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0):
+def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None):
     """ISI CV (eq. 1.5-1.6) of every neuron recorded by a SpikeMonitor.
 
     Neurons with fewer than 3 spikes (< 2 ISIs, so the sample std is
-    undefined) get NaN. Spikes before t_start (in seconds) are ignored.
+    undefined) get NaN. Only spikes in [t_start, t_end) (seconds) are used;
+    t_end=None means up to the last spike.
     """
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
     keep = t >= t_start
+    if t_end is not None:
+        keep &= t < t_end
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -30,13 +62,13 @@ def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0):
     return cv
 
 
-def isi_cv(result, t_start=0.0):
+def isi_cv(result, t_start=0.0, t_end=None):
     """ISI CV for all cells, from the dict returned by run_brunel.
 
     Returns (cv_E, cv_I); use np.nanmedian / np.nanmean to summarize.
     """
-    cv_E = isi_cv_monitor(result['spE'], result['NE'], t_start)
-    cv_I = isi_cv_monitor(result['spI'], result['NI'], t_start)
+    cv_E = isi_cv_monitor(result['spE'], result['NE'], t_start, t_end)
+    cv_I = isi_cv_monitor(result['spI'], result['NI'], t_start, t_end)
     return cv_E, cv_I
 
 

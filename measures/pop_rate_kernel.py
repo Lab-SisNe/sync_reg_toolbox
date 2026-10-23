@@ -1,5 +1,34 @@
 # Returns the kernel-smoothed population firing rate
 
+"""
+Kernel-smoothed population rate - user guide
+============================================
+
+Metric
+    Population rate without bin boundaries: a Gaussian kernel of bandwidth
+    h is centred on every spike and the curves are averaged over the N
+    neurons,
+        r_h(t) = 1/N sum_i sum_k K_h(t - t_ik),
+        K_h(u) = exp(-u^2 / (2 h^2)) / (sqrt(2 pi) h).
+
+Functions
+    kernel_rate_monitor(spike_monitor, n_neurons, h, t_start, t_end)
+        (t_n, r_h) on the simulation time grid, for a SpikeMonitor
+    kernel_rate(result, h, t_start=0.0, t_end=None)
+        (t_n, r_E, r_I) from the dict returned by run_brunel
+
+Example
+    from measures.pop_rate_kernel import kernel_rate
+    t_n, r_E, r_I = kernel_rate(result, h=1e-3, t_start=0.2)
+
+Notes
+    Times and h in seconds, r_h in Hz. h plays the role of the bin width: a
+    rhythm of frequency f keeps a fraction exp(-(2 pi f h)^2 / 2) of its
+    amplitude. Spikes outside [t_start, t_end) are ignored, so r_h drops
+    within ~3h of the edges. The monitor needs .clock.dt (Brian monitors
+    have it).
+"""
+
 import numpy as np
 from brian2 import second
 

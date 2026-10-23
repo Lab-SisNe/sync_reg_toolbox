@@ -1,6 +1,44 @@
 # Returns the cross-correlation function (cross-correlogram) of random pairs
 # of cells
 
+"""
+Cross-correlogram - user guide
+==============================
+
+Metric
+    Cross-correlation function of two spike trains x_i, x_j:
+        R_ij(tau) = 1/T int_0^T x_i(t) x_j(t + tau) dt
+    the number of spike pairs separated by t_j - t_i = tau per unit time
+    (Hz^2), estimated with lag bins. A peak at tau = 0 means near-
+    coincident spikes, a peak at tau > 0 that j tends to fire after i,
+    side peaks a shared rhythm. Independent trains give
+    R = nu_i nu_j (1 - |tau|/T).
+
+Functions
+    cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
+                           normalize=False)
+        (lags, R) of two spike trains
+    cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
+                              t_end, n_pairs=500, seed=None,
+                              normalize=False)
+        (lags, R) with one row per random pair of a SpikeMonitor
+    cross_correlogram(result, bin_size, max_lag, t_start=0.0, t_end=None,
+                      n_pairs=500, seed=42, normalize=False)
+        (lags, R_E, R_I) from the dict returned by run_brunel
+
+Example
+    from measures.cross_correlation import cross_correlogram
+    lags, R_E, R_I = cross_correlogram(result, 1e-3, 0.05, t_start=0.2,
+                                       normalize=True)
+    R_E.mean(axis=0)            # population average, 1 = independent
+
+Notes
+    Times in seconds. normalize=True divides by the level of independent
+    cells, nu_i nu_j (1 - |tau|/T) (averaged over the pairs in the monitor
+    functions), so that 1 = chance. A correlogram peak does not imply a
+    direct connection: common input or co-varying rates produce it too.
+"""
+
 import numpy as np
 from brian2 import second
 

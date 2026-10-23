@@ -8,9 +8,9 @@ inhibitory network of Brunel (2000) simulated with
 The measures follow a hierarchy of five levels of description: single
 neurons, pairs of spike trains, time-resolved spike-train dissimilarity,
 population and cross-level activity, and continuous population signals.
-Each module states the equations it implements; several modules start with a
-user tutorial (`help(measures.PLV)`, `help(measures.LFP)`,
-`help(measures.coherence)`).
+Every module in `measures/` starts with a short **user guide** (the metric,
+its equation, the functions, an example and the pitfalls): open the file or
+run `help(measures.<module>)`.
 
 ## Setup
 
@@ -28,7 +28,7 @@ micromamba create -p ./.micromamba -c conda-forge python=3.12 brian2 numpy scipy
 Run scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
-micromamba run -p ./.micromamba python tests/test_plv.py
+micromamba run -p ./.micromamba python tests/run_all.py
 ```
 
 or activate it first with `micromamba activate ./.micromamba`. Run all
@@ -45,8 +45,9 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 
 ```
 network/run_brunel.py   Brunel network in Brian 2, and the four classical regimes
-measures/               one module per measure (or family of measures)
-tests/                  example scripts with known answers; figures go to tests/output/
+measures/               one module per measure (or family of measures), each with a user guide
+tests/                  one test per module on synthetic data with known answers;
+                        figures go to tests/output/
 figures/                notebooks for the manuscript figures
 ```
 
@@ -92,27 +93,28 @@ All spikes are recorded; membrane potentials are not.
 ## Measures
 
 Conventions: times are in seconds and frequencies in Hz (plain floats);
-`t_start` discards an initial transient; functions named `*_monitor` work
-on any Brian `SpikeMonitor` (or an object with `.i` and `.t`), and the
-functions taking `result` work on the dict returned by `run_brunel`.
-Measures that are undefined for a neuron (e.g. fewer than 3 spikes) return
-NaN, so summarize with `np.nanmean` / `np.nanmedian`.
+`t_start` (and `t_end`) select the observation window, e.g. to discard an
+initial transient; functions named `*_monitor` work on any Brian
+`SpikeMonitor` (or an object with `.i` and `.t`), `*_pair` functions on two
+spike-time arrays, and the functions taking `result` on the dict returned by
+`run_brunel`. Measures that are undefined for a neuron (e.g. fewer than 3
+spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 
 | Level | Measure | Module | Main functions |
 |---|---|---|---|
-| (i) single neuron | Firing rate | `FR.py` | `firing_rate`, `mean_rate_monitor` |
-| | ISI distribution (pooled per population) | `ISI_hist.py` | `isi_histogram`, `pooled_isi_monitor` |
+| (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate`, `neuron_rates_monitor`, `mean_rate_monitor` |
+| | ISI distribution (per neuron or pooled) | `ISI_hist.py` | `isi_histogram`, `neuron_isis_monitor`, `pooled_isi_monitor` |
 | | CV of interspike intervals | `ISI_CV.py` | `isi_cv`, `isi_cv_monitor` |
 | | Local coefficient of variation CV₂ | `CV2.py` | `cv2`, `cv2_monitor` |
 | | Local variation L_V | `LV.py` | `lv`, `lv_monitor` |
 | (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_monitor`, `cross_correlogram_pair` |
-| | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor` |
+| | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor`, `pearson_pair` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_monitor`, `sttc_pair` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_monitor`, `victor_purpura_pair` |
 | | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_monitor`, `van_rossum_pair` |
 | (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_distance`, `isi_distance_pair`, `isi_profile` |
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
-| (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
+| (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate`, `binned_rate_monitor` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
 | | Synchrony index χ | `synchrony.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
@@ -134,29 +136,53 @@ the network as a single population.
 - Optional recording of membrane potentials in `run_brunel` (to compute χ
   from membrane potentials with `synchrony_index_signals`)
 
-## Examples and checks
+## Tests
 
-Each script in `tests/` runs the functions on signals with known answers,
-checks the results with `assert`, and saves a figure to `tests/output/`:
+`tests/test_<module>.py` tests the module `measures/<module>.py` on
+synthetic spike trains and signals with **known answers**, without
+simulating the network, checks the results with `assert`, and saves a
+figure (in the style of the notebooks in `figures/`) to
+`tests/output/test_<module>.png`. Run them all (about a minute):
 
 ```bash
-micromamba run -p ./.micromamba python tests/test_plv.py        # spike and continuous PLV
-micromamba run -p ./.micromamba python tests/test_coherence.py  # coherence
-micromamba run -p ./.micromamba python tests/test_psd.py        # Welch vs multitaper, f_peak
-micromamba run -p ./.micromamba python tests/test_autocovariance.py   # autocovariance, period
-micromamba run -p ./.micromamba python tests/test_cross_correlation.py  # cross-correlograms
-micromamba run -p ./.micromamba python tests/test_synchrony.py   # synchrony index
-micromamba run -p ./.micromamba python tests/test_spike_distances.py  # VP, van Rossum, ISI-, SPIKE-distance
-micromamba run -p ./.micromamba python tests/lfp_proxy.py       # LFP proxy in the four regimes
-micromamba run -p ./.micromamba python tests/lfp_proxy.py SI_fast   # one regime
+micromamba run -p ./.micromamba python tests/run_all.py
 ```
 
-Each network simulation takes about a minute. In every script except
-`lfp_proxy.py`, set `RUN_NETWORK = False` at the top to run only the
-synthetic examples.
-`test_spike_distances.py` also compares the ISI- and SPIKE-distances with
+or one of them:
+
+```bash
+micromamba run -p ./.micromamba python tests/test_synchrony.py
+```
+
+| Test | Known answers checked |
+|---|---|
+| `test_FR` | exact counts; Poisson estimates scatter by √(ν/T) |
+| `test_ISI_hist` | gamma processes: histogram = gamma density, mean ISI = 1/ν |
+| `test_ISI_CV` | gamma order k: CV = 1/√k; inflated by a rate step (exact value) |
+| `test_CV2` | gamma: exact E[CV₂]; robust to a rate step |
+| `test_LV` | gamma: L_V = 3/(2k+1); robust to a rate step |
+| `test_pearson` | shared spike fraction c: ρ = c; with jitter, exact ρ vs bin width |
+| `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2 |
+| `test_cross_correlation` | brute-force pair counts; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
+| `test_victor_purpura` | hand examples; q → 0 and q → ∞ limits; full dynamic-programming table |
+| `test_van_rossum` | one spike: √½; two spikes: √(1 − e^(−δ/τ)); grid integral; τ limits |
+| `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
+| `test_pop_rate` | exact counts; Poisson population: Var(r) = ν/(NΔt) |
+| `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
+| `test_synchrony` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters |
+| `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
+| `test_PSD` | white-noise level 2σ²dt; AR(1) spectrum; f_peak; multitaper scatter 1/√K |
+| `test_spectral_entropy` | flat: 1; one bin: 0; decreases as an oscillation grows |
+| `test_PLV` | arrow sums; jitter: e^(−(2πfσ)²/2); chance √(π/4M); frequency mismatch: \|sinc(ΔfT)\| |
+| `test_LFP` | single-spike kernel; unit area; low-pass 1/√(1+(2πfτ)²); exact synaptic currents of a toy network |
+| `test_coherence` | SciPy; shared signal: 1/4; delayed copy: 1 and phase −2πfd; bias 1/K; coherence vs PLV with independent amplitudes |
+
+`tests/helpers.py` holds the synthetic data generators, objects that mimic
+the Brian monitors and the `run_brunel` result, and the plot style.
+`test_spike_distances.py` also compares with
 [PySpike](https://github.com/mariomulansky/PySpike) when it is installed
-(it is optional and not needed otherwise).
+(optional). `tests/lfp_proxy.py` is not a test: it simulates the four
+regimes of the network and plots the LFP proxy of each.
 
 ## References
 

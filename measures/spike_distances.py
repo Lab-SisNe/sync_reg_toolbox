@@ -1,5 +1,53 @@
 # Returns the ISI-distance and the SPIKE-distance of random pairs of cells
 
+"""
+ISI-distance and SPIKE-distance - user guide
+============================================
+
+Metric
+    Parameter-free, time-resolved dissimilarities of two spike trains
+    (Kreuz et al. 2007, 2013), between 0 (identical) and 1:
+    - ISI-distance profile: relative difference of the interspike
+      intervals that contain t,
+          D_I(t) = |I_A(t) - I_B(t)| / max(I_A(t), I_B(t))
+      sensitive to differences in local firing rate only;
+    - SPIKE-distance profile S(t): distances of the spikes around t
+      (previous and following spike of each train) to the nearest spike of
+      the other train, interpolated in time and normalized by the local
+      intervals; sensitive to spike timing.
+    The distances D_I and D_S are the time averages of the profiles.
+
+Functions
+    isi_profile(ts_a, ts_b, t_start, t_end)
+        (edges, values): D_I(t) is piecewise constant
+    isi_distance_pair(ts_a, ts_b, t_start, t_end)
+        D_I of two sorted, non-empty spike trains
+    spike_profile(ts_a, ts_b, t_start, t_end)
+        (edges, s_start, s_end): S(t) is piecewise linear
+    spike_distance_pair(ts_a, ts_b, t_start, t_end)
+        D_S of two sorted, non-empty spike trains
+    isi_distance_monitor / spike_distance_monitor(spike_monitor, t_start,
+                                                   t_end, n_pairs=500,
+                                                   seed=None)
+        distances of random pairs of spiking neurons of a SpikeMonitor
+    isi_distance / spike_distance(result, t_start=0.0, t_end=None,
+                                  n_pairs=500, seed=42)
+        (d_E, d_I) from the dict returned by run_brunel
+    auxiliary_spikes(ts, t_start, t_end)
+        edge convention: auxiliary spikes before the first and after the
+        last spike, as in PySpike
+
+Example
+    from measures.spike_distances import spike_distance, spike_profile
+    d_E, d_I = spike_distance(result, t_start=0.2)
+    edges, s_start, s_end = spike_profile(ts_a, ts_b, 0.2, 2.0)
+
+Notes
+    Times in seconds; spikes must lie in [t_start, t_end]. Values agree
+    with PySpike 0.9. Two trains with the same rate but shifted spikes have
+    D_I = 0 and D_S > 0: the two distances are complementary.
+"""
+
 import numpy as np
 from brian2 import second
 
