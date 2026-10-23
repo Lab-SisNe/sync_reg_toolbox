@@ -112,6 +112,7 @@ NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_distance`, `isi_distance_pair`, `isi_profile` |
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
+| | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
@@ -133,7 +134,6 @@ the network as a single population.
   whole-network rate with a Gaussian, `LFP.filtered_population_activity`
   filters any monitor with a causal exponential)
 - (iv) Synchrony index χ (normalized population variance)
-- (iv) Autocovariance function C_yy(τ)
 - Optional recording of membrane potentials in `run_brunel` (needed for χ
   computed from membrane potentials)
 
@@ -146,13 +146,15 @@ checks the results with `assert`, and saves a figure to `tests/output/`:
 micromamba run -p ./.micromamba python tests/test_plv.py        # spike and continuous PLV
 micromamba run -p ./.micromamba python tests/test_coherence.py  # coherence
 micromamba run -p ./.micromamba python tests/test_psd.py        # Welch vs multitaper, f_peak
+micromamba run -p ./.micromamba python tests/test_autocovariance.py   # autocovariance, period
 micromamba run -p ./.micromamba python tests/test_spike_distances.py  # VP, van Rossum, ISI-, SPIKE-distance
 micromamba run -p ./.micromamba python tests/lfp_proxy.py       # LFP proxy in the four regimes
 micromamba run -p ./.micromamba python tests/lfp_proxy.py SI_fast   # one regime
 ```
 
 Each network simulation takes about a minute. In `test_plv.py`,
-`test_coherence.py`, `test_psd.py` and `test_spike_distances.py`, set
+`test_coherence.py`, `test_psd.py`, `test_autocovariance.py` and
+`test_spike_distances.py`, set
 `RUN_NETWORK = False` at the top to run only the synthetic examples.
 `test_spike_distances.py` also compares the ISI- and SPIKE-distances with
 [PySpike](https://github.com/mariomulansky/PySpike) when it is installed
