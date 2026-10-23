@@ -113,6 +113,8 @@ NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_distance`, `isi_distance_pair`, `isi_profile` |
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
+| | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
+| | Synchrony index χ | `synchrony.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
@@ -129,9 +131,8 @@ the network as a single population.
 ### Not implemented yet
 
 - (i) Fano factor F(w)
-- (iv) Synchrony index χ (normalized population variance)
-- Optional recording of membrane potentials in `run_brunel` (needed for χ
-  computed from membrane potentials)
+- Optional recording of membrane potentials in `run_brunel` (to compute χ
+  from membrane potentials with `synchrony_index_signals`)
 
 ## Examples and checks
 
@@ -144,6 +145,7 @@ micromamba run -p ./.micromamba python tests/test_coherence.py  # coherence
 micromamba run -p ./.micromamba python tests/test_psd.py        # Welch vs multitaper, f_peak
 micromamba run -p ./.micromamba python tests/test_autocovariance.py   # autocovariance, period
 micromamba run -p ./.micromamba python tests/test_cross_correlation.py  # cross-correlograms
+micromamba run -p ./.micromamba python tests/test_synchrony.py   # synchrony index
 micromamba run -p ./.micromamba python tests/test_spike_distances.py  # VP, van Rossum, ISI-, SPIKE-distance
 micromamba run -p ./.micromamba python tests/lfp_proxy.py       # LFP proxy in the four regimes
 micromamba run -p ./.micromamba python tests/lfp_proxy.py SI_fast   # one regime
