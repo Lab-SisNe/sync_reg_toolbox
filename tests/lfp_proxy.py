@@ -5,8 +5,8 @@
 # normalized PSDs of the E population rate and of L.
 #
 # Run from the repository root:
-#   python figures/lfp_proxy.py              # all four regimes
-#   python figures/lfp_proxy.py SI_fast      # one regime
+#   python tests/lfp_proxy.py                # all four regimes
+#   python tests/lfp_proxy.py SI_fast        # one regime
 
 import os
 import sys
