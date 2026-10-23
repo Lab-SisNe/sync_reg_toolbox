@@ -107,6 +107,10 @@ NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | Local variation L_V | `LV.py` | `lv`, `lv_monitor` |
 | (ii) pairwise | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_monitor`, `sttc_pair` |
+| | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_monitor`, `victor_purpura_pair` |
+| | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_monitor`, `van_rossum_pair` |
+| (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_distance`, `isi_distance_pair`, `isi_profile` |
+| | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
@@ -116,18 +120,14 @@ NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
 
-The single-neuron and pairwise functions taking `result` return separate
-values for the E and I populations; the PLV functions treat the network as
-a single population.
+The single-neuron, pairwise and time-resolved functions taking `result`
+return separate values for the E and I populations; the PLV functions treat
+the network as a single population.
 
 ### Not implemented yet
 
 - (i) Fano factor F(w)
 - (ii) Cross-correlation function / cross-correlogram R_ij(τ)
-- (ii) Victor–Purpura distance
-- (ii) van Rossum distance
-- (iii) ISI-distance (profile and time average)
-- (iii) SPIKE-distance (profile and time average)
 - (iv) Kernel-smoothed population rate r_h(t) for a chosen kernel and
   population (partly covered: `LFP.lfp_rate_proxy` smooths the
   whole-network rate with a Gaussian, `LFP.filtered_population_activity`
@@ -146,13 +146,17 @@ checks the results with `assert`, and saves a figure to `tests/output/`:
 micromamba run -p ./.micromamba python tests/test_plv.py        # spike and continuous PLV
 micromamba run -p ./.micromamba python tests/test_coherence.py  # coherence
 micromamba run -p ./.micromamba python tests/test_psd.py        # Welch vs multitaper, f_peak
+micromamba run -p ./.micromamba python tests/test_spike_distances.py  # VP, van Rossum, ISI-, SPIKE-distance
 micromamba run -p ./.micromamba python tests/lfp_proxy.py       # LFP proxy in the four regimes
 micromamba run -p ./.micromamba python tests/lfp_proxy.py SI_fast   # one regime
 ```
 
 Each network simulation takes about a minute. In `test_plv.py`,
-`test_coherence.py` and `test_psd.py`, set `RUN_NETWORK = False` at the top
-to run only the synthetic examples.
+`test_coherence.py`, `test_psd.py` and `test_spike_distances.py`, set
+`RUN_NETWORK = False` at the top to run only the synthetic examples.
+`test_spike_distances.py` also compares the ISI- and SPIKE-distances with
+[PySpike](https://github.com/mariomulansky/PySpike) when it is installed
+(it is optional and not needed otherwise).
 
 ## References
 
