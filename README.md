@@ -129,10 +129,6 @@ the network as a single population.
 
 - (i) Fano factor F(w)
 - (ii) Cross-correlation function / cross-correlogram R_ij(τ)
-- (iv) Kernel-smoothed population rate r_h(t) for a chosen kernel and
-  population (partly covered: `LFP.lfp_rate_proxy` smooths the
-  whole-network rate with a Gaussian, `LFP.filtered_population_activity`
-  filters any monitor with a causal exponential)
 - (iv) Synchrony index χ (normalized population variance)
 - Optional recording of membrane potentials in `run_brunel` (needed for χ
   computed from membrane potentials)
