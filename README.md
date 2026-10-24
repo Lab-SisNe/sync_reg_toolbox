@@ -44,11 +44,13 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 ## Repository layout
 
 ```
-network/run_brunel.py   Brunel network in Brian 2, and the four classical regimes
-measures/               one module per measure (or family of measures), each with a user guide
-tests/                  one test per module on synthetic data with known answers;
-                        figures go to tests/output/
-figures/                notebooks for the manuscript figures
+network/run_brunel.py     Brunel network in Brian 2, and the four classical regimes
+network/run_brunel_v2.py  same, with fixed in-degree and no autapses, as in Brunel (2000)
+measures/                 one module per measure (or family of measures), each with a user guide
+tests/                    one test per module on synthetic data with known answers;
+                          figures go to tests/output/
+figures/                  scripts and notebooks for the manuscript figures
+                          (fig2_brunel_network.py, fig3_regimes.py)
 ```
 
 ## Quick start
@@ -89,6 +91,24 @@ eta = nu_ext / nu_thr.
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
 All spikes are recorded; membrane potentials are not.
+
+`network/run_brunel_v2.py` has the same `run_brunel` and `REGIMES`, with
+these differences:
+
+- Every neuron receives exactly C_E = εN_E excitatory and C_I = εN_I
+  inhibitory inputs (fixed in-degree), as in Brunel (2000).
+  `run_brunel.py` connects each pair with probability ε instead, so the
+  number of inputs varies from neuron to neuron, and so does the firing
+  rate (37.9 ± 24.5 Hz across neurons in the AI regime, against
+  37.2 ± 2.8 Hz with fixed in-degree). `connectivity='bernoulli'` keeps
+  the per-pair draws.
+- No neuron connects to itself.
+- The default is g = 5.
+- The arguments follow the order of the manuscript listing:
+  `run_brunel(g, eta, simtime, N, epsilon, J, D)`. `n_seed`,
+  `connectivity`, `synapse`, `tau_syn_E`, `tau_syn_I` and `dt` must be
+  given by name.
+- The time step `dt` is a parameter (0.1 ms by default).
 
 ## Measures
 

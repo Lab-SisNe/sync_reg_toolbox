@@ -11,7 +11,7 @@ REGIMES = {'SR': dict(g=3.0, eta=2.0),
            'SI_slow': dict(g=4.5, eta=0.9)}
 
 
-def run_brunel(g=5.0,
+def run_brunel(g=4.0,
                N=12500, eta=2.0, simtime=2*second,
                epsilon=0.1,
                J=0.1*mV, D=1.5*ms, n_seed = 12345,
