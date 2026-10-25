@@ -25,6 +25,13 @@ from the repository root:
 micromamba create -p ./.micromamba -c conda-forge python=3.12 brian2 numpy scipy matplotlib ipykernel cxx-compiler
 ```
 
+[NEST](https://www.nest-simulator.org) is only needed for
+`network/run_brunel_nest.py`:
+
+```bash
+micromamba install -p ./.micromamba -c conda-forge nest-simulator
+```
+
 Run scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
@@ -44,13 +51,14 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 ## Repository layout
 
 ```
-network/run_brunel.py     Brunel network in Brian 2, and the four classical regimes
-network/run_brunel_v2.py  same, with fixed in-degree and no autapses, as in Brunel (2000)
-measures/                 one module per measure (or family of measures), each with a user guide
-tests/                    one test per module on synthetic data with known answers;
-                          figures go to tests/output/
-figures/                  scripts and notebooks for the manuscript figures
-                          (fig2_brunel_network.py, fig3_regimes.py)
+network/run_brunel.py       Brunel network in Brian 2, and the four classical regimes
+network/run_brunel_v2.py    same, with fixed in-degree and no autapses, as in Brunel (2000)
+network/run_brunel_nest.py  the run_brunel_v2 network simulated with NEST
+measures/                   one module per measure (or family of measures), each with a user guide
+tests/                      one test per module on synthetic data with known answers;
+                            figures go to tests/output/
+figures/                    scripts and notebooks for the manuscript figures
+                            (fig2_brunel_network.py, fig3_regimes.py)
 ```
 
 ## Quick start
@@ -109,6 +117,22 @@ these differences:
   `connectivity`, `synapse`, `tau_syn_E`, `tau_syn_I` and `dt` must be
   given by name.
 - The time step `dt` is a parameter (0.1 ms by default).
+
+`network/run_brunel_nest.py` simulates the same network with NEST
+(`iaf_psc_delta`, or `iaf_psc_exp` for exponential synapses). It has the
+same `run_brunel` signature, defaults and `REGIMES` as
+`run_brunel_v2.py`, plus `n_threads` (4 by default). Its connections are
+drawn with the same code, so for the same `n_seed` both simulators use
+exactly the same synapses. It returns the same dict, with objects that
+look like the Brian monitors and synapses, so every function in
+`measures/` works on it. Spike times follow Brian's convention: NEST
+stamps a spike at the end of its time step, so the times are shifted back
+by `dt`. A run is reproducible for the same `n_seed` and `n_threads`.
+NEST adds input spikes before the threshold test of a time step and Brian
+after it, so in Brian a spike acts one step later, as if the delay were
+D + dt. Firing rates, CV and synchrony agree between the simulators, but
+the fastest rhythms are a little faster in NEST (SR: 333 Hz against
+312.5 Hz).
 
 ## Measures
 

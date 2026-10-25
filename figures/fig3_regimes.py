@@ -6,15 +6,17 @@
 #   D  power spectral density of the population rate
 #
 # The same figure is made with each version of the network:
-#   v1  network/run_brunel.py     (each pair connected with probability
-#                                  epsilon)
-#   v2  network/run_brunel_v2.py  (fixed in-degree, no autapses)
+#   v1    network/run_brunel.py       (each pair connected with probability
+#                                      epsilon)
+#   v2    network/run_brunel_v2.py    (fixed in-degree, no autapses)
+#   nest  network/run_brunel_nest.py  (the v2 network simulated with NEST)
 #
 # Run from the repository root:
-#   python figures/fig3_regimes.py          (both versions)
-#   python figures/fig3_regimes.py v2       (one version)
-# Writes figures/Fig3_regimes_v1.pdf/.png and Fig3_regimes_v2.pdf/.png.
+#   python figures/fig3_regimes.py          (all versions)
+#   python figures/fig3_regimes.py nest     (one or more versions)
+# Writes figures/Fig3_regimes_<version>.pdf and .png.
 
+import importlib
 import os
 import sys
 from types import SimpleNamespace
@@ -30,8 +32,6 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator, \
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-import network.run_brunel as brunel_v1
-import network.run_brunel_v2 as brunel_v2
 from network.run_brunel_v2 import REGIMES
 from measures.ISI_hist import pooled_isi_monitor
 from measures.PLV import network_spikes
@@ -58,7 +58,10 @@ COLUMNS = {'SR': dict(title='SR', window=20, isi_max=10, isi_bin=0.1),
                            isi_bin=5.0)}
 T_WINDOW = 1000            # ms, start of the raster and rate window
 
-NETWORKS = {'v1': brunel_v1, 'v2': brunel_v2}
+# module of each version, imported when used (NEST is only needed for
+# 'nest')
+NETWORKS = {'v1': 'network.run_brunel', 'v2': 'network.run_brunel_v2',
+            'nest': 'network.run_brunel_nest'}
 
 
 def style(ax):
@@ -82,8 +85,9 @@ def row_labels(fig, axes, pad=0.01):
 
 def simulate(name, version):
     """Spikes (neuron index, time in s) of the whole network in one regime,
-    simulated with version 'v1' or 'v2' of the network."""
-    result = NETWORKS[version].run_brunel(**REGIMES[name])
+    simulated with one version of the network (a key of NETWORKS)."""
+    network = importlib.import_module(NETWORKS[version])
+    result = network.run_brunel(**REGIMES[name])
     spikes = network_spikes(result)
     return dict(i=np.asarray(spikes.i), t=np.asarray(spikes.t / second),
                 N=result['NE'] + result['NI'],
