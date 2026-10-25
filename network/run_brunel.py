@@ -15,7 +15,8 @@ def run_brunel(g=4.0,
                N=12500, eta=2.0, simtime=2*second,
                epsilon=0.1,
                J=0.1*mV, D=1.5*ms, n_seed = 12345,
-               synapse='delta', tau_syn_E=2*ms, tau_syn_I=2*ms):
+               synapse='delta', tau_syn_E=2*ms, tau_syn_I=2*ms,
+               record_v=False, v_fraction=0.02):
     """Brunel (2000) network of LIF neurons.
 
     synapse : 'delta'       each input spike makes v jump by J (or -g*J)
@@ -31,6 +32,14 @@ def run_brunel(g=4.0,
     input, and nu_thr, are the same for both synapses, and tau_syn -> 0
     recovers the delta model. The external Poisson input is excitatory and
     goes through the same kind of synapse (tau_syn_E).
+
+    record_v : if True, the membrane potential v of the first v_fraction
+               of the E and of the I neurons (at least one of each) is
+               recorded at every time step, and the result has two more
+               entries, vE and vI (StateMonitor, .t and .v of shape
+               (n_recorded, n_steps)), e.g. for
+               measures.synchrony_index.synchrony_index_voltage. The cells
+               are wired at random, so the first ones are a random sample.
 
     The regimes of Brunel (2000) are obtained with run_brunel(**REGIMES[name]).
     """
@@ -107,11 +116,19 @@ def run_brunel(g=4.0,
     spI = SpikeMonitor(I)
     rateE = PopulationRateMonitor(E)
     rateI = PopulationRateMonitor(I)
+    if record_v:
+        nE_v = max(1, int(round(v_fraction*NE)))
+        nI_v = max(1, int(round(v_fraction*NI)))
+        vE = StateMonitor(E, 'v', record=np.arange(nE_v))
+        vI = StateMonitor(I, 'v', record=np.arange(nI_v))
 
     run(simtime)
 
-    return dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
-                NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext,
-                S_E=S_E, S_I=S_I, J=J, D=D,
-                synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
-                tau_m=tau_m)
+    result = dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
+                  NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext,
+                  S_E=S_E, S_I=S_I, J=J, D=D,
+                  synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
+                  tau_m=tau_m)
+    if record_v:
+        result.update(vE=vE, vI=vI)
+    return result

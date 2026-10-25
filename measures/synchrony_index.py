@@ -22,10 +22,18 @@ Functions
         pop_rate_kernel), computed block neurons at a time
     synchrony_index(result, h, t_start=0.0, t_end=None)
         (chi_E, chi_I) from the dict returned by run_brunel
+    synchrony_index_voltage_monitor(state_monitor, t_start=0.0, t_end=None)
+        chi of the membrane potentials recorded by a StateMonitor
+    synchrony_index_voltage(result, t_start=0.0, t_end=None)
+        (chi_E, chi_I) from the membrane potentials in the dict returned by
+        run_brunel(..., record_v=True)
 
 Example
-    from measures.synchrony import synchrony_index
+    from measures.synchrony_index import synchrony_index, \
+        synchrony_index_voltage
     chi_E, chi_I = synchrony_index(result, h=2e-3, t_start=0.2)
+    result = run_brunel(**REGIMES['AI'], record_v=True)
+    chi_vE, chi_vI = synchrony_index_voltage(result, t_start=0.2)
 
 Notes
     Times and h in seconds. chi is meaningful for h between the spike
@@ -36,10 +44,19 @@ Notes
     if the population rhythm is sharp. Report h, and compare chi with
     sqrt(nu / f_pop) and 1/sqrt(N). Variances are taken 4h away from the
     edges of the window, where the kernel is cut off.
+
+    With membrane potentials there is no kernel and no h: u_i = V_i, and N
+    is the number of recorded cells (v_fraction of each population in
+    run_brunel), so the floor of independent cells is 1/sqrt(n_recorded),
+    not 1/sqrt(N_E). In the LIF network V_i holds both the input shared
+    with the other cells and the cell's own reset sawtooth, so chi from V
+    is not the chi from spikes: it measures how much of each cell's
+    potential fluctuation is common to the population. Drop the start
+    (t_start ~ 0.2 s): the initial potentials are drawn independently.
 """
 
 import numpy as np
-from brian2 import second
+from brian2 import mV, second
 from scipy.signal import fftconvolve
 
 
@@ -144,4 +161,34 @@ def synchrony_index(result, h, t_start=0.0, t_end=None):
                                     t_end)
     chi_I = synchrony_index_monitor(result['spI'], result['NI'], h, t_start,
                                     t_end)
+    return chi_E, chi_I
+
+
+def synchrony_index_voltage_monitor(state_monitor, t_start=0.0, t_end=None):
+    """Synchrony index chi of the membrane potentials v recorded by a
+    StateMonitor (u_i = V_i in synchrony_index_signals), over the samples
+    with t_start <= t < t_end (seconds; t_end defaults to the end of the
+    recording). N is the number of recorded cells, so independent cells
+    give ~1/sqrt(len(state_monitor.record)).
+    """
+    t = np.asarray(state_monitor.t / second)
+    keep = t >= t_start
+    if t_end is not None:
+        keep &= t < t_end
+    if keep.sum() < 2:
+        raise ValueError("fewer than 2 samples in [t_start, t_end)")
+    v = np.asarray(state_monitor.v / mV)
+    return synchrony_index_signals(v[:, keep])
+
+
+def synchrony_index_voltage(result, t_start=0.0, t_end=None):
+    """Synchrony index chi of each population from the membrane potentials
+    in the dict returned by run_brunel(..., record_v=True) (see
+    synchrony_index_voltage_monitor). Returns (chi_E, chi_I).
+    """
+    if 'vE' not in result:
+        raise KeyError("no membrane potentials in result: simulate with "
+                       "run_brunel(..., record_v=True)")
+    chi_E = synchrony_index_voltage_monitor(result['vE'], t_start, t_end)
+    chi_I = synchrony_index_voltage_monitor(result['vI'], t_start, t_end)
     return chi_E, chi_I

@@ -23,8 +23,8 @@ from network.run_brunel_v2 import REGIMES, fixed_indegree
 #  - optional exponential synapses (iaf_psc_exp), normalized as in
 #    run_brunel_v2.py
 #  - the returned dict has objects that look like the Brian monitors and
-#    synapses (spE, spI, rateE, rateI, S_E, S_I), so every function in
-#    measures/ works on it unchanged
+#    synapses (spE, spI, rateE, rateI, S_E, S_I, and vE, vI with
+#    record_v=True), so every function in measures/ works on it unchanged
 #
 # The two simulators order a time step differently: NEST adds the input
 # spikes before the threshold test, Brian after it, so in Brian a spike
@@ -83,10 +83,30 @@ def rate_like_monitor(spikes, n_neurons, n_steps, dt):
                            clock=SimpleNamespace(dt=dt*second))
 
 
+def voltage_like_monitor(multimeter, first_id, n_recorded, dt):
+    """Membrane potentials of a NEST multimeter as an object like a Brian
+    StateMonitor (.t, .v of shape (n_recorded, n_samples), with units,
+    .record, .clock.dt).
+
+    NEST records V_m at the end of each time step (t = dt, ..., simtime),
+    Brian at its start (t = 0, ..., simtime - dt); both are the potential
+    at time t, after any reset, so the times are kept as they are.
+    """
+    events = multimeter.get('events')
+    i = np.asarray(events['senders']) - first_id
+    t = np.asarray(events['times']) * 1e-3
+    order = np.lexsort((t, i))                   # by neuron, then time
+    v = np.asarray(events['V_m'])[order].reshape(n_recorded, -1)
+    t = t[order][:v.shape[1]]
+    return SimpleNamespace(t=t*second, v=v*mV, record=np.arange(n_recorded),
+                           clock=SimpleNamespace(dt=dt*second))
+
+
 def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                J=0.1*mV, D=1.5*ms, *, n_seed=12345,
                connectivity='fixed_indegree', synapse='delta',
-               tau_syn_E=2*ms, tau_syn_I=2*ms, dt=0.1*ms, n_threads=4):
+               tau_syn_E=2*ms, tau_syn_I=2*ms, dt=0.1*ms, n_threads=4,
+               record_v=False, v_fraction=0.02):
     """Brunel (2000) network of LIF neurons, simulated with NEST.
 
     The arguments are those of run_brunel_v2.run_brunel (see there), plus
@@ -106,9 +126,12 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                             currents keep decaying during the refractory
                             period and act once it ends
 
+    record_v : as in run_brunel_v2.run_brunel; V_m is recorded by NEST
+               multimeters, one sample per time step
+
     Returns a dict like run_brunel_v2.run_brunel, with objects that look
-    like the Brian monitors (spE, spI, rateE, rateI) and synapses (S_E,
-    S_I).
+    like the Brian monitors (spE, spI, rateE, rateI, and vE, vI with
+    record_v=True) and synapses (S_E, S_I).
     """
     if synapse not in ('delta', 'exponential'):
         raise ValueError("synapse must be 'delta' or 'exponential'")
@@ -190,6 +213,14 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     rec_I = nest.Create('spike_recorder')
     nest.Connect(E, rec_E)
     nest.Connect(I, rec_I)
+    if record_v:
+        nE_v = max(1, int(round(v_fraction*NE)))
+        nI_v = max(1, int(round(v_fraction*NI)))
+        mm_E, mm_I = nest.Create('multimeter', 2,
+                                 params={'record_from': ['V_m'],
+                                         'interval': float(dt/ms)})
+        nest.Connect(mm_E, E[:nE_v])
+        nest.Connect(mm_I, I[:nI_v])
 
     nest.Simulate(float(simtime/ms))
 
@@ -204,8 +235,12 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     S_I = SimpleNamespace(i=pre_I.astype(np.int32), j=post_I.astype(np.int32),
                           source=SimpleNamespace(N=NI))
 
-    return dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
-                NE=NE, NI=NI, CE=CE, CI=CI, g=g, eta=eta, nu_ext=nu_ext,
-                S_E=S_E, S_I=S_I, J=J, D=D, connectivity=connectivity,
-                synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
-                tau_m=tau_m, simulator='nest', n_threads=n_threads)
+    result = dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
+                  NE=NE, NI=NI, CE=CE, CI=CI, g=g, eta=eta, nu_ext=nu_ext,
+                  S_E=S_E, S_I=S_I, J=J, D=D, connectivity=connectivity,
+                  synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
+                  tau_m=tau_m, simulator='nest', n_threads=n_threads)
+    if record_v:
+        result.update(vE=voltage_like_monitor(mm_E, first, nE_v, dt_s),
+                      vI=voltage_like_monitor(mm_I, first + NE, nI_v, dt_s))
+    return result

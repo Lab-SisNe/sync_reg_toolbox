@@ -12,7 +12,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import NullFormatter
-from brian2 import Hz, second
+from brian2 import Hz, mV, second
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -90,9 +90,20 @@ def rate_monitor(trains, t_end, dt=DT):
                            clock=SimpleNamespace(dt=dt * second))
 
 
+def state_monitor(v, dt=DT):
+    """Object like a Brian StateMonitor of v (.t, .v with units, .record,
+    .clock.dt) for an array of membrane potentials (mV) of shape
+    (n_cells, n_samples), sampled at t = 0, dt, 2 dt, ..."""
+    v = np.asarray(v, dtype=float)
+    return SimpleNamespace(t=np.arange(v.shape[1]) * dt * second, v=v * mV,
+                           record=np.arange(v.shape[0]),
+                           clock=SimpleNamespace(dt=dt * second))
+
+
 def fake_result(trains_E, trains_I, t_end, dt=DT, **extra):
     """Dict like the one returned by run_brunel, built from synthetic E and
-    I spike trains (times on the dt grid, in [0, t_end))."""
+    I spike trains (times on the dt grid, in [0, t_end)). Membrane
+    potentials go in extra, as vE=state_monitor(...), vI=..."""
     result = dict(spE=spike_monitor(trains_E, dt),
                   spI=spike_monitor(trains_I, dt),
                   rateE=rate_monitor(trains_E, t_end, dt),

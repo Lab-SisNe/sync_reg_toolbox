@@ -1,4 +1,4 @@
-# Tests of measures/synchrony.py on well-known cases with known answers.
+# Tests of measures/synchrony_index.py on well-known cases with known answers.
 #
 # With sigma the spike-time jitter and P the period of the population
 # rhythm, chi is meaningful for sigma << h << P. There, chi^2 ~ nu / f_pop,
@@ -9,14 +9,14 @@
 #   - k clusters firing in turn                   chi ~ 1/sqrt(k)
 #
 # Run from the repository root:
-#   python tests/test_synchrony.py
+#   python tests/test_synchrony_index.py
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from helpers import fake_result, legend, on_grid, poisson, raster, save, \
-    spike_monitor, style
-from measures.synchrony import synchrony_index, synchrony_index_monitor, \
+from helpers import DT, fake_result, legend, on_grid, poisson, raster, save, \
+    spike_monitor, state_monitor, style
+from measures.synchrony_index import synchrony_index, synchrony_index_monitor, \
     synchrony_index_signals
 
 rng = np.random.default_rng(0)
