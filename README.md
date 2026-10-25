@@ -177,8 +177,6 @@ the network as a single population.
 ### Not implemented yet
 
 - (i) Fano factor F(w)
-- Optional recording of membrane potentials in `run_brunel` (to compute χ
-  from membrane potentials with `synchrony_index_signals`)
 
 ## Tests
 
