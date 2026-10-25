@@ -160,7 +160,7 @@ spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate`, `binned_rate_monitor` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
-| | Synchrony index χ | `synchrony.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals` |
+| | Synchrony index χ | `synchrony_index.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
@@ -213,7 +213,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony.py
 | `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
 | `test_pop_rate` | exact counts; Poisson population: Var(r) = ν/(NΔt) |
 | `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
-| `test_synchrony` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters |
+| `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters |
 | `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
 | `test_PSD` | white-noise level 2σ²dt; AR(1) spectrum; f_peak; multitaper scatter 1/√K |
 | `test_spectral_entropy` | flat: 1; one bin: 0; decreases as an oscillation grows |
