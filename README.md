@@ -83,7 +83,7 @@ print(rate_E, np.nanmean(cv_E), np.nanmean(plv_i))
 
 `run_brunel(g=5.0, N=12500, eta=2.0, simtime=2*second, epsilon=0.1,
 J=0.1*mV, D=1.5*ms, n_seed=12345, synapse='delta', tau_syn_E=2*ms,
-tau_syn_I=2*ms)` simulates N = N_E + N_I leaky integrate-and-fire neurons
+tau_syn_I=2*ms, record_v=False, v_fraction=0.02)` simulates N = N_E + N_I leaky integrate-and-fire neurons
 (80% excitatory) with Bernoulli random connectivity (probability epsilon),
 transmission delay D, inhibition g, and external Poisson drive
 eta = nu_ext / nu_thr.
@@ -98,7 +98,9 @@ eta = nu_ext / nu_thr.
 
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
-All spikes are recorded; membrane potentials are not.
+All spikes are recorded. With `record_v=True` it also returns `vE` and
+`vI`: `StateMonitor`s of the membrane potential of `v_fraction` (2%) of
+the E and I neurons.
 
 `network/run_brunel_v2.py` has the same `run_brunel` and `REGIMES`, with
 these differences:
@@ -114,8 +116,8 @@ these differences:
 - The default is g = 5.
 - The arguments follow the order of the manuscript listing:
   `run_brunel(g, eta, simtime, N, epsilon, J, D)`. `n_seed`,
-  `connectivity`, `synapse`, `tau_syn_E`, `tau_syn_I` and `dt` must be
-  given by name.
+  `connectivity`, `synapse`, `tau_syn_E`, `tau_syn_I`, `dt`, `record_v`
+  and `v_fraction` must be given by name.
 - The time step `dt` is a parameter (0.1 ms by default).
 
 `network/run_brunel_nest.py` simulates the same network with NEST
@@ -127,7 +129,8 @@ exactly the same synapses. It returns the same dict, with objects that
 look like the Brian monitors and synapses, so every function in
 `measures/` works on it. Spike times follow Brian's convention: NEST
 stamps a spike at the end of its time step, so the times are shifted back
-by `dt`. A run is reproducible for the same `n_seed` and `n_threads`.
+by `dt`. With `record_v=True`, membrane potentials are recorded by NEST
+multimeters. A run is reproducible for the same `n_seed` and `n_threads`.
 NEST adds input spikes before the threshold test of a time step and Brian
 after it, so in Brian a spike acts one step later, as if the delay were
 D + dt. Firing rates, CV and synchrony agree between the simulators, but
@@ -160,7 +163,7 @@ spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate`, `binned_rate_monitor` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
-| | Synchrony index χ | `synchrony_index.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals` |
+| | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals`, `synchrony_index_voltage`, `synchrony_index_voltage_monitor` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
@@ -193,7 +196,7 @@ micromamba run -p ./.micromamba python tests/run_all.py
 or one of them:
 
 ```bash
-micromamba run -p ./.micromamba python tests/test_synchrony.py
+micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 ```
 
 | Test | Known answers checked |
@@ -211,7 +214,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony.py
 | `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
 | `test_pop_rate` | exact counts; Poisson population: Var(r) = ν/(NΔt) |
 | `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
-| `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters |
+| `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters; membrane potentials: identical, independent, shared + private, time window |
 | `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
 | `test_PSD` | white-noise level 2σ²dt; AR(1) spectrum; f_peak; multitaper scatter 1/√K |
 | `test_spectral_entropy` | flat: 1; one bin: 0; decreases as an oscillation grows |
