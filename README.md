@@ -54,11 +54,12 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 network/run_brunel.py       Brunel network in Brian 2, and the four classical regimes
 network/run_brunel_v2.py    same, with fixed in-degree and no autapses, as in Brunel (2000)
 network/run_brunel_nest.py  the run_brunel_v2 network simulated with NEST
+network/grid_nest.py        20 x 20 (g, eta) grid of NEST runs, stored in data/grid_nest/
 measures/                   one module per measure (or family of measures), each with a user guide
 tests/                      one test per module on synthetic data with known answers;
                             figures go to tests/output/
 figures/                    scripts and notebooks for the manuscript figures
-                            (fig2_brunel_network.py, fig3_regimes.py)
+                            (fig2_brunel_network.py, fig3_regimes.py, grid_regimes.py)
 ```
 
 ## Quick start
@@ -136,6 +137,44 @@ after it, so in Brian a spike acts one step later, as if the delay were
 D + dt. Firing rates, CV and synchrony agree between the simulators, but
 the fastest rhythms are a little faster in NEST (SR: 333 Hz against
 312.5 Hz).
+
+### The (g, eta) grid
+
+`network/grid_nest.py` simulates the NEST network on a 20 × 20 grid
+covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8
+and η = 0.2, 0.4, …, 4. All 400 runs use the same synapses and initial
+potentials (seed 12345) and otherwise the defaults (2 s, N = 12500).
+The full grid takes about 5 hours on 4 threads:
+
+```bash
+micromamba run -p ./.micromamba python network/grid_nest.py
+```
+
+`--delay 2` runs the same grid with D = 2 ms, the delay of Brunel's
+Fig. 2C, in `data/grid_nest_D2/` (about 8 hours).
+
+Each run goes to its own file, `data/grid_nest/g<g>_eta<eta>.npz`, which
+holds the neuron of each spike in time order (uint16) and the number of
+spikes in each time step (uint16). That is 2 bytes per spike before
+compression; very regular runs compress to under 1 bit per spike.
+Runs already stored are skipped, so an interrupted grid resumes where it
+stopped. `data/grid_nest/summary.csv` lists the mean E and I rates of every
+run. `load_run` turns a stored run back into a dict like `run_brunel`'s,
+so the measures work on it:
+
+```python
+from network.grid_nest import load_run
+result = load_run('data/grid_nest/g5.2_eta2.0.npz')
+# synapses=True rebuilds S_E and S_I (for measures.LFP.lfp_proxy)
+```
+
+`figures/grid_regimes.py` reconstructs the regimes from the grid. It uses
+the mean ISI CV for irregularity and the PLV of each neuron to the network
+rhythm for synchrony, corrected for chance with the pairwise phase
+consistency. The figure maps the rate, CV, PLV and regimes, with Brunel's
+boundaries overlaid. The measures are computed once, in about 3 minutes,
+and cached in `metrics.csv` in the grid's folder. Use `--grid data/grid_nest_D2` for the D = 2 ms
+grid; its figure is `figures/Grid_regimes_D2.pdf`.
 
 ## Measures
 

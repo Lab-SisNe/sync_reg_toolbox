@@ -265,21 +265,22 @@ def grid_panel(ax):
     style(ax)
 
 
-fig = plt.figure(figsize=(7.0, 2.7))
-grid = fig.add_gridspec(2, 3, width_ratios=[1.5, 0.8, 0.95], wspace=0.35,
-                        hspace=0.6)
-ax_net = fig.add_subplot(grid[:, 0])
-ax_e = fig.add_subplot(grid[0, 1])
-ax_i = fig.add_subplot(grid[1, 1], sharex=ax_e)
-ax_grid = fig.add_subplot(grid[:, 2])
+if __name__ == '__main__':
+    fig = plt.figure(figsize=(7.0, 2.7))
+    grid = fig.add_gridspec(2, 3, width_ratios=[1.5, 0.8, 0.95], wspace=0.35,
+                            hspace=0.6)
+    ax_net = fig.add_subplot(grid[:, 0])
+    ax_e = fig.add_subplot(grid[0, 1])
+    ax_i = fig.add_subplot(grid[1, 1], sharex=ax_e)
+    ax_grid = fig.add_subplot(grid[:, 2])
 
-network_panel(ax_net, np.random.default_rng(3))
-psp_panel(ax_e, ax_i)
-grid_panel(ax_grid)
-fig.canvas.draw()                         # positions after the layout
-panel_labels(fig, [(ax_net, 'A'), (ax_e, 'B'), (ax_grid, 'C')])
+    network_panel(ax_net, np.random.default_rng(3))
+    psp_panel(ax_e, ax_i)
+    grid_panel(ax_grid)
+    fig.canvas.draw()                         # positions after the layout
+    panel_labels(fig, [(ax_net, 'A'), (ax_e, 'B'), (ax_grid, 'C')])
 
-for ext in ('pdf', 'png'):
-    path = os.path.join(HERE, f'Fig2_brunel_network.{ext}')
-    fig.savefig(path, dpi=300, bbox_inches='tight')
-    print(f"saved {path}")
+    for ext in ('pdf', 'png'):
+        path = os.path.join(HERE, f'Fig2_brunel_network.{ext}')
+        fig.savefig(path, dpi=300, bbox_inches='tight')
+        print(f"saved {path}")
