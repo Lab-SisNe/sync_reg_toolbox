@@ -8,16 +8,18 @@
 #   D  duration T of the observation window
 #
 # The network is simulated once per regime (network/run_brunel_v2.py,
-# with Bernoulli connectivity, as in network/run_brunel.py); only
-# the recorded data or the analysis are modified. Each perturbation is
-# repeated with N_SEEDS seeds of the perturbation (which spikes are
-# deleted, the jitter, the neurons sampled): lines are the mean over
-# seeds, bands +-1 s.d. (none in D, where the window always starts at
-# T_START). The STTC pairs are drawn with a fixed seed, PAIR_SEED.
+# with Bernoulli connectivity, as in network/run_brunel.py) and only the
+# spikes of its excitatory neurons are analysed; only the recorded data or
+# the analysis are modified. Each perturbation is repeated with N_SEEDS
+# seeds of the perturbation (which spikes are deleted, the jitter, the
+# neurons sampled): points are the mean over seeds, whiskers +-1 s.d.
+# (none in D, where the window always starts at T_START). The STTC pairs
+# are drawn with a fixed seed, PAIR_SEED. Same figure as
+# fig_perturbations_I.py, which analyses the inhibitory neurons.
 #
 # Run from the repository root:
-#   python figures/fig8_perturbations.py
-# Writes figures/Fig8_perturbations.pdf and .png.
+#   python figures/fig_perturbations_E.py
+# Writes figures/Fig_perturbations_E.pdf and .png.
 
 import os
 import sys
@@ -28,21 +30,22 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 from brian2 import second
-from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+from matplotlib.ticker import FuncFormatter, MultipleLocator, NullLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel_v2 import run_brunel, REGIMES
 from measures.LV import lv_monitor
-from measures.PLV import network_spikes
 from measures.PSD import psd
 from measures.STTC import sttc_pair
 from measures.pop_rate import binned_rate_monitor
 from measures.spectral_entropy import spectral_entropy
 
 FONTSIZE = 8
-plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,
+LABELSIZE = 10             # axis labels
+TITLESIZE = 10             # panel titles
+plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': LABELSIZE,
                      'xtick.labelsize': FONTSIZE, 'ytick.labelsize': FONTSIZE})
 
 DT = 1e-4                  # s, time step of the simulation and rate bins
@@ -59,9 +62,13 @@ N_SEEDS = 10                # repetitions of each perturbation (10 for the
 PAIR_SEED = 0              # seed of the STTC pairs, fixed across the seeds
                            # of the perturbations
 
-# regime: label and color (as in Fig. 2)
-REGIME_STYLE = {'AI': dict(label='AI', color='C0'),
-                'SI_fast': dict(label='SI', color='C3')}
+# regime: label and one color per measure (cool for AI, warm for SI)
+REGIME_STYLE = {'AI': dict(label='AI', colors=dict(sttc='#000000',
+                                                   lv='#0072B2',
+                                                   hs='#56B4E9')),
+                'SI_fast': dict(label='SI', colors=dict(sttc='#D55E00',
+                                                        lv='#E69F00',
+                                                        hs='#CC79A7'))}
 # measure: label, line style and marker
 MEASURES = {'sttc': dict(label='STTC', ls='-', marker='o'),
             'lv': dict(label='$L_V$', ls='--', marker='s'),
@@ -69,8 +76,9 @@ MEASURES = {'sttc': dict(label='STTC', ls='-', marker='o'),
 
 P_DELETE = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
 SIGMA_JITTER = np.array([0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]) * 1e-3   # s
-N_OBS = np.array([10, 30, 100, 300, 1000, 3000, 10000])
-T_OBS = np.array([0.1, 0.25, 0.5, 1.0, 2.0])                           # s
+N_OBS = np.array([10, 30, 100, 300, 1000, 3000, 10000])   # up to all NE
+T_OBS = np.arange(0.25, T_END - T_START + 1e-9, 0.25)                  # s
+YLIM = (0.5, 2.5)          # relative value, all panels
 
 
 def style(ax):
@@ -91,14 +99,14 @@ def panel_labels(fig, axes, pad=0.01):
 
 
 def simulate(name):
-    """Spikes (neuron index, time in s) of the whole network in one regime,
-    within the analysis window [T_START, T_END)."""
+    """Spikes (neuron index, time in s) of the excitatory neurons in one
+    regime, within the analysis window [T_START, T_END)."""
     result = run_brunel(**REGIMES[name], simtime=T_END * second,
                         connectivity='bernoulli')
-    spikes = network_spikes(result)
+    spikes = result['spE']
     i, t = np.asarray(spikes.i), np.asarray(spikes.t / second)
     keep = t >= T_START
-    return dict(i=i[keep], t=t[keep], N=result['NE'] + result['NI'])
+    return dict(i=i[keep], t=t[keep], N=result['NE'])
 
 
 def random_pairs(neurons):
@@ -194,44 +202,43 @@ def run(sims):
 def plot(data):
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.2))
     axes = axes.ravel()
+    # title, x values, x label, x scale and x ticks (None: automatic); four
+    # ticks in B, C and D
     panels = [('Random spike deletion', P_DELETE,
-               'fraction of deleted spikes $p$', 'linear'),
+               '$p$', 'linear', None),
               ('Temporal jitter', SIGMA_JITTER * 1e3,
-               r'$\sigma_{jitter}$', 'log'),
+               r'$\sigma_{jitter}$ (ms)', 'log', [0.1, 0.5, 2, 10]),
               ('Neuronal subsampling', N_OBS,
-               r'recorded neurons $N_{obs}$', 'log'),
+               r'$N_{obs}$', 'log', [10, 100, 1000, 10000]),
               ('Observation window duration', T_OBS * 1e3,
-               'observation duration $T$ (ms)', 'linear')]
-    for ax, key, (title, x, xlabel, xscale) in zip(axes, 'ABCD', panels):
-        positive = True
+               '$T$ (ms)', 'linear', [500, 1000, 1500, 2000])]
+    for ax, key, (title, x, xlabel, xscale, xticks) in zip(axes, 'ABCD',
+                                                           panels):
         for name, rs in REGIME_STYLE.items():
             values = data[name][key]
             mean = np.nanmean(values, axis=0)
             sd = np.nanstd(values, axis=0)
-            positive &= bool(np.all(mean > 0))
             for k, (measure, ms) in enumerate(MEASURES.items()):
-                if key != 'D':
-                    ax.fill_between(x, mean[:, k] - sd[:, k],
-                                    mean[:, k] + sd[:, k], color=rs['color'],
-                                    alpha=0.15, lw=0)
-                ax.plot(x, mean[:, k], color=rs['color'], ls=ms['ls'],
-                        marker=ms['marker'], markersize=3, lw=1,
-                        label=f"{rs['label']} – {ms['label']}")
+                # no whiskers in D, where every seed gives the same values
+                ax.errorbar(x, mean[:, k],
+                            yerr=None if key == 'D' else sd[:, k],
+                            color=rs['colors'][measure], ls=ms['ls'],
+                            marker=ms['marker'], markersize=3, lw=1,
+                            elinewidth=0.6, capsize=2,
+                            label=f"{rs['label']} – {ms['label']}")
         ax.axhline(1, color='0.6', lw=0.6, zorder=0)
         ax.set_xscale(xscale)
-        # log scale only when every mean is positive (the STTC of AI
-        # activity is close to 0 and its ratio can change sign)
-        if positive and key != 'C':
-            ax.set_yscale('log')
-            ax.yaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
-        # plain numbers (0.1, 1, 10) on the log axes instead of 10^x
+        if xticks is not None:
+            ax.set_xticks(xticks)
+        ax.set_ylim(*YLIM)
+        ax.yaxis.set_major_locator(MultipleLocator(0.5))
         for axis in (ax.xaxis, ax.yaxis):
             if axis.get_scale() == 'log':
                 axis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'))
-                axis.set_minor_formatter(NullFormatter())
-        ax.set_title(title, fontsize=FONTSIZE, fontweight='bold')
+                axis.set_minor_locator(NullLocator())
+        ax.set_title(title, fontsize=TITLESIZE, fontweight='bold')
         ax.set_xlabel(xlabel)
-        ax.set_ylabel('relative value')
+        ax.set_ylabel('Relative value')
         style(ax)
 
     # one column per measure, one row per regime (the legend fills columns
@@ -253,6 +260,6 @@ if __name__ == '__main__':
     data = run({name: simulate(name) for name in REGIME_STYLE})
     fig = plot(data)
     for ext in ('pdf', 'png'):
-        path = os.path.join(HERE, f'Fig8_perturbations.{ext}')
+        path = os.path.join(HERE, f'Fig_perturbations_E.{ext}')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         print('saved', path)
