@@ -78,7 +78,8 @@ P_DELETE = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
 SIGMA_JITTER = np.array([0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]) * 1e-3   # s
 N_OBS = np.array([10, 30, 100, 300, 1000, 3000, 10000])   # up to all NE
 T_OBS = np.arange(0.25, T_END - T_START + 1e-9, 0.25)                  # s
-YLIM = (0.5, 2.5)          # relative value, all panels
+YLIM = {'A': (0.5, 2.5), 'B': (0.5, 5.0),     # relative value, per panel
+        'C': (0.5, 2.0), 'D': (0.5, 2.0)}
 
 
 def style(ax):
@@ -230,8 +231,8 @@ def plot(data):
         ax.set_xscale(xscale)
         if xticks is not None:
             ax.set_xticks(xticks)
-        ax.set_ylim(*YLIM)
-        ax.yaxis.set_major_locator(MultipleLocator(0.5))
+        ax.set_ylim(*YLIM[key])
+        ax.yaxis.set_major_locator(MultipleLocator(1.0 if key == 'B' else 0.5))
         for axis in (ax.xaxis, ax.yaxis):
             if axis.get_scale() == 'log':
                 axis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'))
