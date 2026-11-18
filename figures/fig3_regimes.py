@@ -6,8 +6,9 @@
 #   C  histogram of the interspike intervals of all neurons
 #   D  power spectral density of the population rate
 #
-# Each regime is its run of the NEST grid of D = 2 ms (network/grid_nest.py
-# regime_run: the stored run, or the same simulation again).
+# Each regime is simulated in Brian2 (network/run_brunel_v2.py, default
+# length and seed) with Bernoulli connectivity: every pair connected with
+# probability epsilon, as in network/run_brunel.py.
 #
 # Run from the repository root:
 #   python figures/fig3_regimes.py
@@ -29,8 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
-from network.grid_nest import regime_run
-from network.run_brunel_v2 import REGIMES
+from network.run_brunel_v2 import REGIMES, run_brunel
 from measures.ISI_hist import pooled_isi_monitor
 from measures.PLV import network_spikes
 from measures.PSD import psd
@@ -74,8 +74,9 @@ def row_labels(fig, axes, pad=0.01):
 
 
 def simulate(name):
-    """Spikes (neuron index, time in s) of the whole network in one regime."""
-    result = regime_run(name)
+    """Spikes (neuron index, time in s) of the whole network in one regime,
+    simulated in Brian2 with Bernoulli connectivity."""
+    result = run_brunel(**REGIMES[name], connectivity='bernoulli')
     spikes = network_spikes(result)
     return dict(i=np.asarray(spikes.i), t=np.asarray(spikes.t / second),
                 N=result['NE'] + result['NI'],
@@ -135,8 +136,10 @@ def plot(sims):
 
         # D: PSD of the population rate
         ax_psd.loglog(res['f'][1:], res['S'][1:], color='k', lw=0.8)
-        ax_psd.set_xlim(2, 1000)
-        ax_psd.xaxis.set_major_locator(FixedLocator([10, 100, 1000]))
+        ax_psd.set_xlim(2, 500)
+        ax_psd.xaxis.set_major_locator(FixedLocator([10, 100, 500]))
+        if name != 'SR':
+            ax_psd.set_ylim(1e-2, 1e2)
         ax_psd.xaxis.set_major_formatter(FuncFormatter(lambda f, _: f'{f:g}'))
         ax_psd.xaxis.set_minor_formatter(NullFormatter())
         ax_psd.set_xlabel('f (Hz)')

@@ -120,7 +120,11 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     CE = int(round(epsilon*NE))
     CI = int(round(epsilon*NI))
     tau_m = 20*ms
-    tau_ref = 2*ms
+    # 2.1 ms rather than Brunel's 2 ms: with D = 2 ms, Brian2 counts an
+    # input arriving exactly tau_ref after a spike as outside the refractory
+    # period (NEST discards it), which locks the SR regime into one volley
+    # every D + dt; 2.1 ms reproduces the NEST dynamics
+    tau_ref = 2.1*ms
     V_L = 0*mV
     V_r = 10*mV
     V_th = 20*mV
