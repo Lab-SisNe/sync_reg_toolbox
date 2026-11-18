@@ -1,5 +1,6 @@
 # Figure: sensitivity of three measures to controlled perturbations of the
-# recorded data, in the AI and SI (fast) regimes of the Brunel network:
+# recorded data, in the AI and SI anchor regimes of the Brunel network
+# (REGIMES of network/run_brunel_v2.py, D = 2 ms):
 #   mean pairwise STTC, median L_V and normalized spectral entropy H_S of
 #   the population rate, each relative to its value on the unperturbed data
 #   A  random deletion of a fraction p of the spikes
@@ -19,7 +20,7 @@
 #
 # Run from the repository root:
 #   python figures/fig_perturbations_E.py
-# Writes figures/Fig_perturbations_E.pdf and .png.
+# Writes figures/output/Fig_perturbations_E.pdf and .png.
 
 import os
 import sys
@@ -33,6 +34,7 @@ from brian2 import second
 from matplotlib.ticker import FuncFormatter, MultipleLocator, NullLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel_v2 import run_brunel, REGIMES
@@ -66,9 +68,9 @@ PAIR_SEED = 0              # seed of the STTC pairs, fixed across the seeds
 REGIME_STYLE = {'AI': dict(label='AI', colors=dict(sttc='#000000',
                                                    lv='#0072B2',
                                                    hs='#56B4E9')),
-                'SI_fast': dict(label='SI', colors=dict(sttc='#D55E00',
-                                                        lv='#E69F00',
-                                                        hs='#CC79A7'))}
+                'SI': dict(label='SI', colors=dict(sttc='#D55E00',
+                                                   lv='#E69F00',
+                                                   hs='#CC79A7'))}
 # measure: label, line style and marker
 MEASURES = {'sttc': dict(label='STTC', ls='-', marker='o'),
             'lv': dict(label='$L_V$', ls='--', marker='s'),
@@ -261,6 +263,7 @@ if __name__ == '__main__':
     data = run({name: simulate(name) for name in REGIME_STYLE})
     fig = plot(data)
     for ext in ('pdf', 'png'):
-        path = os.path.join(HERE, f'Fig_perturbations_E.{ext}')
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, f'Fig_perturbations_E.{ext}')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         print('saved', path)

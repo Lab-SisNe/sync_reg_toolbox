@@ -1,5 +1,6 @@
 # Figure: dependence of the mean pairwise STTC on the number of pairs it is
-# averaged over, in the AI and SI (fast) regimes of the Brunel network.
+# averaged over, in the AI and SI anchor regimes of the Brunel network
+# (REGIMES of network/run_brunel_v2.py, D = 2 ms).
 #
 # All excitatory neurons are recorded. For each seed, N_PAIRS[-1] random
 # pairs of distinct neurons are drawn and the mean STTC of the first n of
@@ -14,7 +15,7 @@
 #
 # Run from the repository root:
 #   python figures/fig_sttc_pairs_E.py
-# Writes figures/Fig_sttc_pairs_E.pdf and .png.
+# Writes figures/output/Fig_sttc_pairs_E.pdf and .png.
 
 import os
 import sys
@@ -27,6 +28,7 @@ from brian2 import second
 from matplotlib.ticker import FuncFormatter, NullLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel_v2 import run_brunel, REGIMES
@@ -47,7 +49,7 @@ PAIR_SEED = 0              # seed of the reference pairs
 
 # regime: label and color (the STTC colors of fig_perturbations_E.py)
 REGIME_STYLE = {'AI': dict(label='AI', color='#000000'),
-                'SI_fast': dict(label='SI', color='#D55E00')}
+                'SI': dict(label='SI', color='#D55E00')}
 
 
 def style(ax):
@@ -131,6 +133,7 @@ if __name__ == '__main__':
     data = run({name: simulate(name) for name in REGIME_STYLE})
     fig = plot(data)
     for ext in ('pdf', 'png'):
-        path = os.path.join(HERE, f'Fig_sttc_pairs_E.{ext}')
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, f'Fig_sttc_pairs_E.{ext}')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         print('saved', path)

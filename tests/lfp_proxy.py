@@ -6,7 +6,7 @@
 #
 # Run from the repository root:
 #   python tests/lfp_proxy.py                # all four regimes
-#   python tests/lfp_proxy.py SI_fast        # one regime
+#   python tests/lfp_proxy.py SI             # one regime
 
 import os
 import sys
@@ -32,8 +32,8 @@ W_I = 0.5
 
 T_START = 0.2               # s, transient excluded from the PSD
 # s, time window shown on the left: a few cycles of each regime's rhythm
-WINDOWS = {'SR': (1.0, 1.05), 'SI_fast': (1.0, 1.1), 'AI': (1.0, 1.1),
-           'SI_slow': (1.0, 1.3)}
+WINDOWS = {'SR': (1.0, 1.05), 'AR': (1.0, 1.05), 'AI': (1.0, 1.1),
+           'SI': (1.0, 1.1)}
 N_SHOW = 50                 # neurons shown per population
 F_MAX = 400                 # Hz, displayed frequency range of the PSD
 

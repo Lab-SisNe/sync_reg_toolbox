@@ -2,13 +2,9 @@ from brian2 import *
 import numpy as np
 
 
-# (g, eta) of the four regimes of Brunel (2000), Fig. 8:
-# synchronous regular, synchronous irregular (fast and slow oscillations),
-# and asynchronous irregular
-REGIMES = {'SR': dict(g=3.0, eta=2.0),
-           'SI_fast': dict(g=6.0, eta=4.0),
-           'AI': dict(g=5.0, eta=2.0),
-           'SI_slow': dict(g=4.5, eta=0.9)}
+# (g, eta, D) of the four anchor regimes, the same for every version of
+# the network (see run_brunel_v2.py)
+from network.run_brunel_v2 import REGIMES
 
 
 def run_brunel(g=4.0,
@@ -41,7 +37,7 @@ def run_brunel(g=4.0,
                measures.synchrony_index.synchrony_index_voltage. The cells
                are wired at random, so the first ones are a random sample.
 
-    The regimes of Brunel (2000) are obtained with run_brunel(**REGIMES[name]).
+    The four anchor regimes are obtained with run_brunel(**REGIMES[name]).
     """
     if synapse not in ('delta', 'exponential'):
         raise ValueError("synapse must be 'delta' or 'exponential'")

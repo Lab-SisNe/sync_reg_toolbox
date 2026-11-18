@@ -1,22 +1,18 @@
-# Figure: the four regimes of the Brunel network (Brunel 2000, Fig. 8),
-# one column per regime (SR, SI fast, AI, SI slow):
+# Figure: the four anchor regimes of the Brunel network (REGIMES of
+# network/run_brunel_v2.py, all with D = 2 ms), one column per regime
+# (SR, AR, AI, SI):
 #   A  spike raster of 100 neurons
 #   B  instantaneous population rate of the whole network (bins of dt)
 #   C  histogram of the interspike intervals of all neurons
 #   D  power spectral density of the population rate
 #
-# The same figure is made with each version of the network:
-#   v1    network/run_brunel.py       (each pair connected with probability
-#                                      epsilon)
-#   v2    network/run_brunel_v2.py    (fixed in-degree, no autapses)
-#   nest  network/run_brunel_nest.py  (the v2 network simulated with NEST)
+# Each regime is its run of the NEST grid of D = 2 ms (network/grid_nest.py
+# regime_run: the stored run, or the same simulation again).
 #
 # Run from the repository root:
-#   python figures/fig3_regimes.py          (all versions)
-#   python figures/fig3_regimes.py nest     (one or more versions)
-# Writes figures/Fig3_regimes_<version>.pdf and .png.
+#   python figures/fig3_regimes.py
+# Writes figures/output/Fig3_regimes.pdf and .png.
 
-import importlib
 import os
 import sys
 from types import SimpleNamespace
@@ -25,13 +21,15 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-from brian2 import second
+from brian2 import ms, second
 from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator, \
     NullFormatter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
+from network.grid_nest import regime_run
 from network.run_brunel_v2 import REGIMES
 from measures.ISI_hist import pooled_isi_monitor
 from measures.PLV import network_spikes
@@ -47,21 +45,13 @@ T_START = 0.2              # s, initial transient left out of the analysis
 N_RASTER = 100             # neurons in the raster
 
 # column title; length of the raster and rate window (ms, from t = 1000
-# ms), a few cycles of each rhythm (625 Hz in SR, ~20 Hz in SI slow);
-# ISI histogram range and bin (ms): ISIs are multiples of dt, so the bins
-# are multiples of dt too
+# ms), a few cycles of each rhythm; ISI histogram range and bin (ms): ISIs
+# are multiples of dt, so the bins are multiples of dt too
 COLUMNS = {'SR': dict(title='SR', window=20, isi_max=10, isi_bin=0.1),
-           'SI_fast': dict(title=r'SI\ fast', window=100, isi_max=100,
-                           isi_bin=1.0),
-           'AI': dict(title='AI', window=100, isi_max=100, isi_bin=1.0),
-           'SI_slow': dict(title=r'SI\ slow', window=300, isi_max=500,
-                           isi_bin=5.0)}
+           'AR': dict(title='AR', window=50, isi_max=20, isi_bin=0.2),
+           'AI': dict(title='AI', window=100, isi_max=200, isi_bin=2.0),
+           'SI': dict(title='SI', window=100, isi_max=100, isi_bin=1.0)}
 T_WINDOW = 1000            # ms, start of the raster and rate window
-
-# module of each version, imported when used (NEST is only needed for
-# 'nest')
-NETWORKS = {'v1': 'network.run_brunel', 'v2': 'network.run_brunel_v2',
-            'nest': 'network.run_brunel_nest'}
 
 
 def style(ax):
@@ -83,11 +73,9 @@ def row_labels(fig, axes, pad=0.01):
                  va='bottom', ha='right')
 
 
-def simulate(name, version):
-    """Spikes (neuron index, time in s) of the whole network in one regime,
-    simulated with one version of the network (a key of NETWORKS)."""
-    network = importlib.import_module(NETWORKS[version])
-    result = network.run_brunel(**REGIMES[name])
+def simulate(name):
+    """Spikes (neuron index, time in s) of the whole network in one regime."""
+    result = regime_run(name)
     spikes = network_spikes(result)
     return dict(i=np.asarray(spikes.i), t=np.asarray(spikes.t / second),
                 N=result['NE'] + result['NI'],
@@ -119,9 +107,10 @@ def plot(sims):
         ax_raster.set_ylim(-1, N_RASTER)
         ax_raster.set_yticks([0, 50, 100])
         g, eta = REGIMES[name]['g'], REGIMES[name]['eta']
+        D = float(REGIMES[name]['D'] / ms)
         ax_raster.set_title(rf"$\bf{{{opt['title']}}}$" + '\n'
-                            + rf'$g$ = {g:g}, $\eta$ = {eta:g}',
-                            fontsize=FONTSIZE)
+                            + rf'$g$ = {g:g}, $\eta$ = {eta:g}, '
+                            + rf'$D$ = {D:g} ms', fontsize=FONTSIZE)
 
         # B: population rate of the whole network
         t_rate = res['t_m'] * 1e3
@@ -165,10 +154,9 @@ def plot(sims):
 
 
 if __name__ == '__main__':
-    for version in sys.argv[1:] or list(NETWORKS):
-        fig = plot({name: simulate(name, version) for name in COLUMNS})
-        for ext in ('pdf', 'png'):
-            path = os.path.join(HERE, f'Fig3_regimes_{version}.{ext}')
-            fig.savefig(path, dpi=300, bbox_inches='tight')
-            print('saved', path)
-        plt.close(fig)
+    fig = plot({name: simulate(name) for name in COLUMNS})
+    for ext in ('pdf', 'png'):
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, f'Fig3_regimes.{ext}')
+        fig.savefig(path, dpi=300, bbox_inches='tight')
+        print('saved', path)

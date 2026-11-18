@@ -18,13 +18,16 @@ import numpy as np
 #  - the time step dt is set explicitly
 
 
-# (g, eta) of the four regimes of Brunel (2000), Fig. 8:
-# synchronous regular, synchronous irregular (fast and slow oscillations),
-# and asynchronous irregular
-REGIMES = {'SR': dict(g=3.0, eta=2.0),
-           'SI_fast': dict(g=6.0, eta=4.0),
-           'AI': dict(g=5.0, eta=2.0),
-           'SI_slow': dict(g=4.5, eta=0.9)}
+# (g, eta, D) of the four anchor regimes of the manuscript, all with
+# D = 2 ms: synchronous regular, asynchronous regular, asynchronous
+# irregular and synchronous irregular. Each is the run of the NEST grid of
+# D = 2 ms (data/grid_nest_D2) farthest from every border of its region on
+# the maps of figures/grid_gradient.py (the lines where CV2 and L_V, or PLV
+# and spectral entropy, change fastest), which prints this selection.
+REGIMES = {'SR': dict(g=1.6, eta=1.8, D=2.0*ms),
+           'AR': dict(g=4.0, eta=3.4, D=2.0*ms),
+           'AI': dict(g=6.4, eta=2.0, D=2.0*ms),
+           'SI': dict(g=6.8, eta=3.4, D=2.0*ms)}
 
 
 def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
@@ -97,7 +100,7 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                measures.synchrony_index.synchrony_index_voltage. The cells
                are wired at random, so the first ones are a random sample.
 
-    The regimes of Brunel (2000) are obtained with run_brunel(**REGIMES[name]).
+    The four anchor regimes are obtained with run_brunel(**REGIMES[name]).
     """
     if synapse not in ('delta', 'exponential'):
         raise ValueError("synapse must be 'delta' or 'exponential'")

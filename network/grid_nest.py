@@ -30,10 +30,13 @@
 # work on stored runs:
 #   from network.grid_nest import load_run
 #   result = load_run('data/grid_nest/g5.2_eta2.0.npz')
+# regime_run(name) is the run of an anchor regime (REGIMES of
+# run_brunel_v2.py): the stored grid run, or the same simulation again.
 
 import argparse
 import csv
 import glob
+import inspect
 import os
 import sys
 import time
@@ -42,7 +45,8 @@ from types import SimpleNamespace
 import numpy as np
 from brian2 import Hz, mV, ms, second
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 G_VALUES = np.round(0.4*np.arange(1, 21), 1)        # 0.4, 0.8, ..., 8.0
 ETA_VALUES = np.round(0.2*np.arange(1, 21), 1)      # 0.2, 0.4, ..., 4.0
@@ -50,8 +54,34 @@ OUT_DIR = 'data/grid_nest'  # for D = 1.5 ms; data/grid_nest_D<D> otherwise
 T_START = 0.2              # s, transient left out of the rates in summary.csv
 
 
+def grid_dir(D):
+    """Folder of the grid with delay D (ms)."""
+    return OUT_DIR if D == 1.5 else f'{OUT_DIR}_D{D:g}'
+
+
 def run_path(out_dir, g, eta):
     return os.path.join(out_dir, f'g{g:.1f}_eta{eta:.1f}.npz')
+
+
+def regime_run(name):
+    """The NEST run of an anchor regime (network.run_brunel_v2.REGIMES): the
+    stored grid run if there is one with the seed, threads and length of
+    run_brunel's defaults (spike for spike the same simulation), else
+    simulated again."""
+    from network.run_brunel_nest import REGIMES, run_brunel
+    params = REGIMES[name]
+    path = os.path.join(ROOT, run_path(grid_dir(float(params['D']/ms)),
+                                       params['g'], params['eta']))
+    if os.path.exists(path):
+        defaults = inspect.signature(run_brunel).parameters
+        with np.load(path) as f:
+            same = (int(f['n_seed']) == defaults['n_seed'].default
+                    and int(f['n_threads']) == defaults['n_threads'].default
+                    and np.isclose(float(f['simtime']),
+                                   float(defaults['simtime'].default/second)))
+        if same:
+            return load_run(path)
+    return run_brunel(**params)
 
 
 def save_run(path, result, simtime, n_seed, n_threads, wall_time):
@@ -203,8 +233,7 @@ if __name__ == '__main__':
                         help=f'output folder, default {OUT_DIR} for D = 1.5 '
                              f'ms and {OUT_DIR}_D<D> otherwise')
     args = parser.parse_args()
-    out = args.out or (OUT_DIR if args.delay == 1.5
-                       else f'{OUT_DIR}_D{args.delay:g}')
+    out = args.out or grid_dir(args.delay)
     # a resumed grid must not mix delays
     stored = glob.glob(os.path.join(out, 'g*_eta*.npz'))
     if stored:

@@ -51,15 +51,16 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 ## Repository layout
 
 ```
-network/run_brunel.py       Brunel network in Brian 2, and the four classical regimes
-network/run_brunel_v2.py    same, with fixed in-degree and no autapses, as in Brunel (2000)
+network/run_brunel.py       Brunel network in Brian 2
+network/run_brunel_v2.py    same, with fixed in-degree and no autapses, as in Brunel (2000),
+                            and REGIMES, the four anchor regimes (SR, AR, AI, SI)
 network/run_brunel_nest.py  the run_brunel_v2 network simulated with NEST
 network/grid_nest.py        20 x 20 (g, eta) grid of NEST runs, stored in data/grid_nest/
 measures/                   one module per measure (or family of measures), each with a user guide
 tests/                      one test per module on synthetic data with known answers;
                             figures go to tests/output/
-figures/                    scripts and notebooks for the manuscript figures
-                            (fig2_brunel_network.py, fig3_regimes.py, grid_regimes.py)
+figures/                    one script per manuscript figure (see Figures below);
+                            the figures (PDF, PNG) go to figures/output/
 ```
 
 ## Quick start
@@ -71,7 +72,7 @@ from measures.FR import firing_rate
 from measures.ISI_CV import isi_cv
 from measures.PLV import plv
 
-result = run_brunel(**REGIMES['AI'])           # g = 5, eta = 2, 2 s, N = 12500
+result = run_brunel(**REGIMES['AI'])   # g = 6.4, eta = 2, D = 2 ms, 2 s, N = 12500
 
 rate_E, rate_I = firing_rate(result, t_start=0.2)    # Hz, transient dropped
 cv_E, cv_I = isi_cv(result, t_start=0.2)             # one value per neuron
@@ -94,8 +95,12 @@ eta = nu_ext / nu_thr.
 - `synapse='exponential'` uses current-based synapses that decay with
   `tau_syn_E` / `tau_syn_I`, normalized so that one spike has the same total
   effect on the membrane potential as in the delta model.
-- `REGIMES` holds (g, eta) for the regimes of Brunel (2000), Fig. 8:
-  `'SR'` (3, 2), `'SI_fast'` (6, 4), `'AI'` (5, 2), `'SI_slow'` (4.5, 0.9).
+- `REGIMES` holds (g, η, D) of the four anchor regimes of the manuscript,
+  all with D = 2 ms: `'SR'` (1.6, 1.8), `'AR'` (4.0, 3.4), `'AI'`
+  (6.4, 2.0) and `'SI'` (6.8, 3.4). Each is the run of the D = 2 ms grid
+  farthest from the borders of its region on the maps of
+  `figures/grid_gradient.py` (below). It is defined in `run_brunel_v2.py`
+  and shared by all versions of the network.
 
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
@@ -135,8 +140,8 @@ multimeters. A run is reproducible for the same `n_seed` and `n_threads`.
 NEST adds input spikes before the threshold test of a time step and Brian
 after it, so in Brian a spike acts one step later, as if the delay were
 D + dt. Firing rates, CV and synchrony agree between the simulators, but
-the fastest rhythms are a little faster in NEST (SR: 333 Hz against
-312.5 Hz).
+the fastest rhythms are a little faster in NEST (SR at g = 3, η = 2,
+D = 1.5 ms: 333 Hz against 312.5 Hz).
 
 ### The (g, eta) grid
 
@@ -163,18 +168,70 @@ run. `load_run` turns a stored run back into a dict like `run_brunel`'s,
 so the measures work on it:
 
 ```python
-from network.grid_nest import load_run
+from network.grid_nest import load_run, regime_run
 result = load_run('data/grid_nest/g5.2_eta2.0.npz')
 # synapses=True rebuilds S_E and S_I (for measures.LFP.lfp_proxy)
+result = regime_run('AI')   # an anchor regime: its stored run of the D = 2 ms grid
 ```
 
-`figures/grid_regimes.py` reconstructs the regimes from the grid. It uses
-the mean ISI CV for irregularity and the PLV of each neuron to the network
-rhythm for synchrony, corrected for chance with the pairwise phase
-consistency. The figure maps the rate, CV, PLV and regimes, with Brunel's
-boundaries overlaid. The measures are computed once, in about 3 minutes,
-and cached in `metrics.csv` in the grid's folder. Use `--grid data/grid_nest_D2` for the D = 2 ms
-grid; its figure is `figures/Grid_regimes_D2.pdf`.
+`regime_run(name)` returns the run of an anchor regime: the stored grid
+run when it is there, else the same simulation again (NEST with the same
+seed and threads reproduces it spike for spike).
+
+`figures/grid_regimes.py` computes the measures of every run of a grid:
+CV2 and L_V for regularity, and the PLV of each neuron to the network
+rhythm (corrected for chance with the pairwise phase consistency) and the
+spectral entropy of the network rate for synchrony. They are computed once,
+in about 3 minutes, and cached in `metrics.csv` in the grid's folder
+(`--grid data/grid_nest_D2` for D = 2 ms).
+
+### Regimes from the maps, and the anchor regimes
+
+`figures/grid_gradient.py` finds the regimes empirically, without
+thresholds on the measures: the borders between them are the lines where
+the maps of the measures change fastest. The two maps of each axis (CV2
+and L_V; PLV and spectral entropy) are smoothed over 2 grid steps and
+taken together as a two-color image, and a border is a ridge of its rate
+of change (multichannel edge detection). Each region is named by the side
+of each border it lies on: irregular where CV2 is higher, synchronous
+where PLV is higher. In each region, the run farthest from every border is
+its most representative example; on the D = 2 ms grid these are the four
+anchor regimes (`REGIMES`), marked on the map. Panel E shows how fast the
+four maps change; in F the colors of the regimes blend across the
+borders. A second figure, `figures/output/Grid_gradient_thresholds.pdf`, relates
+the borders to thresholds: the measures along a cut through the three
+borders, and their values on each border. A border acts as a threshold
+placed at the steepest point of each transition: on the D = 2 ms grid,
+CV2 ≈ 0.42, L_V ≈ 0.20, PLV ≈ 0.54 and spectral entropy ≈ 0.63 reproduce
+its regions to 97%. The script prints these values and the runs farthest
+from the borders. It reads the cached `metrics.csv`; `--sigma` changes the
+smoothing. Figures: `figures/output/Grid_gradient_D2.pdf` (D = 2 ms, with the
+anchors) and `figures/output/Grid_gradient.pdf` (D = 1.5 ms):
+
+```bash
+micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid_nest_D2
+```
+
+## Figures
+
+Every script in `figures/` writes its figure as PDF and PNG to
+`figures/output/`.
+The figures of the four regimes use the anchor regimes, each from its run
+of the D = 2 ms grid (`regime_run`):
+
+| Script | Figure |
+|---|---|
+| `fig2_brunel_network.py` | the network, what J, −gJ and D mean, and the phase diagram of Brunel (2000), Fig. 2C |
+| `fig3_regimes.py` | the four anchor regimes: raster, population rate, ISI histogram and PSD |
+| `fig4_isi_measures.py` | distributions of CV, CV₂ and L_V across neurons in the four regimes |
+| `fig5_correlations.py` | mean Pearson ρ and STTC of neuron pairs against the time scale Δt (0.1–5 ms) |
+| `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
+| `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
+| `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
+
+The perturbation and STTC-pair figures simulate AI and SI again with Brian 2
+(Bernoulli connectivity, 2.2 s), in 2 to 5 minutes each;
+`fig5_correlations.py` takes about 10 minutes, the others seconds.
 
 ## Measures
 
@@ -225,7 +282,7 @@ the network as a single population.
 `tests/test_<module>.py` tests the module `measures/<module>.py` on
 synthetic spike trains and signals with **known answers**, without
 simulating the network, checks the results with `assert`, and saves a
-figure (in the style of the notebooks in `figures/`) to
+figure (in the style of the scripts in `figures/`) to
 `tests/output/test_<module>.png`. Run them all (about a minute):
 
 ```bash
@@ -266,7 +323,7 @@ the Brian monitors and the `run_brunel` result, and the plot style.
 `test_spike_distances.py` also compares with
 [PySpike](https://github.com/mariomulansky/PySpike) when it is installed
 (optional). `tests/lfp_proxy.py` is not a test: it simulates the four
-regimes of the network and plots the LFP proxy of each.
+anchor regimes of the network and plots the LFP proxy of each.
 
 ## References
 

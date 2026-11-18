@@ -4,11 +4,12 @@
 #   B  what J, -gJ and D mean: the membrane-potential jump caused by one
 #      excitatory or inhibitory spike after the delay D
 #   C  the (g, eta) plane with the phase diagram of Brunel (2000), Fig. 2C
-#      (D = 2 ms): regions of the SR, AR, AI and SI regimes
+#      (D = 2 ms): regions of the SR, AR, AI and SI regimes, with colors
+#      blending gradually across the borders between them
 #
 # Run from the repository root:
 #   python figures/fig2_brunel_network.py
-# Writes figures/Fig2_brunel_network.pdf and .png.
+# Writes figures/output/Fig2_brunel_network.pdf and .png.
 
 import os
 
@@ -17,9 +18,12 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import patheffects
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
+from scipy.ndimage import uniform_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 
 E_COLOR, I_COLOR, EXT_COLOR = 'C0', 'C3', '0.35'
 FONTSIZE = 8
@@ -175,7 +179,7 @@ def psp_panel(ax_e, ax_i):
                                     shrinkA=0, shrinkB=0))
         ax.text(D + 1.8, jump * (0.5 if jump > 0 else 0.3), name, ha='left',
                 va='center', fontsize=FONTSIZE, color=color)
-        ax.text(29, 0.75 if jump > 0 else -1.25, r'leak, $\tau_m$',
+        ax.text(29, 0.75 if jump > 0 else -1.25, r'decay, $\tau_m$',
                 ha='right', va='center', fontsize=FONTSIZE - 1, color='0.3')
         ax.set_yticks([])
         ax.set_xticks([])
@@ -186,8 +190,12 @@ def psp_panel(ax_e, ax_i):
     ax_e.set_ylim(-0.3, 2.0)
     ax_i.set_ylim(-1.9, 1.35)
     ax_i.set_xlabel('time (schematic)', fontsize=FONTSIZE)
-    ax_e.set_title('excitatory spike', fontsize=FONTSIZE, color=E_COLOR)
-    ax_i.set_title('inhibitory spike', fontsize=FONTSIZE, color=I_COLOR)
+    # titles centered over the whole panel, y label included, to keep clear
+    # of the y label of panel C
+    ax_e.set_title('presynaptic excitatory spike', fontsize=FONTSIZE,
+                   color=E_COLOR, x=0.4)
+    ax_i.set_title('presynaptic inhibitory spike', fontsize=FONTSIZE,
+                   color=I_COLOR, x=0.4)
 
 
 # --- C: (g, eta) grid over Brunel's phase diagram --------------------------
@@ -209,36 +217,63 @@ G_AR_AI = 4.0                             # no sharp AR/AI line in the original
 REGION_COLORS = {'SR': ('k', 0.13), 'AR': ('#FFC107', 0.28),
                  'AI': ('C0', 0.18), 'SI_fast': ('C3', 0.28),
                  'SI_slow': ('C3', 0.13)}
+# the colors change gradually across every border between regions: the
+# region map is averaged over a box this wide in g (and as wide on the page
+# along eta), so that AR turns linearly into AI over g = 3.5 to 4.5
+TRANSITION_G = 1.0
 
 
 def curve(points, g):
     return np.interp(g, points[:, 0], points[:, 1])
 
 
+def region_map(g, eta, top):
+    """Index into REGION_COLORS of the region at each (g, eta)."""
+    keys = list(REGION_COLORS)
+    lower = np.where(g < AI_SI_SLOW[0, 0], curve(SR_AR, g),
+                     curve(AI_SI_SLOW, g))
+    fast = np.where(g < AI_SI_FAST[0, 0], top,
+                    np.minimum(curve(AI_SI_FAST, g), top))
+    left = g < G_AR_AI
+    return np.select(
+        [left & (eta < curve(SR_AR, g)), left,
+         (eta < lower) & (g < AI_SI_SLOW[0, 0]), eta < lower, eta < fast],
+        [keys.index(k) for k in ('SR', 'AR', 'SR', 'SI_slow', 'AI')],
+        default=keys.index('SI_fast'))
+
+
+def region_colors(ax, top, g_max=8.0, step=0.005):
+    """Regions colored as an image, blended across their borders."""
+    g = np.arange(0, g_max + step, step)
+    eta = np.arange(ETA_DOTTED, top + step, step)
+    regions = region_map(*np.meshgrid(g, eta), top)
+    # box height in eta with the same length on the page as TRANSITION_G
+    box = ax.get_position()
+    fig_w, fig_h = ax.figure.get_size_inches()
+    transition_eta = (TRANSITION_G * (box.width * fig_w) / g_max
+                      * top / (box.height * fig_h))
+    size = (round(transition_eta / step), round(TRANSITION_G / step))
+    image = np.zeros(regions.shape + (3,))
+    for k, (color, alpha) in enumerate(REGION_COLORS.values()):
+        weight = uniform_filter((regions == k).astype(float), size,
+                                mode='nearest')
+        rgb = 1 - alpha * (1 - np.array(to_rgb(color)))   # on white
+        image += weight[..., None] * rgb
+    ax.imshow(np.clip(image, 0, 1), origin='lower', aspect='auto',
+              interpolation='bilinear',
+              extent=(g[0], g[-1], eta[0], eta[-1]), zorder=0)
+
+
 def grid_panel(ax):
     top = 4.3
-    fill = lambda g, lo, hi, key: ax.fill_between(
-        g, lo, hi, color=REGION_COLORS[key][0], alpha=REGION_COLORS[key][1],
-        lw=0)
-    g_left = np.linspace(0, G_AR_AI, 200)
-    g_right = np.linspace(G_AR_AI, 8.4, 300)
-    lower_right = np.where(g_right < AI_SI_SLOW[0, 0], curve(SR_AR, g_right),
-                           curve(AI_SI_SLOW, g_right))
-    fast = np.where(g_right < AI_SI_FAST[0, 0], top,
-                    np.minimum(curve(AI_SI_FAST, g_right), top))
-    fill(g_left, ETA_DOTTED, curve(SR_AR, g_left), 'SR')
-    fill(g_right[g_right < AI_SI_SLOW[0, 0]], ETA_DOTTED,
-         lower_right[g_right < AI_SI_SLOW[0, 0]], 'SR')
-    fill(g_left, curve(SR_AR, g_left), top, 'AR')
-    fill(g_right, lower_right, fast, 'AI')
-    fill(g_right, fast, top, 'SI_fast')
-    slow = g_right >= AI_SI_SLOW[0, 0]
-    fill(g_right[slow], ETA_DOTTED, lower_right[slow], 'SI_slow')
+    region_colors(ax, top)
 
-    # boundaries, drawn as in the original figure
+    # boundaries, drawn as in the original figure but faded, so as not to
+    # hide the gradual transitions
     for points in (SR_AR, AI_SI_SLOW, AI_SI_FAST):
-        ax.plot(points[:, 0], points[:, 1], color='k', lw=1)
-    ax.plot(SR_DASHED[:, 0], SR_DASHED[:, 1], color='k', lw=0.8, ls='--')
+        ax.plot(points[:, 0], points[:, 1], color='k', lw=1, alpha=0.35)
+    ax.plot(SR_DASHED[:, 0], SR_DASHED[:, 1], color='k', lw=0.8, ls='--',
+            alpha=0.35)
     ax.axhline(ETA_DOTTED, color='k', lw=0.8, ls=':')
 
     outline = [patheffects.withStroke(linewidth=2.5, foreground='white')]
@@ -281,6 +316,7 @@ if __name__ == '__main__':
     panel_labels(fig, [(ax_net, 'A'), (ax_e, 'B'), (ax_grid, 'C')])
 
     for ext in ('pdf', 'png'):
-        path = os.path.join(HERE, f'Fig2_brunel_network.{ext}')
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, f'Fig2_brunel_network.{ext}')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         print(f"saved {path}")

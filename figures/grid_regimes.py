@@ -1,28 +1,33 @@
-# Figure: the regimes of the Brunel network reconstructed from the NEST
-# (g, eta) grid (network/grid_nest.py) with two measures:
-#   irregularity  ISI CV of every neuron (measures/ISI_CV.py), averaged
-#   synchrony     PLV of every neuron's spikes to the phase of the network
-#                 rate (measures/PLV.py), in a band around the dominant
-#                 frequency of the rate (measures/PSD.py), corrected for
-#                 the chance level of neurons with few spikes (below)
-#   A  mean firing rate   B  ISI CV   C  PLV
-#   D  regimes, from thresholds on the three maps (classify), with the
-#      boundaries of Brunel (2000), Fig. 2C, for comparison
+# Measures of every run of a NEST (g, eta) grid (network/grid_nest.py),
+# for the maps of figures/grid_gradient.py: two for each axis of Brunel's
+# classification,
+#   regularity  CV2 (measures/CV2.py) and LV (measures/LV.py) of every
+#               neuron, averaged: ~0 for clock-like firing, ~1 for Poisson
+#   synchrony   PLV of every neuron's spikes to the phase of the network
+#               rate (measures/PLV.py), in a band around the dominant
+#               frequency of the rate (measures/PSD.py), corrected for the
+#               chance level of neurons with few spikes (below); and the
+#               spectral entropy of the rate (measures/spectral_entropy.py)
+#               from 5 Hz to the Nyquist frequency: 1 for a flat spectrum,
+#               lower when the power concentrates in a rhythm
+# and the mean rate, the mean ISI CV and the dominant frequency of the
+# network rate. Runs with a mean rate below RATE_Q are quiescent (Q) and
+# get no other measure.
 #
-# Chance correction: M random spike phases give PLV ~ sqrt(pi / 4M), so
-# neurons with few spikes look locked. Each neuron's PLV_i^2 is replaced
-# by the unbiased (M PLV_i^2 - 1) / (M - 1) (the pairwise phase
-# consistency), averaged over neurons, and the square root of the average
-# is the network PLV (0 without locking, at any rate).
+# Chance correction of the PLV: M random spike phases give PLV ~
+# sqrt(pi / 4M), so neurons with few spikes look locked. Each neuron's
+# PLV_i^2 is replaced by the unbiased (M PLV_i^2 - 1) / (M - 1) (the
+# pairwise phase consistency), averaged over neurons, and the square root
+# of the average is the network PLV (0 without locking, at any rate).
 #
 # The measures of every run are computed once (a few minutes on 4
-# processes) and stored in metrics.csv in the grid's folder; afterwards the
-# script only redraws the figure (--recompute computes them again).
+# processes) and stored in metrics.csv in the grid's folder; read_metrics
+# reads them, and fine_map interpolates them between the grid points.
 #
 # Run from the repository root:
 #   python figures/grid_regimes.py                            (D = 1.5 ms)
 #   python figures/grid_regimes.py --grid data/grid_nest_D2   (D = 2 ms)
-# Writes figures/Grid_regimes.pdf/.png (Grid_regimes_D2.pdf/.png, ...).
+# Writes metrics.csv in the grid's folder (--recompute: again).
 
 import argparse
 import csv
@@ -31,60 +36,41 @@ import os
 import sys
 from multiprocessing import Pool
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib import patheffects
-from matplotlib.colors import ListedColormap, LogNorm
-from matplotlib.patches import Patch
+from scipy.interpolate import RegularGridInterpolator
+from scipy.ndimage import distance_transform_edt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
-
-from fig2_brunel_network import (AI_SI_FAST, AI_SI_SLOW, ETA_DOTTED, SR_AR,
-                                 SR_DASHED, panel_labels, style)
 
 GRID_DIR = 'data/grid_nest'
-FIELDS = ['g', 'eta', 'rate', 'cv', 'f_peak', 'plv', 'plv_raw', 'chance']
+FIELDS = ['g', 'eta', 'rate', 'cv', 'cv2', 'lv', 'f_peak', 'plv', 'plv_raw',
+          'chance', 'se_1k', 'se_5k']
 
 T_START = 0.2              # s, transient left out
 F_RANGE = (5, 3500)        # Hz, where the dominant frequency is looked for
                            # (its band, up to 3500*BAND, stays below the
                            # Nyquist frequency of 5 kHz)
 BAND = np.sqrt(2)          # PLV band: f_peak / BAND .. f_peak * BAND
-# Thresholds of classify. CV and PLV change continuously across the grid
-# (a finite network has no sharp transitions), so the boundaries move
-# with them:
-#  - PLV_SYNC sits above the plateau of PLV = 0.25-0.35 of the weakly
-#    oscillating asynchronous runs (g >= 4.8, eta <= 2.2); above it PLV
-#    rises to 0.7 with the ~180 Hz rhythm of SI fast
-#  - F_SLOW separates the eta = 1 row (rhythms of 30-50 Hz) from the rest
-#    (above 50 Hz, mostly above 90 Hz)
 RATE_Q = 0.1               # Hz, quiescent below this mean rate
-CV_REGULAR = 0.3           # regular below this mean ISI CV
-PLV_SYNC = 0.4             # synchronous above this PLV
-F_SLOW = 60                # Hz, slow oscillation below this frequency
 
-FONTSIZE = 8
-plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,
-                     'xtick.labelsize': FONTSIZE, 'ytick.labelsize': FONTSIZE})
+FINE = 400                 # points per axis of the interpolated maps
+G_LIM, ETA_LIM = (0, 8), (0, 4)
 
-REGIMES = ['Q', 'SR', 'AR', 'AI', 'SI_fast', 'SI_slow']
-LABELS = {'Q': 'Q', 'SR': 'SR', 'AR': 'AR', 'AI': 'AI', 'SI_fast': 'SI fast',
-          'SI_slow': 'SI slow'}
-COLORS = {'Q': '0.88', 'SR': 'k', 'AR': '#FFC107', 'AI': 'C0',
-          'SI_fast': 'C3', 'SI_slow': '#F2A7A3'}
 
+# --- measures of every run ------------------------------------------------
 
 def run_metrics(path):
-    """Rate, mean ISI CV, dominant frequency and PLV of one stored run."""
+    """Rate, mean ISI CV, CV2 and LV, dominant frequency, PLV and spectral
+    entropy of one stored run."""
     from brian2 import second
     from network.grid_nest import load_run
+    from measures.CV2 import cv2_monitor
     from measures.ISI_CV import isi_cv_monitor
+    from measures.LV import lv_monitor
     from measures.PLV import network_spikes, plv, population_signal
     from measures.PSD import peak_frequency, psd
+    from measures.spectral_entropy import spectral_entropy
 
     result = load_run(path)
     spikes = network_spikes(result)
@@ -94,13 +80,17 @@ def run_metrics(path):
     t = np.asarray(spikes.t/second)
     M = np.bincount(np.asarray(spikes.i)[t >= T_START], minlength=N)
     row = dict(g=result['g'], eta=result['eta'],
-               rate=M.sum()/(N*(t_end - T_START)), cv=np.nan, f_peak=np.nan,
-               plv=np.nan, plv_raw=np.nan, chance=np.nan)
+               rate=M.sum()/(N*(t_end - T_START)))
+    row.update({key: np.nan for key in FIELDS if key not in row})
     if row['rate'] < RATE_Q:
         return row
 
     row['cv'] = np.nanmean(isi_cv_monitor(spikes, N, T_START, t_end))
+    row['cv2'] = np.nanmean(cv2_monitor(spikes, N, T_START, t_end))
+    row['lv'] = np.nanmean(lv_monitor(spikes, N, T_START, t_end))
     f, S = psd(y[int(round(T_START/dt)):], dt, segment_length=0.4)
+    row['se_1k'] = spectral_entropy(f, S, 5, 1000)
+    row['se_5k'] = spectral_entropy(f, S, 5, None)
     f_peak = peak_frequency(f, S, *F_RANGE)
     row['f_peak'] = f_peak
     plv_i = plv(result, (f_peak/BAND, f_peak*BAND), T_START, t_end)
@@ -119,8 +109,8 @@ def compute_metrics(grid_dir, processes=4):
         for n, row in enumerate(pool.imap_unordered(run_metrics, paths), 1):
             rows.append(row)
             print(f"[{n}/{len(paths)}] g = {row['g']:.1f}, eta = "
-                  f"{row['eta']:.1f}: CV {row['cv']:.2f}, PLV {row['plv']:.2f}",
-                  flush=True)
+                  f"{row['eta']:.1f}: CV2 {row['cv2']:.2f}, LV {row['lv']:.2f}, "
+                  f"PLV {row['plv']:.2f}, SE {row['se_5k']:.2f}", flush=True)
     rows.sort(key=lambda row: (row['g'], row['eta']))
     with open(os.path.join(grid_dir, 'metrics.csv'), 'w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
@@ -134,25 +124,14 @@ def read_metrics(grid_dir):
     return {key: np.array([float(row[key]) for row in rows]) for key in FIELDS}
 
 
-def classify(m):
-    """Regime of every run: quiescent below RATE_Q; otherwise synchronous
-    (PLV > PLV_SYNC) or asynchronous, regular (CV < CV_REGULAR) or
-    irregular; synchronous irregular runs are slow below F_SLOW."""
-    regime = np.empty(len(m['g']), dtype=object)
-    for n in range(len(m['g'])):
-        if m['rate'][n] < RATE_Q:
-            regime[n] = 'Q'
-            continue
-        sync = m['plv'][n] > PLV_SYNC
-        regular = m['cv'][n] < CV_REGULAR
-        if regular:
-            regime[n] = 'SR' if sync else 'AR'
-        elif not sync:
-            regime[n] = 'AI'
-        else:
-            regime[n] = 'SI_slow' if m['f_peak'][n] < F_SLOW else 'SI_fast'
-    return regime
+def grid_delay(grid_dir):
+    """Synaptic delay D (ms) of the runs of a grid."""
+    path = glob.glob(os.path.join(grid_dir, 'g*_eta*.npz'))[0]
+    with np.load(path) as f:
+        return float(f['D_ms'])
 
+
+# --- interpolated maps ----------------------------------------------------
 
 def as_grid(m, values):
     """values (one per run) as a 2D array, rows = eta, columns = g."""
@@ -162,108 +141,24 @@ def as_grid(m, values):
     return G, E, grid
 
 
-def edges(centers):
-    step = centers[1] - centers[0]
-    return np.append(centers - step/2, centers[-1] + step/2)
-
-
-def heatmap(ax, fig, m, values, cmap, label, norm=None, vmin=None,
-            vmax=None):
+def fine_map(m, values, method='linear'):
+    """values interpolated on a FINE x FINE grid over G_LIM x ETA_LIM
+    (rows = eta). Quiescent runs (NaN) take the value of the nearest run
+    first, and points outside the grid the value at its edge."""
     G, E, grid = as_grid(m, values)
-    cmap = plt.get_cmap(cmap).copy()
-    cmap.set_bad('0.88')                          # quiescent runs
-    image = ax.pcolormesh(edges(G), edges(E), np.ma.masked_invalid(grid),
-                          cmap=cmap, norm=norm, vmin=vmin, vmax=vmax)
-    bar = fig.colorbar(image, ax=ax, fraction=0.05, pad=0.03)
-    bar.set_label(label)
-    bar.ax.tick_params(labelsize=FONTSIZE)
-    bar.outline.set_visible(False)
-
-
-def brunel_lines(ax):
-    """Boundaries of Brunel (2000), Fig. 2C (D = 2 ms), as in Fig. 2."""
-    for points in (SR_AR, AI_SI_SLOW, AI_SI_FAST):
-        ax.plot(points[:, 0], points[:, 1], color='w', lw=2.2)
-        ax.plot(points[:, 0], points[:, 1], color='k', lw=0.9)
-    ax.plot(SR_DASHED[:, 0], SR_DASHED[:, 1], color='k', lw=0.8, ls='--')
-    ax.axhline(ETA_DOTTED, color='k', lw=0.8, ls=':')
-
-
-def regime_map(ax, m, regime):
-    codes = np.array([REGIMES.index(r) for r in regime], dtype=float)
-    G, E, grid = as_grid(m, codes)
-    cmap = ListedColormap([COLORS[r] for r in REGIMES])
-    ax.pcolormesh(edges(G), edges(E), grid, cmap=cmap, vmin=-0.5,
-                  vmax=len(REGIMES) - 0.5)
-    brunel_lines(ax)
-    # each regime named at the center of its cells (identity not by color
-    # alone)
-    outline = [patheffects.withStroke(linewidth=2.2, foreground='w')]
-    for r in REGIMES:
-        cells = regime == r
-        if cells.sum() < 3:
-            continue
-        g0, e0 = np.median(m['g'][cells]), np.median(m['eta'][cells])
-        if r == 'SI_slow':
-            # a thin strip: labelled from below, as in Fig. 2
-            ax.annotate(LABELS[r], xy=(g0, e0), xytext=(6.6, 0.45),
-                        ha='center', va='center', fontsize=FONTSIZE,
-                        fontweight='bold', path_effects=outline,
-                        arrowprops=dict(arrowstyle='-', color='k', lw=0.8,
-                                        shrinkA=0, shrinkB=0))
-            continue
-        ax.text(g0, e0, LABELS[r], ha='center', va='center',
-                fontsize=FONTSIZE, fontweight='bold', path_effects=outline,
-                color='k')
-    present = [r for r in REGIMES if np.any(regime == r)]
-    ax.legend(handles=[Patch(color=COLORS[r], label=LABELS[r])
-                       for r in present],
-              fontsize=FONTSIZE, frameon=False, loc='upper left',
-              bbox_to_anchor=(1.02, 1.0), handlelength=1.2)
-
-
-def grid_delay(grid_dir):
-    """Synaptic delay D (ms) of the runs of a grid."""
-    path = glob.glob(os.path.join(grid_dir, 'g*_eta*.npz'))[0]
-    with np.load(path) as f:
-        return float(f['D_ms'])
-
-
-def plot(m, D):
-    regime = classify(m)
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.6))
-    ax_rate, ax_cv, ax_plv, ax_reg = axes.ravel()
-    rate = np.where(m['rate'] < RATE_Q, np.nan, m['rate'])
-    heatmap(ax_rate, fig, m, rate, 'Greys', 'mean rate (Hz)',
-            norm=LogNorm(1, 400))
-    heatmap(ax_cv, fig, m, m['cv'], 'Blues', 'mean ISI CV', vmin=0, vmax=1)
-    heatmap(ax_plv, fig, m, m['plv'], 'Purples', 'PLV (chance corrected)',
-            vmin=0, vmax=1)
-    regime_map(ax_reg, m, regime)
-    ax_rate.set_title('firing rate', fontsize=FONTSIZE)
-    ax_cv.set_title('irregularity', fontsize=FONTSIZE)
-    ax_plv.set_title('synchrony', fontsize=FONTSIZE)
-    ax_reg.set_title(f'regimes, $D$ = {D:g} ms\n'
-                     '(lines: Brunel 2000, $D$ = 2 ms)', fontsize=FONTSIZE)
-    for ax in axes.ravel():
-        ax.set_xlim(0.2, 8.2)
-        ax.set_ylim(0.1, 4.1)
-        ax.set_xticks([0, 2, 4, 6, 8])
-        ax.set_yticks([0, 1, 2, 3, 4])
-        ax.set_xlabel(r'relative inhibition $g$')
-        ax.set_ylabel(r'external drive $\eta$')
-        ax.set_aspect('auto')
-        style(ax)
-    fig.tight_layout(h_pad=1.5, w_pad=1.5)
-    fig.canvas.draw()
-    panel_labels(fig, [(ax_rate, 'A'), (ax_cv, 'B')])
-    panel_labels(fig, [(ax_plv, 'C'), (ax_reg, 'D')])
-    return fig, regime
+    nearest = distance_transform_edt(np.isnan(grid), return_distances=False,
+                                     return_indices=True)
+    interp = RegularGridInterpolator((E, G), grid[tuple(nearest)],
+                                     method=method)
+    gg, ee = np.meshgrid(np.clip(np.linspace(*G_LIM, FINE), G[0], G[-1]),
+                         np.clip(np.linspace(*ETA_LIM, FINE), E[0], E[-1]))
+    return interp(np.stack([ee, gg], axis=-1))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='Regimes of the NEST (g, eta) grid from ISI CV and PLV')
+        description='CV2, LV, PLV and spectral entropy of every run of a NEST '
+                    '(g, eta) grid, stored in metrics.csv')
     parser.add_argument('--recompute', action='store_true',
                         help='compute the measures again')
     parser.add_argument('--processes', type=int, default=4)
@@ -273,12 +168,7 @@ if __name__ == '__main__':
     if args.recompute or not os.path.exists(os.path.join(args.grid,
                                                          'metrics.csv')):
         compute_metrics(args.grid, args.processes)
-    fig, regime = plot(read_metrics(args.grid), grid_delay(args.grid))
-    for r in REGIMES:
-        print(f"{LABELS[r]:8s} {np.sum(regime == r):3d} runs")
-    for ext in ('pdf', 'png'):
-        suffix = os.path.basename(os.path.normpath(args.grid)).replace(
-            'grid_nest', '')                    # '' or e.g. '_D2'
-        path = os.path.join(HERE, f'Grid_regimes{suffix}.{ext}')
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        print('saved', path)
+    m = read_metrics(args.grid)
+    print(f"{len(m['g'])} runs, D = {grid_delay(args.grid):g} ms, "
+          f"{np.sum(m['rate'] < RATE_Q)} quiescent; measures in "
+          f"{os.path.join(args.grid, 'metrics.csv')}")

@@ -19,7 +19,7 @@
 #
 # Run from the repository root:
 #   python figures/fig_coherence.py
-# Writes figures/Fig_coherence.pdf and .png.
+# Writes figures/output/Fig_coherence.pdf and .png.
 
 import os
 import sys
@@ -32,6 +32,7 @@ import numpy as np
 from brian2 import ms, second
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel_v2 import run_brunel
@@ -159,6 +160,7 @@ if __name__ == '__main__':
               f"(control {d['C_shift'][band].mean():.2f})")
     fig = plot(data)
     for ext in ('pdf', 'png'):
-        path = os.path.join(HERE, f'Fig_coherence.{ext}')
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, f'Fig_coherence.{ext}')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         print('saved', path)
