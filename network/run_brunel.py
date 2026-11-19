@@ -2,32 +2,41 @@ from brian2 import *
 import numpy as np
 
 
-# (g, eta, D) of the four anchor regimes, the same for every version of
-# the network (see run_brunel_v2.py)
-from network.run_brunel_v2 import REGIMES
+# (g, eta, D) of the four anchor regimes of the manuscript, all with
+# D = 2 ms: synchronous regular, asynchronous regular, asynchronous
+# irregular and synchronous irregular. Each is the run of a (g, eta) grid
+# of D = 2 ms farthest from every border of its region on the maps of
+# figures/grid_gradient.py (the lines where CV2 and L_V, or PLV and
+# spectral entropy, change fastest), which prints this selection. They were
+# found on the grid of an earlier version of the network (fixed in-degree,
+# inputs not blocked while refractory, simulated with NEST) and are to be
+# found again on the grid of this one (network/grid.py --delay 2).
+REGIMES = {'SR': dict(g=1.6, eta=1.8, D=2.0*ms),
+           'AR': dict(g=4.0, eta=3.4, D=2.0*ms),
+           'AI': dict(g=6.4, eta=2.0, D=2.0*ms),
+           'SI': dict(g=6.8, eta=3.4, D=2.0*ms)}
 
 
-def run_brunel(g=4.0,
-               N=12500, eta=2.0, simtime=2*second,
-               epsilon=0.1,
-               J=0.1*mV, D=1.5*ms, n_seed = 12345,
-               synapse='delta', tau_syn_E=2*ms, tau_syn_I=2*ms,
-               record_v=False, v_fraction=0.02):
-    """Brunel (2000) network of LIF neurons.
+def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
+               J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False,
+               v_fraction=0.02):
+    """Brunel (2000) network of LIF neurons with delta synapses.
 
-    synapse : 'delta'       each input spike makes v jump by J (or -g*J)
-                            after the delay D (original model)
-              'exponential' each input spike starts a postsynaptic current
-                            that decays with time constant tau_syn_E
-                            (excitatory) or tau_syn_I (inhibitory)
-                            (current-based synapses)
+    Each input spike makes v jump by J (excitatory) or -g*J (inhibitory)
+    after the delay D. Each pair is connected with probability epsilon.
 
-    The exponential currents are normalized so that one input spike moves
-    v by the same total amount as the delta jump (J, or -g*J): the jump of
-    the current is J*tau_m/tau_syn_E (or g*J*tau_m/tau_syn_I), so the mean
-    input, and nu_thr, are the same for both synapses, and tau_syn -> 0
-    recovers the delta model. The external Poisson input is excitatory and
-    goes through the same kind of synapse (tau_syn_E).
+    Refractory period: v is clamped at V_r and every input arriving during
+    it, recurrent or external, is lost (on_pre multiplies the jump by
+    not_refractory_post). The threshold is not tested while refractory.
+
+    External input: one Poisson source per neuron, at rate C_E*nu_ext (the
+    superposition of C_E external afferents at nu_ext), connected one-to-one
+    with weight J. A PoissonGroup emits at most one spike per time step
+    (probability rate*dt), and here rate*dt = eta for the defaults
+    (C_E*nu_thr = 10 kHz, dt = 0.1 ms), so it would fire at every step for
+    eta >= 1: a regular drive of 10 kHz instead of Poisson at C_E*nu_ext.
+    Each source therefore draws a Poisson number n of spikes per step and
+    its target jumps by n*J, as with NEST's poisson_generator.
 
     record_v : if True, the membrane potential v of the first v_fraction
                of the E and of the I neurons (at least one of each) is
@@ -39,9 +48,6 @@ def run_brunel(g=4.0,
 
     The four anchor regimes are obtained with run_brunel(**REGIMES[name]).
     """
-    if synapse not in ('delta', 'exponential'):
-        raise ValueError("synapse must be 'delta' or 'exponential'")
-
     seed(n_seed)
 
     # Reset session
@@ -57,56 +63,36 @@ def run_brunel(g=4.0,
     V_r = 10*mV
     V_th = 20*mV
 
-    if synapse == 'delta':
-        eqs = '''
-        dv/dt = -(v - V_L)/tau_m : volt (unless refractory)
-        '''
-        on_pre_E = 'v_post += J'
-        on_pre_I = 'v_post -= g*J'
-        ext_target, ext_weight = 'v', J
-    else:
-        # I_E and I_I are the recurrent currents, I_ext the external one,
-        # all in units of voltage (current times membrane resistance)
-        eqs = '''
-        dv/dt = (-(v - V_L) + I_E + I_I + I_ext)/tau_m : volt (unless refractory)
-        dI_E/dt = -I_E/tau_syn_E : volt
-        dI_I/dt = -I_I/tau_syn_I : volt
-        dI_ext/dt = -I_ext/tau_syn_E : volt
-        '''
-        on_pre_E = 'I_E_post += J*tau_m/tau_syn_E'
-        on_pre_I = 'I_I_post -= g*J*tau_m/tau_syn_I'
-        ext_target, ext_weight = 'I_ext', J*tau_m/tau_syn_E
+    eqs = '''
+    dv/dt = -(v - V_L)/tau_m : volt (unless refractory)
+    '''
 
-    G = NeuronGroup(N,
-                    eqs,
-                    threshold='v >= V_th',
-                    reset='v = V_r',
-                    refractory=tau_ref,
-                    method='exact')
+    G = NeuronGroup(N, eqs, threshold='v >= V_th', reset='v = V_r',
+                    refractory=tau_ref, method='exact')
     G.v = 'V_r + rand()*(V_th - V_r)'
     E = G[:NE]
     I = G[NE:]
 
-    S_E = Synapses(E, G,
-                   on_pre=on_pre_E,
-                   delay=D)
+    S_E = Synapses(E, G, delay=D,
+                   on_pre='v_post += J*int(not_refractory_post)')
     S_E.connect(p=epsilon)
-    S_I = Synapses(I, G,
-                   on_pre=on_pre_I,
-                   delay=D)
+    S_I = Synapses(I, G, delay=D,
+                   on_pre='v_post -= g*J*int(not_refractory_post)')
     S_I.connect(p=epsilon)
 
     # Threshold external rate for delta-like voltage jumps.
     # For the canonical Brunel parameterization, each neuron
     # receives CE external excitatory afferents of weight J.
-    # (Also valid for exponential synapses: same total input per spike.)
     nu_thr = (V_th - V_L)/(J*CE*tau_m)
     nu_ext = eta*nu_thr
 
-    P = PoissonInput(G,
-                     ext_target, N=CE,
-                     rate=nu_ext,
-                     weight=ext_weight)
+    # n spikes of source k in this time step, drawn before the threshold
+    rate_ext = CE*nu_ext
+    P = NeuronGroup(N, 'n : 1', threshold='n > 0')
+    P.run_regularly('n = poisson(rate_ext*dt)', when='start')
+    S_P = Synapses(P, G,
+                   on_pre='v_post += n_pre*J*int(not_refractory_post)')
+    S_P.connect(j='i')
 
     spE = SpikeMonitor(E)
     spI = SpikeMonitor(I)
@@ -121,10 +107,9 @@ def run_brunel(g=4.0,
     run(simtime)
 
     result = dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
-                  NE=NE, NI=NI, g=g, eta=eta, nu_ext=nu_ext,
-                  S_E=S_E, S_I=S_I, J=J, D=D,
-                  synapse=synapse, tau_syn_E=tau_syn_E, tau_syn_I=tau_syn_I,
-                  tau_m=tau_m)
+                  NE=NE, NI=NI, CE=CE, CI=CI, g=g, eta=eta, nu_ext=nu_ext,
+                  S_E=S_E, S_I=S_I, J=J, D=D, synapse='delta',
+                  tau_m=tau_m, tau_ref=tau_ref)
     if record_v:
         result.update(vE=vE, vI=vI)
     return result

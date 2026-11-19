@@ -1,14 +1,13 @@
 # Figure: the four anchor regimes of the Brunel network (REGIMES of
-# network/run_brunel_v2.py, all with D = 2 ms), one column per regime
+# network/run_brunel.py, all with D = 2 ms), one column per regime
 # (SR, AR, AI, SI):
 #   A  spike raster of 100 neurons
 #   B  instantaneous population rate of the whole network (bins of dt)
 #   C  histogram of the interspike intervals of all neurons
 #   D  power spectral density of the population rate
 #
-# Each regime is simulated in Brian2 (network/run_brunel_v2.py, default
-# length and seed) with Bernoulli connectivity: every pair connected with
-# probability epsilon, as in network/run_brunel.py.
+# Each regime is its run of the grid of D = 2 ms (network/grid.py
+# regime_run: the stored run, or the same simulation again).
 #
 # Run from the repository root:
 #   python figures/fig3_regimes.py
@@ -30,7 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
-from network.run_brunel_v2 import REGIMES, run_brunel
+from network.grid import regime_run
+from network.run_brunel import REGIMES
 from measures.ISI_hist import pooled_isi_monitor
 from measures.PLV import network_spikes
 from measures.PSD import psd
@@ -74,9 +74,8 @@ def row_labels(fig, axes, pad=0.01):
 
 
 def simulate(name):
-    """Spikes (neuron index, time in s) of the whole network in one regime,
-    simulated in Brian2 with Bernoulli connectivity."""
-    result = run_brunel(**REGIMES[name], connectivity='bernoulli')
+    """Spikes (neuron index, time in s) of the whole network in one regime."""
+    result = regime_run(name)
     spikes = network_spikes(result)
     return dict(i=np.asarray(spikes.i), t=np.asarray(spikes.t / second),
                 N=result['NE'] + result['NI'],

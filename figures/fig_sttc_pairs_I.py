@@ -1,6 +1,6 @@
 # Figure: dependence of the mean pairwise STTC on the number of pairs it is
 # averaged over, in the AI and SI anchor regimes of the Brunel network
-# (REGIMES of network/run_brunel_v2.py, D = 2 ms).
+# (REGIMES of network/run_brunel.py, D = 2 ms).
 #
 # All inhibitory neurons are recorded. For each seed, N_PAIRS[-1] random
 # pairs of distinct neurons are drawn and the mean STTC of the first n of
@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
-from network.run_brunel_v2 import run_brunel, REGIMES
+from network.run_brunel import run_brunel, REGIMES
 from measures.STTC import sttc_pair
 
 FONTSIZE = 8
@@ -61,8 +61,7 @@ def style(ax):
 def simulate(name):
     """Spikes (neuron index, time in s) of the inhibitory neurons in one
     regime, within the analysis window [T_START, T_END)."""
-    result = run_brunel(**REGIMES[name], simtime=T_END * second,
-                        connectivity='bernoulli')
+    result = run_brunel(**REGIMES[name], simtime=T_END * second)
     spikes = result['spI']
     i, t = np.asarray(spikes.i), np.asarray(spikes.t / second)
     keep = t >= T_START

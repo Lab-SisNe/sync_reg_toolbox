@@ -1,5 +1,5 @@
 # Figure: pairwise correlations in the four anchor regimes (REGIMES of
-# network/run_brunel_v2.py, all with D = 2 ms), as a function of the time
+# network/run_brunel.py, all with D = 2 ms), as a function of the time
 # scale dt over which spikes are compared:
 #   A  mean binned Pearson correlation coefficient (bins of width dt)
 #   B  mean spike-time tiling coefficient STTC (tolerance dt)
@@ -8,7 +8,7 @@
 # passed dt in ms to functions that take seconds (and an end time of
 # 2000 s): here dt goes from 0.1 to 5 ms, as on its axis.
 #
-# Each regime is its run of the NEST grid of D = 2 ms (network/grid_nest.py
+# Each regime is its run of the grid of D = 2 ms (network/grid.py
 # regime_run: the stored run, or the same simulation again).
 #
 # Run from the repository root:
@@ -29,8 +29,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from measures.STTC import sttc
 from measures.pearson import pearson
-from network.grid_nest import regime_run
-from network.run_brunel_v2 import REGIMES
+from network.grid import regime_run
+from network.run_brunel import REGIMES
 
 FONTSIZE = 8
 plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,

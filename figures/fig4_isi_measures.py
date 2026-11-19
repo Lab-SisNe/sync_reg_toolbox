@@ -1,5 +1,5 @@
 # Figure: the regularity of single neurons in the four anchor regimes
-# (REGIMES of network/run_brunel_v2.py, all with D = 2 ms): distributions
+# (REGIMES of network/run_brunel.py, all with D = 2 ms): distributions
 # across the excitatory neurons of
 #   A  the coefficient of variation of the interspike intervals (CV)
 #   B  CV2, from consecutive pairs of intervals
@@ -7,7 +7,7 @@
 # measured after the transient T_START. Formerly the notebook
 # "Fig3 e Fig4.ipynb" (its Fig. 4).
 #
-# Each regime is its run of the NEST grid of D = 2 ms (network/grid_nest.py
+# Each regime is its run of the grid of D = 2 ms (network/grid.py
 # regime_run: the stored run, or the same simulation again).
 #
 # Run from the repository root:
@@ -29,8 +29,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 from measures.CV2 import cv2
 from measures.ISI_CV import isi_cv
 from measures.LV import lv
-from network.grid_nest import regime_run
-from network.run_brunel_v2 import REGIMES
+from network.grid import regime_run
+from network.run_brunel import REGIMES
 
 FONTSIZE = 8
 plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,

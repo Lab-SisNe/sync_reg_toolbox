@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
-from network.run_brunel_v2 import run_brunel
+from network.run_brunel import run_brunel
 from measures.LFP import filtered_population_activity
 from measures.coherence import coherence
 from measures.PLV import instantaneous_phase, plv_pair

@@ -1,4 +1,4 @@
-# Figures: the regimes of the NEST (g, eta) grid (network/grid_nest.py,
+# Figures: the regimes of the (g, eta) grid (network/grid.py,
 # N = 12500) separated where the color maps of the measures change fastest,
 # without thresholds on the measures.
 #
@@ -8,7 +8,7 @@
 #   E how fast the four maps change together (color change per grid step)
 #   F the regimes between the borders, their colors blended across each
 #     border over TRANSITION_G in g; circles: the anchor regimes (REGIMES of
-#     network/run_brunel_v2.py), on the map of their delay
+#     network/run_brunel.py), on the map of their delay
 # Grid_gradient_thresholds: how the borders relate to thresholds
 #   A-D  each measure along g at eta = ETA_CUT, a line that crosses the
 #        three borders of the D = 1.5 ms grid: the runs, the smoothed map
@@ -60,7 +60,7 @@
 # border of the region (and from the edges of the plane) is its most
 # representative example; the script prints these runs for the grid (all
 # of them when several are equally far). On the D = 2 ms grid they are the
-# four anchors of the manuscript, REGIMES of network/run_brunel_v2.py (AI:
+# four anchors of the manuscript, REGIMES of network/run_brunel.py (AI:
 # g = 6.4 at eta = 1.8 and 2.0 tie, eta = 2 is taken).
 #
 # Uses the measures stored in metrics.csv by grid_regimes.py (computed
@@ -68,7 +68,7 @@
 #
 # Run from the repository root:
 #   python figures/grid_gradient.py                            (D = 1.5 ms)
-#   python figures/grid_gradient.py --grid data/grid_nest_D2   (D = 2 ms)
+#   python figures/grid_gradient.py --grid data/grid_D2        (D = 2 ms)
 #   python figures/grid_gradient.py --sigma 1.5                (other scale)
 # Writes figures/output/Grid_gradient.pdf/.png and
 # Grid_gradient_thresholds.pdf/.png (with the suffix _D2, _sigma1.5, ... for
@@ -99,7 +99,7 @@ sys.path.insert(0, HERE)
 
 import grid_regimes as gr
 from fig2_brunel_network import panel_labels, style
-from network.run_brunel_v2 import REGIMES as ANCHORS
+from network.run_brunel import REGIMES as ANCHORS
 
 SIGMA = 2.0                # grid steps, smoothing before the derivatives
 MIN_RATE = 0.01            # color change per grid step, least for a border
@@ -549,7 +549,7 @@ def threshold_figure(m, sigma, a, eq):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='Regimes of the NEST (g, eta) grid separated along the '
+        description='Regimes of the (g, eta) grid separated along the '
                     'steepest changes of the CV2, LV, PLV and spectral '
                     'entropy maps')
     parser.add_argument('--grid', default=gr.GRID_DIR,
@@ -600,7 +600,7 @@ if __name__ == '__main__':
                                        for g, eta in runs)
               + f" ({depth:.2f}){mark}")
     suffix = os.path.basename(os.path.normpath(args.grid)).replace(
-        'grid_nest', '')                        # '' or e.g. '_D2'
+        'grid', '')                             # '' or e.g. '_D2'
     if args.sigma != SIGMA:
         suffix += f'_sigma{args.sigma:g}'
     for name, fig in figures.items():

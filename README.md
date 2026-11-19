@@ -25,13 +25,6 @@ from the repository root:
 micromamba create -p ./.micromamba -c conda-forge python=3.12 brian2 numpy scipy matplotlib ipykernel cxx-compiler
 ```
 
-[NEST](https://www.nest-simulator.org) is only needed for
-`network/run_brunel_nest.py`:
-
-```bash
-micromamba install -p ./.micromamba -c conda-forge nest-simulator
-```
-
 Run scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
@@ -51,11 +44,9 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 ## Repository layout
 
 ```
-network/run_brunel.py       Brunel network in Brian 2
-network/run_brunel_v2.py    same, with fixed in-degree and no autapses, as in Brunel (2000),
-                            and REGIMES, the four anchor regimes (SR, AR, AI, SI)
-network/run_brunel_nest.py  the run_brunel_v2 network simulated with NEST
-network/grid_nest.py        20 x 20 (g, eta) grid of NEST runs, stored in data/grid_nest/
+network/run_brunel.py       Brunel network in Brian 2, and REGIMES, the four anchor
+                            regimes (SR, AR, AI, SI)
+network/grid.py             20 x 20 (g, eta) grid of runs, stored in data/grid/
 measures/                   one module per measure (or family of measures), each with a user guide
 tests/                      one test per module on synthetic data with known answers;
                             figures go to tests/output/
@@ -83,24 +74,30 @@ print(rate_E, np.nanmean(cv_E), np.nanmean(plv_i))
 
 ## The network
 
-`run_brunel(g=5.0, N=12500, eta=2.0, simtime=2*second, epsilon=0.1,
-J=0.1*mV, D=1.5*ms, n_seed=12345, synapse='delta', tau_syn_E=2*ms,
-tau_syn_I=2*ms, record_v=False, v_fraction=0.02)` simulates N = N_E + N_I leaky integrate-and-fire neurons
-(80% excitatory) with Bernoulli random connectivity (probability epsilon),
-transmission delay D, inhibition g, and external Poisson drive
-eta = nu_ext / nu_thr.
+`run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
+J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False, v_fraction=0.02)`
+simulates N = N_E + N_I leaky integrate-and-fire neurons (80% excitatory)
+with Bernoulli random connectivity (probability epsilon), transmission
+delay D, inhibition g, and external Poisson drive eta = nu_ext / nu_thr.
 
-- `synapse='delta'` (default) is Brunel's original model: each input spike
-  makes the membrane potential jump by J (or −gJ).
-- `synapse='exponential'` uses current-based synapses that decay with
-  `tau_syn_E` / `tau_syn_I`, normalized so that one spike has the same total
-  effect on the membrane potential as in the delta model.
+- Delta synapses, Brunel's original model: each input spike makes the
+  membrane potential jump by J (or −gJ).
+- During the refractory period (2 ms) v is clamped at V_r and every input,
+  recurrent or external, is lost (`v_post += J*int(not_refractory_post)`).
+- The external drive is one Poisson source per neuron at rate C_E·ν_ext,
+  connected one-to-one. A `PoissonGroup` cannot be used: it emits at most
+  one spike per time step, and C_E·ν_ext·dt = η, so for η ≥ 1 it would fire
+  at every step (a regular 10 kHz drive). Each source draws instead a
+  Poisson number n of spikes per step, and its target jumps by nJ
+  (validated by `figures/fig_external_input.py`).
 - `REGIMES` holds (g, η, D) of the four anchor regimes of the manuscript,
   all with D = 2 ms: `'SR'` (1.6, 1.8), `'AR'` (4.0, 3.4), `'AI'`
   (6.4, 2.0) and `'SI'` (6.8, 3.4). Each is the run of the D = 2 ms grid
   farthest from the borders of its region on the maps of
-  `figures/grid_gradient.py` (below). It is defined in `run_brunel_v2.py`
-  and shared by all versions of the network.
+  `figures/grid_gradient.py` (below). They were found on the grid of an
+  earlier version of the network (fixed in-degree, inputs not blocked
+  while refractory, simulated with NEST), and must be found again on the
+  grid of this one.
 
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
@@ -108,82 +105,47 @@ All spikes are recorded. With `record_v=True` it also returns `vE` and
 `vI`: `StateMonitor`s of the membrane potential of `v_fraction` (2%) of
 the E and I neurons.
 
-`network/run_brunel_v2.py` has the same `run_brunel` and `REGIMES`, with
-these differences:
-
-- Every neuron receives exactly C_E = εN_E excitatory and C_I = εN_I
-  inhibitory inputs (fixed in-degree), as in Brunel (2000).
-  `run_brunel.py` connects each pair with probability ε instead, so the
-  number of inputs varies from neuron to neuron, and so does the firing
-  rate (37.9 ± 24.5 Hz across neurons in the AI regime, against
-  37.2 ± 2.8 Hz with fixed in-degree). `connectivity='bernoulli'` keeps
-  the per-pair draws.
-- No neuron connects to itself.
-- The default is g = 5.
-- The arguments follow the order of the manuscript listing:
-  `run_brunel(g, eta, simtime, N, epsilon, J, D)`. `n_seed`,
-  `connectivity`, `synapse`, `tau_syn_E`, `tau_syn_I`, `dt`, `record_v`
-  and `v_fraction` must be given by name.
-- The time step `dt` is a parameter (0.1 ms by default).
-
-`network/run_brunel_nest.py` simulates the same network with NEST
-(`iaf_psc_delta`, or `iaf_psc_exp` for exponential synapses). It has the
-same `run_brunel` signature, defaults and `REGIMES` as
-`run_brunel_v2.py`, plus `n_threads` (4 by default). Its connections are
-drawn with the same code, so for the same `n_seed` both simulators use
-exactly the same synapses. It returns the same dict, with objects that
-look like the Brian monitors and synapses, so every function in
-`measures/` works on it. Spike times follow Brian's convention: NEST
-stamps a spike at the end of its time step, so the times are shifted back
-by `dt`. With `record_v=True`, membrane potentials are recorded by NEST
-multimeters. A run is reproducible for the same `n_seed` and `n_threads`.
-NEST adds input spikes before the threshold test of a time step and Brian
-after it, so in Brian a spike acts one step later, as if the delay were
-D + dt. Firing rates, CV and synchrony agree between the simulators, but
-the fastest rhythms are a little faster in NEST (SR at g = 3, η = 2,
-D = 1.5 ms: 333 Hz against 312.5 Hz).
-
 ### The (g, eta) grid
 
-`network/grid_nest.py` simulates the NEST network on a 20 × 20 grid
-covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8
-and η = 0.2, 0.4, …, 4. All 400 runs use the same synapses and initial
+`network/grid.py` simulates the network on a 20 × 20 grid covering the
+phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8 and
+η = 0.2, 0.4, …, 4. All 400 runs use the same synapses and initial
 potentials (seed 12345) and otherwise the defaults (2 s, N = 12500).
-The full grid takes about 5 hours on 4 threads:
+`--jobs` runs several at a time (about 2 GB each):
 
 ```bash
-micromamba run -p ./.micromamba python network/grid_nest.py
+micromamba run -p ./.micromamba python network/grid.py --jobs 4
 ```
 
 `--delay 2` runs the same grid with D = 2 ms, the delay of Brunel's
-Fig. 2C, in `data/grid_nest_D2/` (about 8 hours).
+Fig. 2C, in `data/grid_D2/`.
 
-Each run goes to its own file, `data/grid_nest/g<g>_eta<eta>.npz`, which
+Each run goes to its own file, `data/grid/g<g>_eta<eta>.npz`, which
 holds the neuron of each spike in time order (uint16) and the number of
-spikes in each time step (uint16). That is 2 bytes per spike before
-compression; very regular runs compress to under 1 bit per spike.
-Runs already stored are skipped, so an interrupted grid resumes where it
-stopped. `data/grid_nest/summary.csv` lists the mean E and I rates of every
-run. `load_run` turns a stored run back into a dict like `run_brunel`'s,
-so the measures work on it:
+spikes in each time step (uint16), plus the in-degrees and the shortest ISI
+of the run (checked against the refractory period). That is 2 bytes per
+spike before compression; very regular runs compress to under 1 bit per
+spike. Runs already stored are skipped, so an interrupted grid resumes
+where it stopped. `data/grid/summary.csv` lists the mean E and I rates of
+every run. `load_run` turns a stored run back into a dict like
+`run_brunel`'s (without the synapses), so the measures work on it:
 
 ```python
-from network.grid_nest import load_run, regime_run
-result = load_run('data/grid_nest/g5.2_eta2.0.npz')
-# synapses=True rebuilds S_E and S_I (for measures.LFP.lfp_proxy)
+from network.grid import load_run, regime_run
+result = load_run('data/grid/g5.2_eta2.0.npz')
 result = regime_run('AI')   # an anchor regime: its stored run of the D = 2 ms grid
 ```
 
 `regime_run(name)` returns the run of an anchor regime: the stored grid
-run when it is there, else the same simulation again (NEST with the same
-seed and threads reproduces it spike for spike).
+run when it is there, else the same simulation again (same seed, same
+spikes).
 
 `figures/grid_regimes.py` computes the measures of every run of a grid:
 CV2 and L_V for regularity, and the PLV of each neuron to the network
 rhythm (corrected for chance with the pairwise phase consistency) and the
 spectral entropy of the network rate for synchrony. They are computed once,
 in about 3 minutes, and cached in `metrics.csv` in the grid's folder
-(`--grid data/grid_nest_D2` for D = 2 ms).
+(`--grid data/grid_D2` for D = 2 ms).
 
 ### Regimes from the maps, and the anchor regimes
 
@@ -209,7 +171,7 @@ smoothing. Figures: `figures/output/Grid_gradient_D2.pdf` (D = 2 ms, with the
 anchors) and `figures/output/Grid_gradient.pdf` (D = 1.5 ms):
 
 ```bash
-micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid_nest_D2
+micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid_D2
 ```
 
 ## Figures
@@ -228,9 +190,10 @@ of the D = 2 ms grid (`regime_run`):
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
 | `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
+| `fig_external_input.py` | validation of the external input of `run_brunel`: delivered rate, Fano factor, spikes per step, free membrane potential and firing rate of unconnected neurons, against `PoissonGroup`, `PoissonInput` and theory |
 
-The perturbation and STTC-pair figures simulate AI and SI again with Brian 2
-(Bernoulli connectivity, 2.2 s), in 2 to 5 minutes each;
+The perturbation and STTC-pair figures simulate AI and SI again (2.2 s),
+in 2 to 5 minutes each;
 `fig5_correlations.py` takes about 10 minutes, the others seconds.
 
 ## Measures

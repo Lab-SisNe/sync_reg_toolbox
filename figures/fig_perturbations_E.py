@@ -1,6 +1,6 @@
 # Figure: sensitivity of three measures to controlled perturbations of the
 # recorded data, in the AI and SI anchor regimes of the Brunel network
-# (REGIMES of network/run_brunel_v2.py, D = 2 ms):
+# (REGIMES of network/run_brunel.py, D = 2 ms):
 #   mean pairwise STTC, median L_V and normalized spectral entropy H_S of
 #   the population rate, each relative to its value on the unperturbed data
 #   A  random deletion of a fraction p of the spikes
@@ -8,12 +8,11 @@
 #   C  random subsampling of N_obs recorded neurons
 #   D  duration T of the observation window
 #
-# The network is simulated once per regime (network/run_brunel_v2.py,
-# with Bernoulli connectivity, as in network/run_brunel.py) and only the
-# spikes of its excitatory neurons are analysed; only the recorded data or
-# the analysis are modified. Each perturbation is repeated with N_SEEDS
-# seeds of the perturbation (which spikes are deleted, the jitter, the
-# neurons sampled): points are the mean over seeds, whiskers +-1 s.d.
+# The network is simulated once per regime (network/run_brunel.py) and
+# only the spikes of its excitatory neurons are analysed; only the recorded
+# data or the analysis are modified. Each perturbation is repeated with
+# N_SEEDS seeds of the perturbation (which spikes are deleted, the jitter,
+# the neurons sampled): points are the mean over seeds, whiskers +-1 s.d.
 # (none in D, where the window always starts at T_START). The STTC pairs
 # are drawn with a fixed seed, PAIR_SEED. Same figure as
 # fig_perturbations_I.py, which analyses the inhibitory neurons.
@@ -37,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
 sys.path.insert(0, os.path.dirname(HERE))
 
-from network.run_brunel_v2 import run_brunel, REGIMES
+from network.run_brunel import run_brunel, REGIMES
 from measures.LV import lv_monitor
 from measures.PSD import psd
 from measures.STTC import sttc_pair
@@ -104,8 +103,7 @@ def panel_labels(fig, axes, pad=0.01):
 def simulate(name):
     """Spikes (neuron index, time in s) of the excitatory neurons in one
     regime, within the analysis window [T_START, T_END)."""
-    result = run_brunel(**REGIMES[name], simtime=T_END * second,
-                        connectivity='bernoulli')
+    result = run_brunel(**REGIMES[name], simtime=T_END * second)
     spikes = result['spE']
     i, t = np.asarray(spikes.i), np.asarray(spikes.t / second)
     keep = t >= T_START

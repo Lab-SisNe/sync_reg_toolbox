@@ -1,4 +1,4 @@
-# Measures of every run of a NEST (g, eta) grid (network/grid_nest.py),
+# Measures of every run of a (g, eta) grid (network/grid.py),
 # for the maps of figures/grid_gradient.py: two for each axis of Brunel's
 # classification,
 #   regularity  CV2 (measures/CV2.py) and LV (measures/LV.py) of every
@@ -26,7 +26,7 @@
 #
 # Run from the repository root:
 #   python figures/grid_regimes.py                            (D = 1.5 ms)
-#   python figures/grid_regimes.py --grid data/grid_nest_D2   (D = 2 ms)
+#   python figures/grid_regimes.py --grid data/grid_D2        (D = 2 ms)
 # Writes metrics.csv in the grid's folder (--recompute: again).
 
 import argparse
@@ -43,7 +43,7 @@ from scipy.ndimage import distance_transform_edt
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-GRID_DIR = 'data/grid_nest'
+GRID_DIR = 'data/grid'
 FIELDS = ['g', 'eta', 'rate', 'cv', 'cv2', 'lv', 'f_peak', 'plv', 'plv_raw',
           'chance', 'se_1k', 'se_5k']
 
@@ -64,7 +64,7 @@ def run_metrics(path):
     """Rate, mean ISI CV, CV2 and LV, dominant frequency, PLV and spectral
     entropy of one stored run."""
     from brian2 import second
-    from network.grid_nest import load_run
+    from network.grid import load_run
     from measures.CV2 import cv2_monitor
     from measures.ISI_CV import isi_cv_monitor
     from measures.LV import lv_monitor
@@ -157,7 +157,7 @@ def fine_map(m, values, method='linear'):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='CV2, LV, PLV and spectral entropy of every run of a NEST '
+        description='CV2, LV, PLV and spectral entropy of every run of a '
                     '(g, eta) grid, stored in metrics.csv')
     parser.add_argument('--recompute', action='store_true',
                         help='compute the measures again')
