@@ -33,7 +33,7 @@ Example
 
 Notes
     Times and delta_t in seconds. A spike counts as coincident when it is
-    strictly closer than delta_t to a spike of the other train. Unlike
+    at most delta_t away from a spike of the other train. Unlike
     binned correlations, STTC does not grow with the firing rates; sweep
     delta_t, since coordination can appear only at coarser time scales.
 """
@@ -65,11 +65,11 @@ def tiling_fraction(ts, delta_t, t_start, t_end):
 
 def coincidence_fraction(ts_a, ts_b, delta_t):
     """P_A: fraction of spikes in ts_a within ±delta_t of any spike in
-    ts_b (strictly closer than delta_t).
+    ts_b (|t_a - t_b| <= delta_t, as in Elephant).
     """
     count = 0
     for spike in ts_a:
-        if np.any(np.abs(ts_b - spike) < delta_t):
+        if np.any(np.abs(ts_b - spike) <= delta_t):
             count += 1
     return count / len(ts_a)
 
