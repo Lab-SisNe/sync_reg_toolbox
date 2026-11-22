@@ -7,14 +7,13 @@ import numpy as np
 # irregular and synchronous irregular. Each is the run of a (g, eta) grid
 # of D = 2 ms farthest from every border of its region on the maps of
 # figures/grid_gradient.py (the lines where CV2 and L_V, or PLV and
-# spectral entropy, change fastest), which prints this selection. They were
-# found on the grid of an earlier version of the network (fixed in-degree,
-# inputs not blocked while refractory, simulated with NEST) and are to be
-# found again on the grid of this one (network/grid.py --delay 2).
-REGIMES = {'SR': dict(g=1.6, eta=1.8, D=2.0*ms),
-           'AR': dict(g=4.0, eta=3.4, D=2.0*ms),
-           'AI': dict(g=6.4, eta=2.0, D=2.0*ms),
-           'SI': dict(g=6.8, eta=3.4, D=2.0*ms)}
+# spectral entropy, change fastest), which prints this selection, on the
+# grid of this network (network/grid.py --delay 2, data/grid_D2). SI: g =
+# 6.4, 6.8 and 7.2 at eta = 3.6 tie, the middle one is taken.
+REGIMES = {'SR': dict(g=3.1, eta=0.8, D=2.0*ms),
+           'AR': dict(g=2.9, eta=2.5, D=2.0*ms),
+           'AI': dict(g=6.0, eta=1.8, D=2.0*ms),
+           'SI': dict(g=6.8, eta=3.6, D=2.0*ms)}
 
 
 def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
@@ -28,6 +27,13 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     Refractory period: v is clamped at V_r and every input arriving during
     it, recurrent or external, is lost (on_pre multiplies the jump by
     not_refractory_post). The threshold is not tested while refractory.
+    Brian keeps a neuron refractory while timestep(t - lastspike, dt) <
+    timestep(tau_ref, dt), the half-open interval [0, tau_ref) after the
+    spike. tau_ref = 2.1 ms (= 2 ms + dt) makes it the closed interval
+    [0, 2 ms] of Brunel (2000) and NEST: an input arriving exactly 2 ms
+    after the spike, as with D = 2 ms, is lost. With 2 ms it would be
+    kept, and the SR regime would lock into one volley every D + dt. The
+    shortest ISI is tau_ref/dt = 21 steps.
 
     External input: one Poisson source per neuron, at rate C_E*nu_ext (the
     superposition of C_E external afferents at nu_ext), connected one-to-one
@@ -58,7 +64,7 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     CE = int(epsilon*NE)
     CI = int(epsilon*NI)
     tau_m = 20*ms
-    tau_ref = 2*ms
+    tau_ref = 2.1*ms           # 2 ms, closed interval (see above)
     V_L = 0*mV
     V_r = 10*mV
     V_th = 20*mV

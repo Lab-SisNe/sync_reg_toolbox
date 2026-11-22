@@ -66,7 +66,7 @@ from measures.FR import firing_rate
 from measures.ISI_CV import isi_cv
 from measures.PLV import plv
 
-result = run_brunel(**REGIMES['AI'])   # g = 6.4, eta = 2, D = 2 ms, 2 s, N = 12500
+result = run_brunel(**REGIMES['AI'])   # g = 6, eta = 1.8, D = 2 ms, 2 s, N = 12500
 
 rate_E, rate_I = firing_rate(result, t_start=0.2)    # Hz, transient dropped
 cv_E, cv_I = isi_cv(result, t_start=0.2)             # one value per neuron
@@ -87,6 +87,11 @@ delay D, inhibition g, and external Poisson drive eta = nu_ext / nu_thr.
   membrane potential jump by J (or −gJ).
 - During the refractory period (2 ms) v is clamped at V_r and every input,
   recurrent or external, is lost (`v_post += J*int(not_refractory_post)`).
+  Brian's refractory period is the half-open interval [0, τ_ref) after the
+  spike, so `tau_ref` = 2.1 ms (2 ms + dt) is used: it closes the
+  interval at 2 ms, as in Brunel (2000) and NEST. With 2 ms, an input
+  arriving exactly D = 2 ms after a spike would be kept, and the SR regime
+  would lock into one volley every D + dt.
 - The external drive is one Poisson source per neuron at rate C_E·ν_ext,
   connected one-to-one. A `PoissonGroup` cannot be used: it emits at most
   one spike per time step, and C_E·ν_ext·dt = η, so for η ≥ 1 it would fire
@@ -94,13 +99,13 @@ delay D, inhibition g, and external Poisson drive eta = nu_ext / nu_thr.
   Poisson number n of spikes per step, and its target jumps by nJ
   (validated by `figures/fig_external_input.py`).
 - `REGIMES` holds (g, η, D) of the four anchor regimes of the manuscript,
-  all with D = 2 ms: `'SR'` (1.6, 1.8), `'AR'` (4.0, 3.4), `'AI'`
-  (6.4, 2.0) and `'SI'` (6.8, 3.4). Each is the run of the D = 2 ms grid
+  all with D = 2 ms: `'SR'` (1.6, 1.4), `'AR'` (4.0, 3.4), `'AI'`
+  (6.0, 1.8) and `'SI'` (6.8, 3.6). Each is the run of the D = 2 ms grid
   farthest from the borders of its region on the maps of
-  `figures/grid_gradient.py` (below). They were found on the grid of an
-  earlier version of the network (fixed in-degree, inputs not blocked
-  while refractory, simulated with NEST), and must be found again on the
-  grid of this one.
+  `figures/grid_gradient.py` (below). The earlier NEST network (fixed
+  in-degree, inputs not blocked while refractory) had (1.6, 1.8),
+  (4.0, 3.4), (6.4, 2.0) and (6.8, 3.4); all four fall in the same regime
+  on the grid of this one.
 
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
@@ -114,14 +119,16 @@ the E and I neurons.
 phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8 and
 η = 0.2, 0.4, …, 4. All 400 runs use the same synapses and initial
 potentials (seed 12345) and otherwise the defaults (2 s, N = 12500).
-`--jobs` runs several at a time (about 2 GB each):
+A run takes 30 s (AI) to 100 s (SR, ~10⁷ spikes) and about 1.5 GB;
+`--jobs` runs several at a time:
 
 ```bash
 micromamba run -p ./.micromamba python network/grid.py --jobs 4
 ```
 
 `--delay 2` runs the same grid with D = 2 ms, the delay of Brunel's
-Fig. 2C, in `data/grid_D2/`.
+Fig. 2C, in `data/grid_D2/`; the anchor regimes (`REGIMES`) are found on
+it.
 
 Each run goes to its own file, `data/grid/g<g>_eta<eta>.npz`, which
 holds the neuron of each spike in time order (uint16) and the number of
@@ -157,9 +164,12 @@ thresholds on the measures: the borders between them are the lines where
 the maps of the measures change fastest. The two maps of each axis (CV2
 and L_V; PLV and spectral entropy) are smoothed over 2 grid steps and
 taken together as a two-color image, and a border is a ridge of its rate
-of change (multichannel edge detection). Each region is named by the side
-of each border it lies on: irregular where CV2 is higher, synchronous
-where PLV is higher. In each region, the run farthest from every border is
+of change (multichannel edge detection). The borders of an axis cut the
+plane into pieces, and each piece is named by its own values: the pieces
+split in two groups at the widest gap between their medians of the two
+maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
+weak border inside one regime, e.g. between two SR pieces, does not create
+a new region). In each region, the run farthest from every border is
 its most representative example; on the D = 2 ms grid these are the four
 anchor regimes (`REGIMES`), marked on the map. Panel E shows how fast the
 four maps change; in F the colors of the regimes blend across the
@@ -167,8 +177,8 @@ borders. A second figure, `figures/output/Grid_gradient_thresholds.pdf`, relates
 the borders to thresholds: the measures along a cut through the three
 borders, and their values on each border. A border acts as a threshold
 placed at the steepest point of each transition: on the D = 2 ms grid,
-CV2 ≈ 0.42, L_V ≈ 0.20, PLV ≈ 0.54 and spectral entropy ≈ 0.63 reproduce
-its regions to 97%. The script prints these values and the runs farthest
+CV2 ≈ 0.38, L_V ≈ 0.18, PLV ≈ 0.55 and spectral entropy ≈ 0.62 reproduce
+its regions to 97% (0.42, 0.20, 0.54 and 0.63 on the earlier NEST grid). The script prints these values and the runs farthest
 from the borders. It reads the cached `metrics.csv`; `--sigma` changes the
 smoothing. Figures: `figures/output/Grid_gradient_D2.pdf` (D = 2 ms, with the
 anchors) and `figures/output/Grid_gradient.pdf` (D = 1.5 ms):

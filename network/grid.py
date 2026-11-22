@@ -258,7 +258,7 @@ if __name__ == '__main__':
     parser.add_argument('--delay', type=float, default=1.5,
                         help='synaptic delay D (ms), default 1.5')
     parser.add_argument('--jobs', type=int, default=1,
-                        help='runs in parallel, default 1 (each needs ~2 GB)')
+                        help='runs in parallel, default 1 (each needs ~1.5 GB)')
     parser.add_argument('--out', default=None,
                         help=f'output folder, default {OUT_DIR} for D = 1.5 '
                              f'ms and {OUT_DIR}_D<D> otherwise')

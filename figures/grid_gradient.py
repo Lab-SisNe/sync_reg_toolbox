@@ -38,12 +38,16 @@
 #    MIN_RATE per grid step, or shorter than MIN_LENGTH grid steps, are
 #    left out. The ridges are 2D and of both maps together, so a border
 #    need not sit at the peak of one map's slope along one cut.
-# 4. Each border cuts the plane in two. The side w points to is the more
-#    irregular (regularity border) or more synchronous (synchrony border)
-#    one; a point is irregular if it lies on that side of a regularity
-#    border, synchronous if on that side of any synchrony border, and the
-#    regime is SR, AR, AI or SI by the two. Runs are quiescent (Q) below
-#    RATE_Q (grid_regimes.py); SI is not split by frequency.
+# 4. The borders of an axis cut the plane into pieces. Each piece gets the
+#    median of the two smoothed maps of the axis (each scaled to 0 .. 1 over
+#    the active plane, entropy reversed), and the pieces fall in two groups
+#    at the widest gap between these medians: the higher group is irregular
+#    (regularity) or synchronous (synchrony). A piece is thus named by its
+#    own values, not by the side of one border it lies on: a weak border
+#    inside a region (between two SR pieces, say) leaves both pieces in the
+#    same group. The regime is SR, AR, AI or SI by the two axes. Runs are
+#    quiescent (Q) below RATE_Q (grid_regimes.py); SI is not split by
+#    frequency.
 # SIGMA sets the scale of the borders: with less smoothing the weak border
 # of the SI corner breaks into noise, with more the borders move towards
 # the middle of the broad ramps (CV2 and LV rise steadily from g ~ 3.5).
@@ -60,8 +64,8 @@
 # border of the region (and from the edges of the plane) is its most
 # representative example; the script prints these runs for the grid (all
 # of them when several are equally far). On the D = 2 ms grid they are the
-# four anchors of the manuscript, REGIMES of network/run_brunel.py (AI:
-# g = 6.4 at eta = 1.8 and 2.0 tie, eta = 2 is taken).
+# four anchors of the manuscript, REGIMES of network/run_brunel.py (SI:
+# g = 6.4, 6.8 and 7.2 at eta = 3.6 tie, g = 6.8 is taken).
 #
 # Uses the measures stored in metrics.csv by grid_regimes.py (computed
 # there first if missing).
@@ -202,50 +206,52 @@ def raster(line):
     return on
 
 
-def high_side(line, active, w_g, w_eta):
-    """Points of the active plane on the side of the line that w points to,
-    or None if the line does not cut the plane."""
-    pieces, n = label(active & ~raster(line))
-    if n < 2:
-        return None
-    nearest = distance_transform_edt(pieces == 0, return_distances=False,
-                                     return_indices=True)
-    pieces = np.where(active, pieces[tuple(nearest)], 0)
-    row, col = pixels(line)
-    r, c = np.rint(row).astype(int), np.rint(col).astype(int)
-    probe_r = np.clip(np.rint(row + PROBE*w_eta[r, c]), 0, FINE - 1)
-    probe_c = np.clip(np.rint(col + PROBE*w_g[r, c]), 0, FINE - 1)
-    sides = pieces[probe_r.astype(int), probe_c.astype(int)]
-    high = np.bincount(sides[sides > 0]).argmax()
-    return pieces == high
-
-
 def grid_step(m):
     """Fine pixels per grid step (the same along g and eta)."""
     return (FINE - 1)*np.diff(np.unique(m['g']))[0]/(G_LIM[1] - G_LIM[0])
 
 
 def borders(m, sigma):
-    """Per axis: the border lines, the points on their high side
-    (irregular, synchronous) and the rate of change of its two maps."""
+    """Per axis: the border lines, the rate of change of its two maps and
+    its direction, and the two smoothed maps (signed so that higher is more
+    irregular or synchronous)."""
     out = {}
     for axis, keys in AXES.items():
-        rate, w_g, w_eta = edge_rate([smooth_map(m, k, sigma) for k in keys])
+        maps = [smooth_map(m, k, sigma) for k in keys]
+        rate, w_g, w_eta = edge_rate(maps)
         out[axis] = dict(rate=rate, w=(w_g, w_eta),
+                         maps=[HIGH[k]*z for k, (z, _, _) in zip(keys, maps)],
                          lines=ridges(rate, w_g, w_eta, grid_step(m)))
     return out
+
+
+def high_pieces(lines, maps, active):
+    """Points of the active plane in the pieces cut by the lines whose maps
+    are high: the pieces split in two groups at the widest gap between their
+    medians of the maps (each scaled to 0 .. 1 over the active plane)."""
+    cut = np.zeros((FINE, FINE), bool)
+    for line in lines:
+        cut |= raster(line)
+    pieces, n = label(active & ~cut)
+    if n < 2:
+        return np.zeros((FINE, FINE), bool)
+    nearest = distance_transform_edt(pieces == 0, return_distances=False,
+                                     return_indices=True)
+    pieces = np.where(active, pieces[tuple(nearest)], 0)
+    score = np.mean([(z - z[active].min())/np.ptp(z[active]) for z in maps],
+                    axis=0)
+    median = np.array([np.median(score[pieces == k])
+                       for k in range(1, n + 1)])
+    order = np.sort(median)
+    cut_at = order[np.argmax(np.diff(order)) + 1]
+    return np.isin(pieces, 1 + np.flatnonzero(median >= cut_at))
 
 
 def classify(found, quiet):
     """Index in REGIME_NAMES of every point of the fine grid."""
     active = ~quiet
-    high = {}
-    for axis, b in found.items():
-        high[axis] = np.zeros((FINE, FINE), bool)
-        for line in b['lines']:
-            side = high_side(line, active, *b['w'])
-            if side is not None:
-                high[axis] |= side
+    high = {axis: high_pieces(b['lines'], b['maps'], active)
+            for axis, b in found.items()}
     irregular, sync = high['regularity'], high['synchrony']
     regime = np.where(irregular, np.where(sync, 'SI', 'AI'),
                       np.where(sync, 'SR', 'AR'))
