@@ -44,11 +44,11 @@ vp,Pairwise,identical,B,0,0,dis.victor_purpura_distance,0,0
 vp,Pairwise,jittered,C,0.110768,0.110768,dis.victor_purpura_distance,9.14e-15,
 vp,Pairwise,antiphase,D,1,1,dis.victor_purpura_distance,0,1
 vp,Pairwise,rhythmic,E,0.738854,0.738854,dis.victor_purpura_distance,1.43e-15,
-vr,Pairwise,poisson,A,1.00124,1.00124,dis.van_rossum_distance,1.92e-15,1
-vr,Pairwise,identical,B,0,0,dis.van_rossum_distance,0,0
-vr,Pairwise,jittered,C,0.437065,0.437065,dis.van_rossum_distance,1.63e-14,0.437032
-vr,Pairwise,antiphase,D,0.921118,0.921118,dis.van_rossum_distance,0,0.921023
-vr,Pairwise,rhythmic,E,1.00247,1.00247,dis.van_rossum_distance,2.34e-15,1
+vr,Pairwise,poisson,A,1.00124,1.00124,dis.van_rossum_distance / $\sqrt{2}$,1.86e-15,1
+vr,Pairwise,identical,B,0,0,dis.van_rossum_distance / $\sqrt{2}$,0,0
+vr,Pairwise,jittered,C,0.437065,0.437065,dis.van_rossum_distance / $\sqrt{2}$,1.64e-14,0.437032
+vr,Pairwise,antiphase,D,0.921118,0.921118,dis.van_rossum_distance / $\sqrt{2}$,0,0.921023
+vr,Pairwise,rhythmic,E,1.00247,1.00247,dis.van_rossum_distance / $\sqrt{2}$,2.15e-15,1
 isi_distance,Pairwise,poisson,A,0.495399,0.495399,PySpike isi_distance,2.79e-15,0.5
 isi_distance,Pairwise,identical,B,0,0,PySpike isi_distance,0,0
 isi_distance,Pairwise,jittered,C,0.0773568,0.0773568,PySpike isi_distance,2.33e-15,
