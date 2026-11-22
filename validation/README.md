@@ -57,9 +57,9 @@ number shown. The largest relative difference is written to the CSV
   population signals are built by plain integer binning, and the same
   signal goes to both implementations.
 - **The data have the format of simulated data.** Every spike time is on
-  Brian 2's 0.1 ms grid, with at most one spike per step. This is what
-  makes the two differences below appear: they occur only when spikes fall
-  exactly on a bin edge or exactly Δ apart.
+  Brian 2's 0.1 ms grid, with at most one spike per step. Spikes then fall
+  exactly on bin edges or exactly Δ apart, where codes that differ only in
+  float rounding or in `<` vs `≤` give different answers (see below).
 - **Our functions are called as they are.** Where a reference uses
   another convention, it is called with the option that matches our
   definition (for example `ddof=1`), or its output is converted by an
@@ -130,11 +130,10 @@ reference implementation: they are compared with theory only.
 ## Differences from the references
 
 Every measure gives the same output as its reference to rounding error
-(≤ 1e-13), except two:
+(≤ 1e-13), except one:
 
 | Measure | Largest difference | Cause | Where |
 |---|---|---|---|
-| **Pearson ρ** | 4e-3 on a pair | spikes exactly on a bin edge | **our code** |
 | **STTC** | 2e-2 on a pair | (a) `<` vs `≤` Δ; (b) Elephant's window grows with time | (a) **convention**, (b) **Elephant** |
 
 Three more measures differ slightly, but only through a convention of the
@@ -149,22 +148,7 @@ reference:
 `diagnose_differences.py` isolates each cause and shows that, once it is
 accounted for, the two codes agree to ~1e-16.
 
-### 1. Pearson ρ: spikes on a bin edge (our code)
-
-`pearson.binned_counts` computes `floor((t - t_start) / bin)`. For a
-spike exactly on a bin edge, float rounding can give the bin below; for
-example, `0.595 / 0.005 = 118.99999999999999`. In the Poisson case, 10 of
-the 807 spikes that sit on a 5 ms edge go to the previous bin. Elephant
-handles this case, and so does `pop_rate.py`. With every spike moved a
-quarter step off the edges, ours and Elephant agree to 1e-16.
-
-- **Effect:** up to 4e-3 on the ρ of a pair, and at most 5e-5 on the mean
-  over 50 pairs. It matters only for spike times on a grid, which is what
-  Brian produces.
-- **Possible fix (not applied):** use the guard already in `pop_rate.py`:
-  `np.floor(np.round((ts - t_start) / bin_size, 6))`.
-
-### 2. STTC: what "within Δ" means
+### 1. STTC: what "within Δ" means
 
 Two separate rules cause the difference:
 
@@ -183,7 +167,7 @@ With both rules applied, our code reproduces Elephant to 1e-16.
   docstrings, which say "strictly closer", would change too.
 - **(b)** has no fix on our side.
 
-### 3. Conventions matched in `comparisons.py`
+### 2. Conventions matched in `comparisons.py`
 
 - **Spike–population PLV.** Elephant's `ph.spike_triggered_phase` takes
   the sample `int((t − t0)/dt)`, so a spike exactly on a sample time can
@@ -214,7 +198,7 @@ With both rules applied, our code reproduces Elephant to 1e-16.
   fit the antiphase spectrum (D), because its power is exactly 0 between
   the harmonics and specparam takes log10.
 
-### 4. f_peak in the antiphase case
+### 3. f_peak in the antiphase case
 
 The rate of the antiphase case repeats every 25 ms. Every volley falls in
 a single 1 ms bin, so the binned rate is an exact comb, and all its

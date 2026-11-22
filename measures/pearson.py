@@ -40,7 +40,11 @@ def binned_counts(ts, bin_size, t_start, n_bins):
     """n(m): number of spikes of the train ts in each of the n_bins bins of
     width bin_size starting at t_start.
     """
-    bins = np.floor((ts - t_start) / bin_size).astype(int)
+    # A spike exactly on a bin edge can give e.g. 0.595 / 0.005 =
+    # 118.99999999999999 instead of 119 because of float rounding. As in
+    # Elephant (BinnedSpikeTrain, tolerance=1e-8), a value within 1e-8 bins
+    # below an integer is put in the next bin.
+    bins = np.floor((ts - t_start) / bin_size + 1e-8).astype(int)
     bins = bins[bins < n_bins]
     return np.bincount(bins, minlength=n_bins)
 

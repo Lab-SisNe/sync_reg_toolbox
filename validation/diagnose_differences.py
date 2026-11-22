@@ -20,13 +20,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import comparisons as C
 from cases import DT, T, make_cases
-from elephant import conversion as conv
 from elephant import phase_analysis as ph
 from elephant import spectral as spec
 from elephant import spike_train_correlation as corr
 from elephant import spike_train_dissimilarity as dis
 from elephant import statistics as st
-from measures.pearson import binned_counts, pearson_pair
 from measures.PSD import multitaper_psd
 from measures.STTC import sttc_pair, tiling_fraction
 from measures.van_rossum import van_rossum_pair
@@ -40,32 +38,8 @@ def section(title):
     print('\n' + title + '\n' + '-' * len(title))
 
 
-# --- 1. Pearson: spikes on a bin edge ------------------------------------------
-section('1. Pearson rho: spikes exactly on a bin edge (measures/pearson.py)')
-print("binned_counts takes floor((t - t_start) / bin) without the rounding\n"
-      "guard of pop_rate.py: for t = 0.595 s, 0.595 / 0.005 = 118.99999999999999,\n"
-      "so the spike goes to bin 118 instead of 119. Elephant puts it in 119.")
-n_bins = int(round(T / C.BIN_PEARSON))
-for key in ('poisson', 'rhythmic'):
-    t = np.concatenate(CASES[key].trains[:2 * C.N_PAIRS])
-    k = np.round(t / C.BIN_PEARSON)
-    on_edge = np.isclose(t, k * C.BIN_PEARSON, atol=DT / 10, rtol=0)
-    early = on_edge & (np.floor(t / C.BIN_PEARSON) == k - 1)
-    worst = 0.0
-    for a, b in C.pairs(CASES[key]):          # spikes moved off the edges
-        a, b = a + DT / 4, b + DT / 4
-        ours = pearson_pair(binned_counts(a, C.BIN_PEARSON, 0, n_bins),
-                            binned_counts(b, C.BIN_PEARSON, 0, n_bins))
-        ref = corr.correlation_coefficient(conv.BinnedSpikeTrain(
-            [C.as_neo(a), C.as_neo(b)], bin_size=C.BIN_PEARSON * pq.s,
-            t_start=0 * pq.s, t_stop=T * pq.s))[0, 1]
-        worst = max(worst, abs(ours - ref))
-    print(f"  {key:13s}: {on_edge.sum()} spikes on an edge, {early.sum()} put in "
-          f"the previous bin; with spikes off the edges, max |ours - Elephant| = "
-          f"{worst:.0e}")
-
-# --- 2. STTC: two conventions ------------------------------------------------
-section('2. STTC: "within Delta" (measures/STTC.py and Elephant)')
+# --- 1. STTC: two conventions ------------------------------------------------
+section('1. STTC: "within Delta" (measures/STTC.py and Elephant)')
 print("Ours counts a coincidence when |t_a - t_b| < Delta; Elephant when\n"
       "<= Delta. Elephant also tests it with np.isclose(t_a, t_b,\n"
       "atol=Delta), whose default rtol=1e-5 widens the window to Delta + 1e-5 t_b:\n"
@@ -97,8 +71,8 @@ for key in ('poisson', 'jittered', 'rhythmic'):
     print(f"  {key:13s}: {exact} spike pairs exactly 5 ms apart; max |ours - "
           f"Elephant| = {worst_ours:.1e}, with Elephant's rule = {worst_rule:.0e}")
 
-# --- 3. Spike PLV: Elephant's sample at a spike --------------------------------
-section('3. Spike PLV: sample taken at a spike (Elephant)')
+# --- 2. Spike PLV: Elephant's sample at a spike --------------------------------
+section('2. Spike PLV: sample taken at a spike (Elephant)')
 print("ph.spike_triggered_phase takes the sample int((t - t0) / dt): a spike\n"
       "exactly on a sample time can fall in the previous sample. comparisons.py\n"
       "therefore gives Elephant the spike times moved by DT/4.")
@@ -120,8 +94,8 @@ for shift in (0.0, DT / 4):
 print(f"  ({moved} of {t.size} spikes get the previous sample from Elephant "
       "without the shift)")
 
-# --- 4. Multitaper PSD ---------------------------------------------------------
-section('4. Multitaper PSD: three conventions of Elephant')
+# --- 3. Multitaper PSD ---------------------------------------------------------
+section('3. Multitaper PSD: three conventions of Elephant')
 x, _, _ = C.signals(CASES['rhythmic'])
 nw = T * C.MT_W
 K = int(np.floor(2 * nw)) - 1
@@ -142,8 +116,8 @@ same *= C.BIN_RATE
 print(f"  Elephant's formula with symmetric tapers: max relative difference "
       f"{np.max(np.abs(same[:-1] - ours[:-1])) / ours.max():.0e}")
 
-# --- 5. Conversions and settings used in comparisons.py ------------------------
-section('5. Conventions matched in comparisons.py')
+# --- 4. Conversions and settings used in comparisons.py ------------------------
+section('4. Conventions matched in comparisons.py')
 one = np.array([1.0])
 print(f"  van Rossum, one spike vs none: ours {van_rossum_pair(one, [], 0.01, np.inf):.4f}"
       f" (van Rossum 2001), Elephant "
@@ -163,8 +137,8 @@ print(f"  Smoothed-rate LFP proxy: ours / Elephant = {ratio.mean():.7f}, the "
 print(f"  Exponential kernel: Elephant's default cutoff 5 tau drops "
       f"exp(-5) = {np.exp(-5):.4f} of its area: cutoff=30 is used")
 
-# --- 6. f_peak on the antiphase case -------------------------------------------
-section('6. f_peak, antiphase case: harmonics of equal power')
+# --- 5. f_peak on the antiphase case -------------------------------------------
+section('5. f_peak, antiphase case: harmonics of equal power')
 f, S = C.welch_input(CASES['antiphase'])
 harmonics = np.arange(40, 500, 40)
 print("  Welch PSD at the harmonics of 40 Hz:",
