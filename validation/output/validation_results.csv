@@ -1,0 +1,190 @@
+measure,group,case,column,regime,ours,reference,reference_tool,max_rel_difference,reference_status,expected,tolerance,theory_status,separates_regimes
+rate,Single neuron,poisson,A,AI,20.025,20.025,st.mean_firing_rate,0,match,20,0.4,agrees,
+rate,Single neuron,identical,B,,19.75,19.75,st.mean_firing_rate,0,match,19.75,1e-09,agrees,
+rate,Single neuron,jittered,C,,21.235,21.235,st.mean_firing_rate,0,match,21.25,0.1,agrees,
+rate,Single neuron,antiphase,D,,20,20,st.mean_firing_rate,0,match,20,1e-09,agrees,
+rate,Single neuron,rhythmic,E,SI,19.9715,19.9715,st.mean_firing_rate,0,match,20,0.4,agrees,
+rate,Single neuron,sync_regular,F,SR,20,20,st.mean_firing_rate,0,match,20,1e-09,agrees,
+rate,Single neuron,async_regular,G,AR,20.016,20.016,st.mean_firing_rate,0,match,20.0125,0.01,agrees,
+isi_hist,Single neuron,poisson,A,AI,0.394268,0.394268,st.isi + np.histogram,0,match,0.393469,0.00978,agrees,yes
+isi_hist,Single neuron,identical,B,,0.393401,0.393401,st.isi + np.histogram,0,match,0.393469,0.0978,agrees,yes
+isi_hist,Single neuron,jittered,C,,0.396908,0.396908,st.isi + np.histogram,0,match,0.393469,0.0978,agrees,yes
+isi_hist,Single neuron,antiphase,D,,0,0,st.isi + np.histogram,0,match,0,1e-09,agrees,yes
+isi_hist,Single neuron,rhythmic,E,SI,0.395778,0.395778,st.isi + np.histogram,0,match,,,none,yes
+isi_hist,Single neuron,sync_regular,F,SR,0,0,st.isi + np.histogram,0,match,0,1e-09,agrees,yes
+isi_hist,Single neuron,async_regular,G,AR,0,0,st.isi + np.histogram,0,match,0,1e-09,agrees,yes
+cv_isi,Single neuron,poisson,A,AI,0.99681,0.99681,"st.cv(st.isi), ddof=1",1.95e-16,match,1,0.02,agrees,yes
+cv_isi,Single neuron,identical,B,,1.02205,1.02205,"st.cv(st.isi), ddof=1",0,match,1,0.2,agrees,yes
+cv_isi,Single neuron,jittered,C,,0.952503,0.952503,"st.cv(st.isi), ddof=1",2.32e-16,match,1,0.2,agrees,yes
+cv_isi,Single neuron,antiphase,D,,1.71137e-14,1.71137e-14,"st.cv(st.isi), ddof=1",1.83e-16,match,0,1e-09,agrees,yes
+cv_isi,Single neuron,rhythmic,E,SI,0.999483,0.999483,"st.cv(st.isi), ddof=1",2.9e-16,match,,,none,yes
+cv_isi,Single neuron,sync_regular,F,SR,0.0283316,0.0283316,"st.cv(st.isi), ddof=1",2.17e-16,match,0.0282961,0.000801,agrees,yes
+cv_isi,Single neuron,async_regular,G,AR,0.0285385,0.0285385,"st.cv(st.isi), ddof=1",2.87e-16,match,0.0283137,0.000802,agrees,yes
+cv2,Single neuron,poisson,A,AI,0.995208,0.995208,st.cv2,0,match,1,0.02,agrees,yes
+cv2,Single neuron,identical,B,,1.0352,1.0352,st.cv2,0,match,1,0.2,agrees,yes
+cv2,Single neuron,jittered,C,,1.016,1.016,st.cv2,0,match,1,0.2,agrees,yes
+cv2,Single neuron,antiphase,D,,1.9245e-14,1.9245e-14,st.cv2,0,match,0,1e-09,agrees,yes
+cv2,Single neuron,rhythmic,E,SI,1.00645,1.00645,st.cv2,0,match,,,none,yes
+cv2,Single neuron,sync_regular,F,SR,0.0391085,0.0391085,st.cv2,0,match,0.0391045,0.00102,agrees,yes
+cv2,Single neuron,async_regular,G,AR,0.0394906,0.0394906,st.cv2,0,match,0.0391288,0.00102,agrees,yes
+lv,Single neuron,poisson,A,AI,0.992459,0.992459,st.lv,0,match,1,0.031,agrees,yes
+lv,Single neuron,identical,B,,1.07468,1.07468,st.lv,0,match,1,0.31,agrees,yes
+lv,Single neuron,jittered,C,,1.00787,1.00787,st.lv,0,match,1,0.31,agrees,yes
+lv,Single neuron,antiphase,D,,6.23538e-28,6.23538e-28,st.lv,0,match,0,1e-09,agrees,yes
+lv,Single neuron,rhythmic,E,SI,1.0105,1.0105,st.lv,0,match,,,none,yes
+lv,Single neuron,sync_regular,F,SR,0.00180622,0.00180622,st.lv,0,match,0.0018015,8.84e-05,agrees,yes
+lv,Single neuron,async_regular,G,AR,0.00187379,0.00187379,st.lv,0,match,0.00183932,9.02e-05,agrees,yes
+ccg,Pairwise,poisson,A,AI,1.03221,1.03221,corr.cross_correlation_histogram,0,match,1,0.2,agrees,yes
+ccg,Pairwise,identical,B,,51.6584,51.6584,corr.cross_correlation_histogram,0,match,51.5329,1.36,agrees,yes
+ccg,Pairwise,jittered,C,,7.24766,7.24766,corr.cross_correlation_histogram,0,match,7.60141,3.44,agrees,yes
+ccg,Pairwise,antiphase,D,,0,0,corr.cross_correlation_histogram,0,match,0,1e-09,agrees,yes
+ccg,Pairwise,rhythmic,E,SI,1.33935,1.33935,corr.cross_correlation_histogram,0,match,1.30958,0.2,agrees,yes
+ccg,Pairwise,sync_regular,F,SR,13.9802,13.9802,corr.cross_correlation_histogram,0,match,13.8025,0.632,agrees,yes
+ccg,Pairwise,async_regular,G,AR,0.980292,0.980292,corr.cross_correlation_histogram,0,match,,,none,yes
+pearson,Pairwise,poisson,A,AI,0.000348356,0.000247329,corr.correlation_coefficient,0.0634,differs,0,0.00894,agrees,yes
+pearson,Pairwise,identical,B,,1,1,corr.correlation_coefficient,0,match,1,1e-09,agrees,yes
+pearson,Pairwise,jittered,C,,0.560676,0.56077,corr.correlation_coefficient,0.00396,differs,0.56612,0.043,agrees,yes
+pearson,Pairwise,antiphase,D,,-0.111111,-0.111111,corr.correlation_coefficient,1.25e-16,match,-0.111111,1e-09,agrees,yes
+pearson,Pairwise,rhythmic,E,SI,0.00809015,0.00798519,corr.correlation_coefficient,0.0839,differs,0.00431214,0.00894,agrees,yes
+pearson,Pairwise,sync_regular,F,SR,0.973111,0.973,corr.correlation_coefficient,0.0028,differs,0.972421,0.00489,agrees,yes
+pearson,Pairwise,async_regular,G,AR,-0.00257718,-0.00257718,corr.correlation_coefficient,1.1e-14,match,,,none,yes
+sttc,Pairwise,poisson,A,AI,0.00193914,0.0049407,corr.spike_time_tiling_coefficient,0.266,differs,0,0.0133,agrees,no
+sttc,Pairwise,identical,B,,1,1,corr.spike_time_tiling_coefficient,0,match,1,1e-09,agrees,no
+sttc,Pairwise,jittered,C,,0.909079,0.916553,corr.spike_time_tiling_coefficient,0.0215,differs,,,none,no
+sttc,Pairwise,antiphase,D,,-0.2,-0.2,corr.spike_time_tiling_coefficient,0,match,-0.2,1e-09,agrees,no
+sttc,Pairwise,rhythmic,E,SI,-0.00634177,-0.00375989,corr.spike_time_tiling_coefficient,0.217,differs,-0.0116913,0.0133,agrees,no
+sttc,Pairwise,sync_regular,F,SR,0.999176,0.9994,corr.spike_time_tiling_coefficient,0.00375,differs,0.999386,0.000715,agrees,no
+sttc,Pairwise,async_regular,G,AR,-0.000611895,0.00350974,corr.spike_time_tiling_coefficient,0.46,differs,,,none,no
+vp,Pairwise,poisson,A,AI,0.736063,0.736063,dis.victor_purpura_distance,1.43e-15,match,,,none,no
+vp,Pairwise,identical,B,,0,0,dis.victor_purpura_distance,0,match,0,1e-09,agrees,no
+vp,Pairwise,jittered,C,,0.111293,0.111293,dis.victor_purpura_distance,7.26e-15,match,,,none,no
+vp,Pairwise,antiphase,D,,1,1,dis.victor_purpura_distance,0,match,1,1e-09,agrees,no
+vp,Pairwise,rhythmic,E,SI,0.736393,0.736393,dis.victor_purpura_distance,1.83e-15,match,,,none,no
+vp,Pairwise,sync_regular,F,SR,0.0563323,0.0563323,dis.victor_purpura_distance,1.43e-14,match,0.0564425,0.00121,agrees,no
+vp,Pairwise,async_regular,G,AR,0.603974,0.603974,dis.victor_purpura_distance,1.35e-15,match,,,none,no
+vr,Pairwise,poisson,A,AI,0.997975,0.997975,dis.van_rossum_distance / $\sqrt{2}$,2.7e-15,match,1,0.0283,agrees,no
+vr,Pairwise,identical,B,,0,0,dis.van_rossum_distance / $\sqrt{2}$,0,match,0,1e-09,agrees,no
+vr,Pairwise,jittered,C,,0.437057,0.437057,dis.van_rossum_distance / $\sqrt{2}$,1.95e-14,match,0.437032,0.04,agrees,no
+vr,Pairwise,antiphase,D,,0.921118,0.921118,dis.van_rossum_distance / $\sqrt{2}$,0,match,0.921023,0.001,agrees,no
+vr,Pairwise,rhythmic,E,SI,0.999019,0.999019,dis.van_rossum_distance / $\sqrt{2}$,2.74e-15,match,1,0.0283,agrees,no
+vr,Pairwise,sync_regular,F,SR,0.321427,0.321427,dis.van_rossum_distance / $\sqrt{2}$,3.71e-14,match,0.321842,0.00323,agrees,no
+vr,Pairwise,async_regular,G,AR,0.78727,0.78727,dis.van_rossum_distance / $\sqrt{2}$,3.49e-15,match,,,none,no
+isi_distance,Pairwise,poisson,A,AI,0.500749,0.500749,PySpike isi_distance,1.7e-15,match,0.5,0.017,agrees,
+isi_distance,Pairwise,identical,B,,0,0,PySpike isi_distance,0,match,0,1e-09,agrees,
+isi_distance,Pairwise,jittered,C,,0.0788831,0.0788831,PySpike isi_distance,1.29e-15,match,,,none,
+isi_distance,Pairwise,antiphase,D,,1.31751e-14,1.31751e-14,PySpike isi_distance,1.92e-15,match,0,1e-09,agrees,
+isi_distance,Pairwise,rhythmic,E,SI,0.498478,0.498478,PySpike isi_distance,1.89e-15,match,,,none,
+isi_distance,Pairwise,sync_regular,F,SR,0.030971,0.030971,PySpike isi_distance,2.1e-15,match,,,none,
+isi_distance,Pairwise,async_regular,G,AR,0.157465,0.157465,PySpike isi_distance,1.09e-15,match,,,none,
+spike_distance,Pairwise,poisson,A,AI,0.295195,0.295195,PySpike spike_distance,2.14e-15,match,,,none,no
+spike_distance,Pairwise,identical,B,,0,0,PySpike spike_distance,0,match,0,1e-09,agrees,no
+spike_distance,Pairwise,jittered,C,,0.0416276,0.0416276,PySpike spike_distance,1.83e-15,match,,,none,no
+spike_distance,Pairwise,antiphase,D,,0.5,0.5,PySpike spike_distance,2.04e-14,match,0.5,0.005,agrees,no
+spike_distance,Pairwise,rhythmic,E,SI,0.294787,0.294787,PySpike spike_distance,2.12e-15,match,,,none,no
+spike_distance,Pairwise,sync_regular,F,SR,0.0225223,0.0225223,PySpike spike_distance,1.71e-15,match,,,none,no
+spike_distance,Pairwise,async_regular,G,AR,0.252615,0.252615,PySpike spike_distance,1.49e-15,match,,,none,no
+binned_rate,Population,poisson,A,AI,1.00607,1.00607,st.time_histogram,0,match,1,0.04,agrees,yes
+binned_rate,Population,identical,B,,507.847,507.847,st.time_histogram,0,match,500,20,agrees,yes
+binned_rate,Population,jittered,C,,68.2665,68.2665,st.time_histogram,0,match,70.6515,2.83,agrees,yes
+binned_rate,Population,antiphase,D,,240,240,st.time_histogram,0,match,240,1e-06,agrees,yes
+binned_rate,Population,rhythmic,E,SI,3.98232,3.98232,st.time_histogram,0,match,3.99891,0.16,agrees,yes
+binned_rate,Population,sync_regular,F,SR,125.967,125.967,st.time_histogram,0,match,126.186,5.05,agrees,yes
+binned_rate,Population,async_regular,G,AR,0.988173,0.988173,st.time_histogram,0,match,0.979571,0.0392,agrees,yes
+kernel_rate,Population,poisson,A,AI,1.03173,1.03173,st.instantaneous_rate,7.28e-16,match,1,0.107,agrees,yes
+kernel_rate,Population,identical,B,,517.477,517.477,st.instantaneous_rate,5.9e-16,match,500,53.3,agrees,yes
+kernel_rate,Population,jittered,C,,342.616,342.616,st.instantaneous_rate,5.54e-16,match,353.828,37.7,agrees,yes
+kernel_rate,Population,antiphase,D,,179.073,179.073,st.instantaneous_rate,1.14e-15,match,179.102,1.79,agrees,yes
+kernel_rate,Population,rhythmic,E,SI,2.03001,2.03001,st.instantaneous_rate,6.33e-16,match,2.02706,0.216,agrees,yes
+kernel_rate,Population,sync_regular,F,SR,376.301,376.301,st.instantaneous_rate,6.27e-16,match,376.384,40.1,agrees,yes
+kernel_rate,Population,async_regular,G,AR,0.9091,0.9091,st.instantaneous_rate,6.03e-16,match,0.855159,0.0911,agrees,yes
+chi,Population,poisson,A,AI,0.0454168,0.0454168,st.instantaneous_rate + formula,1.53e-16,match,0.0447214,0.00224,agrees,yes
+chi,Population,identical,B,,1,1,st.instantaneous_rate + formula,2e-15,match,1,1e-09,agrees,yes
+chi,Population,jittered,C,,0.837529,0.837529,st.instantaneous_rate + formula,3.98e-16,match,0.841223,0.0252,agrees,yes
+chi,Population,antiphase,D,,0.646009,0.646009,st.instantaneous_rate + formula,3.61e-15,match,0.646056,0.001,agrees,yes
+chi,Population,rhythmic,E,SI,0.0637078,0.0637078,st.instantaneous_rate + formula,2.18e-16,match,0.0636067,0.00318,agrees,yes
+chi,Population,sync_regular,F,SR,0.936457,0.936457,st.instantaneous_rate + formula,8.3e-16,match,0.936559,0.00937,agrees,yes
+chi,Population,async_regular,G,AR,0.0461084,0.0461084,st.instantaneous_rate + formula,3.01e-16,match,0.0447214,0.00224,agrees,yes
+chi_signals,Population,poisson,A,AI,0.0457222,0.0457222,formula (NumPy),4.55e-16,match,0.0447214,0.00224,agrees,yes
+chi_signals,Population,identical,B,,1,1,formula (NumPy),4.44e-16,match,1,1e-09,agrees,yes
+chi_signals,Population,jittered,C,,0.895868,0.895868,formula (NumPy),2.48e-16,match,,,none,yes
+chi_signals,Population,antiphase,D,,0.555295,0.555295,formula (NumPy),1.58e-14,match,,,none,yes
+chi_signals,Population,rhythmic,E,SI,0.0608578,0.0608578,formula (NumPy),0,match,,,none,yes
+chi_signals,Population,sync_regular,F,SR,0.912364,0.912364,formula (NumPy),0,match,,,none,yes
+chi_signals,Population,async_regular,G,AR,0.0466583,0.0466583,formula (NumPy),0,match,0.0447214,0.00224,agrees,yes
+autocov,Population,poisson,A,AI,nan,nan,statsmodels acovf,1.38e-17,match,nan,0,agrees,
+autocov,Population,identical,B,,nan,nan,statsmodels acovf,1.81e-16,match,nan,0,agrees,
+autocov,Population,jittered,C,,nan,nan,statsmodels acovf,3.14e-16,match,nan,0,agrees,
+autocov,Population,antiphase,D,,25,25,statsmodels acovf,1.24e-16,match,25,1,agrees,
+autocov,Population,rhythmic,E,SI,7,7,statsmodels acovf,5.36e-16,match,7.14286,1,agrees,
+autocov,Population,sync_regular,F,SR,50,50,statsmodels acovf,3.61e-16,match,50,1,agrees,
+autocov,Population,async_regular,G,AR,nan,nan,statsmodels acovf,1.68e-17,match,nan,0,agrees,
+psd_welch,Population,poisson,A,AI,1.00009,1.00009,spec.welch_psd,0,match,1,0.05,agrees,
+psd_welch,Population,identical,B,,504.531,504.531,spec.welch_psd,0,match,493.75,24.7,agrees,
+psd_welch,Population,jittered,C,,1.16529,1.16529,spec.welch_psd,0,match,1.12499,0.0562,agrees,
+psd_welch,Population,antiphase,D,,281.924,281.924,spec.welch_psd,0,match,,,none,
+psd_welch,Population,rhythmic,E,SI,1.00151,1.00151,spec.welch_psd,0,match,1,0.05,agrees,
+psd_welch,Population,sync_regular,F,SR,25.6078,25.6078,spec.welch_psd,0,match,,,none,
+psd_welch,Population,async_regular,G,AR,1.01134,1.01134,spec.welch_psd,0,match,,,none,
+psd_multitaper,Population,poisson,A,AI,0.993229,0.993214,spec.multitaper_psd,0.000373,convention,1,0.05,agrees,
+psd_multitaper,Population,identical,B,,498.925,498.93,spec.multitaper_psd,0.00037,convention,493.75,24.7,agrees,
+psd_multitaper,Population,jittered,C,,1.15949,1.15945,spec.multitaper_psd,0.00042,convention,1.12499,0.0562,agrees,
+psd_multitaper,Population,antiphase,D,,251.216,251.213,spec.multitaper_psd,0.000924,convention,,,none,
+psd_multitaper,Population,rhythmic,E,SI,1.00516,1.00515,spec.multitaper_psd,0.000918,convention,1,0.05,agrees,
+psd_multitaper,Population,sync_regular,F,SR,22.8279,22.8274,spec.multitaper_psd,0.000922,convention,,,none,
+psd_multitaper,Population,async_regular,G,AR,1.00816,1.00814,spec.multitaper_psd,0.000231,convention,,,none,
+f_peak,Population,poisson,A,AI,444,443.593,specparam SpectralModel,nan,n/a,,,none,
+f_peak,Population,identical,B,,299,298.866,specparam SpectralModel,nan,n/a,,,none,
+f_peak,Population,jittered,C,,15,86.284,specparam SpectralModel,nan,n/a,,,none,
+f_peak,Population,antiphase,D,,80,nan,specparam SpectralModel,nan,n/a,40,1,agrees,
+f_peak,Population,rhythmic,E,SI,140,139.999,specparam SpectralModel,4.36e-06,convention,140,1,agrees,
+f_peak,Population,sync_regular,F,SR,20,19.9973,specparam SpectralModel,0.000136,convention,20,1,agrees,
+f_peak,Population,async_regular,G,AR,23,22.4662,specparam SpectralModel,nan,n/a,,,none,
+spectral_entropy,Population,poisson,A,AI,0.997602,0.997602,antropy.spectral_entropy,0,match,1,0.01,agrees,yes
+spectral_entropy,Population,identical,B,,0.997634,0.997634,antropy.spectral_entropy,0,match,1,0.01,agrees,yes
+spectral_entropy,Population,jittered,C,,0.771137,0.771137,antropy.spectral_entropy,1.44e-16,match,,,none,yes
+spectral_entropy,Population,antiphase,D,,0.539277,0.539277,antropy.spectral_entropy,2.06e-16,match,,,none,yes
+spectral_entropy,Population,rhythmic,E,SI,0.444475,0.444475,antropy.spectral_entropy,1.25e-16,match,,,none,yes
+spectral_entropy,Population,sync_regular,F,SR,0.529309,0.529309,antropy.spectral_entropy,2.1e-16,match,,,none,yes
+spectral_entropy,Population,async_regular,G,AR,0.988894,0.988894,antropy.spectral_entropy,2.25e-16,match,,,none,yes
+spike_plv,Population,poisson,A,AI,0.0408049,0.0408049,ph.spike_triggered_phase,0,match,0.0443186,0.00926,agrees,yes
+spike_plv,Population,identical,B,,0.862496,0.862496,ph.spike_triggered_phase,0,match,,,none,yes
+spike_plv,Population,jittered,C,,0.179545,0.179545,ph.spike_triggered_phase,0,match,,,none,yes
+spike_plv,Population,antiphase,D,,0.999974,0.999974,ph.spike_triggered_phase,0,match,1,0.01,agrees,yes
+spike_plv,Population,rhythmic,E,SI,0.386256,0.386256,ph.spike_triggered_phase,0,match,0.382615,0.0142,agrees,yes
+spike_plv,Population,sync_regular,F,SR,0.660961,0.660961,ph.spike_triggered_phase,0,match,,,none,yes
+spike_plv,Population,async_regular,G,AR,0.0484554,0.0484554,ph.spike_triggered_phase,0,match,0.0446305,0.00926,agrees,yes
+lfp_phenomenological,Continuous signals,poisson,A,AI,1.02661,1.02661,st.instantaneous_rate (exp. kernel),9.81e-14,match,1,0.179,agrees,yes
+lfp_phenomenological,Continuous signals,identical,B,,488.478,488.478,st.instantaneous_rate (exp. kernel),7.26e-14,match,478.144,85.5,agrees,yes
+lfp_phenomenological,Continuous signals,jittered,C,,343.853,343.853,st.instantaneous_rate (exp. kernel),7.69e-14,match,,,none,yes
+lfp_phenomenological,Continuous signals,antiphase,D,,132.384,132.384,st.instantaneous_rate (exp. kernel),9.24e-14,match,,,none,yes
+lfp_phenomenological,Continuous signals,rhythmic,E,SI,2.32637,2.32637,st.instantaneous_rate (exp. kernel),9.12e-14,match,2.32072,0.415,agrees,yes
+lfp_phenomenological,Continuous signals,sync_regular,F,SR,279.295,279.295,st.instantaneous_rate (exp. kernel),9.09e-14,match,,,none,yes
+lfp_phenomenological,Continuous signals,async_regular,G,AR,0.780618,0.780618,st.instantaneous_rate (exp. kernel),9.37e-14,match,,,none,yes
+lfp_synaptic,Continuous signals,poisson,A,AI,1,1,Brian 2 synapses (replay),2.78e-16,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,identical,B,,1,1,Brian 2 synapses (replay),0,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,jittered,C,,1,1,Brian 2 synapses (replay),2.75e-16,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,antiphase,D,,1,1,Brian 2 synapses (replay),1.9e-16,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,rhythmic,E,SI,1,1,Brian 2 synapses (replay),1.43e-16,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,sync_regular,F,SR,1,1,Brian 2 synapses (replay),2.03e-16,match,1,1e-09,agrees,
+lfp_synaptic,Continuous signals,async_regular,G,AR,1,1,Brian 2 synapses (replay),1.39e-16,match,1,1e-09,agrees,
+lfp_rate,Continuous signals,poisson,A,AI,1.03179,1.03173,st.instantaneous_rate,5.69e-05,convention,1,0.107,agrees,yes
+lfp_rate,Continuous signals,identical,B,,517.506,517.477,st.instantaneous_rate,5.69e-05,convention,500,53.3,agrees,yes
+lfp_rate,Continuous signals,jittered,C,,342.636,342.616,st.instantaneous_rate,5.69e-05,convention,353.828,37.7,agrees,yes
+lfp_rate,Continuous signals,antiphase,D,,179.083,179.073,st.instantaneous_rate,5.69e-05,convention,179.102,1.79,agrees,yes
+lfp_rate,Continuous signals,rhythmic,E,SI,2.03013,2.03001,st.instantaneous_rate,5.69e-05,convention,2.02706,0.216,agrees,yes
+lfp_rate,Continuous signals,sync_regular,F,SR,376.323,376.301,st.instantaneous_rate,5.69e-05,convention,376.384,40.1,agrees,yes
+lfp_rate,Continuous signals,async_regular,G,AR,0.909152,0.9091,st.instantaneous_rate,5.69e-05,convention,0.855159,0.0911,agrees,yes
+coherence,Continuous signals,poisson,A,AI,0.0043658,0.0043658,spec.welch_coherence,0,match,0.0270655,0.108,agrees,yes
+coherence,Continuous signals,identical,B,,1,1,spec.welch_coherence,0,match,1,1e-09,agrees,yes
+coherence,Continuous signals,jittered,C,,0.871867,0.871867,spec.welch_coherence,0,match,0.841149,0.132,agrees,yes
+coherence,Continuous signals,antiphase,D,,1,1,spec.welch_coherence,0,match,1,1e-09,agrees,yes
+coherence,Continuous signals,rhythmic,E,SI,0.995639,0.995639,spec.welch_coherence,0,match,0.996011,0.01,agrees,yes
+coherence,Continuous signals,sync_regular,F,SR,0.999482,0.999482,spec.welch_coherence,0,match,,,none,yes
+coherence,Continuous signals,async_regular,G,AR,0.0112225,0.0112225,spec.welch_coherence,0,match,0.0270655,0.108,agrees,yes
+continuous_plv,Continuous signals,poisson,A,AI,0.0317804,0.0317804,ph.phase_locking_value,0,match,,,none,yes
+continuous_plv,Continuous signals,identical,B,,1,1,ph.phase_locking_value,0,match,1,1e-09,agrees,yes
+continuous_plv,Continuous signals,jittered,C,,0.932984,0.932984,ph.phase_locking_value,0,match,,,none,yes
+continuous_plv,Continuous signals,antiphase,D,,1,1,ph.phase_locking_value,0,match,1,1e-09,agrees,yes
+continuous_plv,Continuous signals,rhythmic,E,SI,0.975396,0.975396,ph.phase_locking_value,0,match,0.976318,0.01,agrees,yes
+continuous_plv,Continuous signals,sync_regular,F,SR,0.979691,0.979691,ph.phase_locking_value,0,match,,,none,yes
+continuous_plv,Continuous signals,async_regular,G,AR,0.0472404,0.0472404,ph.phase_locking_value,1.47e-16,match,,,none,yes

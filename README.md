@@ -50,6 +50,9 @@ network/grid.py             20 x 20 (g, eta) grid of runs, stored in data/grid/
 measures/                   one module per measure (or family of measures), each with a user guide
 tests/                      one test per module on synthetic data with known answers;
                             figures go to tests/output/
+validation/                 one pipeline validating every measure against Elephant,
+                            PySpike and other references, and against theory
+                            (validation matrix, Fig. 4a); see validation/README.md
 figures/                    one script per manuscript figure (see Figures below);
                             the figures (PDF, PNG) go to figures/output/
 ```
@@ -287,6 +290,28 @@ the Brian monitors and the `run_brunel` result, and the plot style.
 [PySpike](https://github.com/mariomulansky/PySpike) when it is installed
 (optional). `tests/lfp_proxy.py` is not a test: it simulates the four
 anchor regimes of the network and plots the LFP proxy of each.
+
+## Validation
+
+`validation/run_validation.py` checks every measure in a single pipeline,
+on seven synthetic populations with known answers (independent Poisson,
+identical and jittered copies, antiphase clocks, a 140 Hz rhythm, and
+stand-ins for the SR and AR regimes). For each measure:
+
+- our output is compared, element by element, with the toolkit function
+  of Table 1.4 (Elephant, PySpike) or with another established
+  implementation where the table says "own code";
+- the value is compared with its analytical expectation;
+- the measure is checked to tell the regimes apart.
+
+It writes the validation matrix and a CSV to `validation/output/`, in
+3 to 5 minutes. It needs Elephant, PySpike, specparam, statsmodels and
+antropy. `validation/README.md` explains the method and lists the
+differences found.
+
+```bash
+micromamba run -p ./.micromamba python validation/run_validation.py
+```
 
 ## References
 
