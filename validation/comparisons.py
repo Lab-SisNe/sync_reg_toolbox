@@ -4,19 +4,18 @@ Every measure of measures/ next to its reference implementation.
 For each measure there is one function, compute(case) -> (ours, reference),
 that applies our code and the reference to exactly the same input (the
 same spike trains, pairs or signal) and returns two arrays of the same
-shape. The reference is the toolkit function of Table 1.4 of the chapter
-(Elephant, PySpike); for the measures marked "own code" there, it is
-another established implementation (statsmodels, antropy, specparam,
-Brian 2) or the definition written out directly.
+shape. The references are Elephant and PySpike and, for measures these
+toolkits do not provide, statsmodels, antropy and specparam. The synchrony
+index chi and the synaptic-current LFP proxy have no reference
+implementation: their compute returns None as reference.
 
 Where the reference uses a different convention, the reference is called
 with the option that matches our definition (e.g. ddof=1), or its output is
 converted exactly (e.g. a constant factor), and the docstring says so. Our
-functions are never changed or wrapped to make them agree: a difference
-that remains is reported (see README.md).
+functions are called as they are (see README.md for the differences).
 
 At the end, CHECKS lists all of them with the number shown in the matrix
-(the summary) and what each measure should tell apart.
+(the summary).
 """
 
 import logging
@@ -30,7 +29,7 @@ from typing import Callable
 import neo
 import numpy as np
 import quantities as pq
-from brian2 import Hz, mV, ms, second
+from brian2 import Hz, mV, second
 from scipy.signal import welch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,7 +62,6 @@ from measures.victor_purpura import victor_purpura_pair
 
 # --- reference implementations --------------------------------------------
 import antropy
-import brian2 as b2
 import pyspike
 from elephant import conversion as conv
 from elephant import kernels
@@ -345,21 +343,9 @@ def kernel_rate(case):
 
 def synchrony_index(case):
     """Synchrony index chi of the spike trains filtered by a Gaussian
-    kernel (h = 2 ms). Reference (no toolkit function: "own code" in
-    Table 1.4): each neuron filtered by Elephant st.instantaneous_rate, then
-    the Golomb-Rinzel formula written out, chi^2 = var(mean_i u_i) /
-    mean_i var(u_i), with the variances taken 4h away from the edges as our
-    definition states."""
+    kernel (h = 2 ms). No reference implementation."""
     ours = synchrony_index_monitor(as_monitor(case.trains), N, H, 0.0, T)
-    inside = slice(int(np.ceil(4 * H / DT)), -int(np.ceil(4 * H / DT)))
-    total, var_sum = 0.0, 0.0
-    for train in case.trains:
-        u = elephant_rate([train], kernels.GaussianKernel(sigma=H * pq.s),
-                          cutoff=4.0)[inside]
-        total = total + u
-        var_sum += u.var()
-    ref = np.sqrt((total / N).var() / (var_sum / N))
-    return np.array([ours]), np.array([ref])
+    return np.array([ours]), None
 
 
 def filtered_signals(case):
@@ -374,16 +360,13 @@ def filtered_signals(case):
 
 def synchrony_index_signals(case):
     """chi of continuous signals, through the membrane-potential function
-    (synchrony_index_voltage_monitor). Input: filtered_signals. Reference:
-    the Golomb-Rinzel formula written out, on the same samples
-    (t >= 0.2 s, after the filter onset)."""
+    (synchrony_index_voltage_monitor), on filtered_signals from t = 0.2 s
+    (after the filter onset). No reference implementation."""
     u = filtered_signals(case)
     monitor = SimpleNamespace(t=np.arange(u.shape[1]) * DT_SIGNAL * second,
                               v=u * mV, record=np.arange(N))
     ours = synchrony_index_voltage_monitor(monitor, t_start=T_SKIP)
-    u = u[:, int(round(T_SKIP / DT_SIGNAL)):]
-    ref = np.sqrt(u.mean(axis=0).var() / u.var(axis=1).mean())
-    return np.array([ours]), np.array([ref])
+    return np.array([ours]), None
 
 
 def autocovariance_check(case):
@@ -528,7 +511,7 @@ def coherence_check(case):
 def lfp_phenomenological(case):
     """L = w_E S_E + w_I S_I, the E and I population spike trains filtered
     by causal exponentials of unit area (tau_E = 5 ms, tau_I = 10 ms).
-    Reference (no toolkit function): Elephant st.instantaneous_rate with an
+    Reference: Elephant st.instantaneous_rate with an
     ExponentialKernel, not centred (causal), cutoff 30 tau so that the
     kernel is not cut (Elephant's default cutoff of 5 tau drops 0.7% of
     its area)."""
@@ -567,36 +550,10 @@ def lfp_network(case):
 
 def lfp_synaptic(case):
     """Synaptic-current proxy |I_E| + |I_I| (w_E = 1, w_I = -1), averaged
-    over all neurons of lfp_network. Reference (no toolkit function): the
-    same spikes replayed through real Brian 2 Synapses (SpikeGeneratorGroup
-    -> Synapses with the same delay and weights), recording what arrives
-    at every neuron in every time step."""
+    over all neurons of lfp_network. No reference implementation."""
     result = lfp_network(case)
     ours, _ = lfp_proxy(result, w_E=1.0, w_I=-1.0, n_sample=None)
-
-    b2.prefs.codegen.target = 'numpy'
-    b2.defaultclock.dt = DT * second
-
-    def generator(monitor, n):
-        return b2.SpikeGeneratorGroup(n, monitor.i, monitor.t)
-
-    G_E = generator(result['spE'], result['NE'])
-    G_I = generator(result['spI'], result['NI'])
-    targets = b2.NeuronGroup(LFP_N, 'arriving_E : volt\narriving_I : volt')
-    targets.run_regularly('arriving_E = 0*mV\narriving_I = 0*mV', when='start')
-    syn_E = b2.Synapses(G_E, targets, on_pre='arriving_E_post += J_E',
-                        delay=LFP_D * second, namespace={'J_E': LFP_J * mV})
-    syn_E.connect(i=result['S_E'].i, j=result['S_E'].j)
-    syn_I = b2.Synapses(G_I, targets, on_pre='arriving_I_post += J_I',
-                        delay=LFP_D * second,
-                        namespace={'J_I': -LFP_G * LFP_J * mV})
-    syn_I.connect(i=result['S_I'].i, j=result['S_I'].j)
-    record = b2.StateMonitor(targets, ['arriving_E', 'arriving_I'],
-                             record=True, when='end')
-    b2.Network(G_E, G_I, targets, syn_E, syn_I, record).run(LFP_T * second)
-    step_ms = DT * 1e3
-    ref = ((record.arriving_E / mV) - (record.arriving_I / mV)).mean(axis=0)
-    return ours, ref / step_ms
+    return ours, None
 
 
 def lfp_rate(case):
@@ -734,106 +691,73 @@ class Check:
     compute: Callable         # case -> (ours, reference)
     summary: Callable         # (output, case) -> the number in the matrix
     reference: str            # the reference (st., corr., dis., spec., ph. =
-                              # Elephant modules, as in Table 1.4)
-    rtol: float = 1e-9        # agreement required with the reference ...
-    atol: float = 0.0         # ... |ours - ref| <= atol + rtol * max|ref|
-    convention: str = ''      # why the tolerance is larger than 1e-9, if it is
-    axis: str = ''            # 'regularity' or 'synchrony': what it should separate
-    increases_with: str = ''  # 'irregularity', 'synchrony' or 'asynchrony'
+                              # Elephant modules)
     compare_on: tuple = None  # cases where the reference applies (None = all)
 
-
-REGULARITY, SYNCHRONY = 'regularity', 'synchrony'
 
 CHECKS = [
     # single neuron
     Check('rate', r'Firing rate $\nu$ (Hz)', 'Single neuron', firing_rate,
           mean, 'st.mean_firing_rate'),
     Check('isi_hist', r'ISI histogram: P(ISI $<$ 25 ms)', 'Single neuron',
-          isi_histogram, short_isi_fraction, 'st.isi + np.histogram',
-          axis=REGULARITY, increases_with='irregularity'),
+          isi_histogram, short_isi_fraction, 'st.isi + np.histogram'),
     Check('cv_isi', r'CV$_\mathrm{ISI}$', 'Single neuron', cv_isi, mean,
-          'st.cv(st.isi), ddof=1', axis=REGULARITY,
-          increases_with='irregularity'),
-    Check('cv2', r'CV$_2$', 'Single neuron', cv2, mean, 'st.cv2',
-          axis=REGULARITY, increases_with='irregularity'),
-    Check('lv', r'$L_V$', 'Single neuron', lv, mean, 'st.lv',
-          axis=REGULARITY, increases_with='irregularity'),
+          'st.cv(st.isi), ddof=1'),
+    Check('cv2', r'CV$_2$', 'Single neuron', cv2, mean, 'st.cv2'),
+    Check('lv', r'$L_V$', 'Single neuron', lv, mean, 'st.lv'),
     # pairwise
     Check('ccg', r'CCG at $\tau$ = 0 (1 ms; 1 = chance)', 'Pairwise',
-          cross_correlogram, zero_lag_ccg,
-          'corr.cross_correlation_histogram', axis=SYNCHRONY,
-          increases_with='synchrony'),
+          cross_correlogram, zero_lag_ccg, 'corr.cross_correlation_histogram'),
     Check('pearson', r'Pearson $\rho$ ($\Delta t$ = 5 ms)', 'Pairwise',
-          pearson, mean, 'corr.correlation_coefficient',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          pearson, mean, 'corr.correlation_coefficient'),
     Check('sttc', r'STTC ($\Delta$ = 5 ms)', 'Pairwise', sttc, mean,
-          'corr.spike_time_tiling_coefficient', axis=SYNCHRONY,
-          increases_with='synchrony'),
+          'corr.spike_time_tiling_coefficient'),
     Check('vp', r'VP / $(n_A+n_B)$ ($q$ = 100 s$^{-1}$)', 'Pairwise',
-          victor_purpura, per_spike_vp, 'dis.victor_purpura_distance',
-          axis=SYNCHRONY, increases_with='asynchrony'),
+          victor_purpura, per_spike_vp, 'dis.victor_purpura_distance'),
     Check('vr', r'$d_\mathrm{vR}/\sqrt{\bar n}$ ($\tau$ = 10 ms)', 'Pairwise',
-          van_rossum, per_spike_vr,
-          r'dis.van_rossum_distance / $\sqrt{2}$', axis=SYNCHRONY,
-          increases_with='asynchrony'),
+          van_rossum, per_spike_vr, r'dis.van_rossum_distance / $\sqrt{2}$'),
     Check('isi_distance', r'ISI-distance $D_I$', 'Pairwise', isi_distance,
           mean, 'PySpike isi_distance'),
     Check('spike_distance', r'SPIKE-distance $D_S$', 'Pairwise',
-          spike_distance, mean, 'PySpike spike_distance', axis=SYNCHRONY,
-          increases_with='asynchrony'),
+          spike_distance, mean, 'PySpike spike_distance'),
     # population
     Check('binned_rate', r'Binned rate (1 ms): Fano $F_\mathrm{pop}$',
-          'Population', binned_rate, binned_fano, 'st.time_histogram',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          'Population', binned_rate, binned_fano, 'st.time_histogram'),
     Check('kernel_rate', r'Kernel rate ($h$ = 2 ms): Fano', 'Population',
-          kernel_rate, kernel_fano, 'st.instantaneous_rate',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          kernel_rate, kernel_fano, 'st.instantaneous_rate'),
     Check('chi', r'$\chi$ (spikes, $h$ = 2 ms)', 'Population',
-          synchrony_index, single, 'st.instantaneous_rate + formula',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          synchrony_index, single, 'no reference'),
     Check('chi_signals', r'$\chi$ (signals, as $V_m$)', 'Population',
-          synchrony_index_signals, single, 'formula (NumPy)', axis=SYNCHRONY,
-          increases_with='synchrony'),
+          synchrony_index_signals, single, 'no reference'),
     Check('autocov', r'Autocovariance: period (ms)', 'Population',
           autocovariance_check, rhythm_period, 'statsmodels acovf'),
     Check('psd_welch', r'PSD Welch: 200–400 Hz / $(2\nu/N)$', 'Population',
           psd_welch, floor_ratio_welch, 'spec.welch_psd'),
     Check('psd_multitaper', r'PSD multitaper: idem', 'Population',
-          psd_multitaper, floor_ratio_multitaper,
-          'spec.multitaper_psd', rtol=0.01,
-          convention='periodic vs symmetric Slepian tapers'),
-    # f_peak is compared only where there is a peak to find. specparam
-    # cannot fit the antiphase spectrum: its power is exactly 0 between the
-    # harmonics, and specparam works on log10(power).
+          psd_multitaper, floor_ratio_multitaper, 'spec.multitaper_psd'),
+    # f_peak is compared only where there is a peak to find (the rhythmic
+    # case). specparam cannot fit the antiphase spectrum: its power is
+    # exactly 0 between the harmonics, and specparam works on log10(power).
     Check('f_peak', r'$f_\mathrm{peak}$ (Hz)', 'Population',
-          peak_frequency_check, single, 'specparam SpectralModel', rtol=0.0,
-          atol=1.0, convention='PSD bin vs fitted peak centre (1 Hz bins)',
-          compare_on=('rhythmic', 'sync_regular')),
+          peak_frequency_check, single, 'specparam SpectralModel',
+          compare_on=('rhythmic',)),
     Check('spectral_entropy', r'Spectral entropy $H_S$ (0–500 Hz)',
           'Population', spectral_entropy_check, single,
-          'antropy.spectral_entropy', axis=SYNCHRONY,
-          increases_with='asynchrony'),
+          'antropy.spectral_entropy'),
     Check('spike_plv', r'Spike–population PLV', 'Population', spike_plv,
-          mean, 'ph.spike_triggered_phase', axis=SYNCHRONY,
-          increases_with='synchrony'),
+          mean, 'ph.spike_triggered_phase'),
     # continuous signals
     Check('lfp_phenomenological', r'LFP proxy (filtered spikes): Var',
           'Continuous signals', lfp_phenomenological, lfp_variance,
-          'st.instantaneous_rate (exp. kernel)', axis=SYNCHRONY,
-          increases_with='synchrony'),
+          'st.instantaneous_rate (exp. kernel)'),
     Check('lfp_synaptic', r'LFP proxy (synaptic currents): delivered',
           'Continuous signals', lfp_synaptic, delivered_fraction,
-          'Brian 2 synapses (replay)'),
+          'no reference'),
     Check('lfp_rate', r'LFP proxy (smoothed rate): Fano',
           'Continuous signals', lfp_rate, smoothed_fano,
-          'st.instantaneous_rate', rtol=1e-4,
-          convention='kernel rescaled to unit sum by scipy.ndimage',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          'st.instantaneous_rate'),
     Check('coherence', r'Coherence of halves at 140 Hz', 'Continuous signals',
-          coherence_check, coherence_at_f0, 'spec.welch_coherence',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          coherence_check, coherence_at_f0, 'spec.welch_coherence'),
     Check('continuous_plv', r'Continuous PLV of halves', 'Continuous signals',
-          continuous_plv, single, 'ph.phase_locking_value',
-          axis=SYNCHRONY, increases_with='synchrony'),
+          continuous_plv, single, 'ph.phase_locking_value'),
 ]

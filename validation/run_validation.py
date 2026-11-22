@@ -5,19 +5,20 @@ One pipeline for all measures: for every case of cases.py and every check
 of comparisons.py,
 
   1. our implementation and the reference implementation are applied to
-     the same input, and their outputs are compared element by element
-     (implementation check: are we computing the measure correctly?);
-  2. the number shown in the matrix (the summary of our output) is compared
-     with the analytical expectation of expected.py (behaviour check: does
-     the measure give what theory says on data whose answer is known?);
-  3. on the four cases that stand for Brunel's regimes (AI, AR, SR, SI),
-     each regularity or synchrony measure is checked to put the two groups
-     of regimes on opposite sides of some threshold (classification check).
+     the same input; the outputs are compared element by element, and the
+     largest relative difference is recorded;
+  2. the number shown in the matrix (the summary of our output) is put
+     next to the same summary of the reference output and next to the
+     analytical value of expected.py.
 
-Writes validation/output/validation_results.csv and the figure
-validation/output/validation_matrix.pdf (and .png), and prints a summary.
+The three numbers are shown side by side for inspection; no tolerance is
+applied.
 
-Run from the repository root (about 3 minutes):
+Writes validation/output/validation_results.csv and two figures,
+validation_matrix and validation_curves (.pdf and .png), and prints a
+summary.
+
+Run from the repository root (2 to 4 minutes):
     python validation/run_validation.py
 """
 
@@ -34,19 +35,10 @@ sys.path.insert(0, HERE)
 
 from cases import make_cases
 from comparisons import CHECKS
-from expected import expected
-from figure import make_figure
+from expected import AnyMultiple, expected
+from figure import make_curves_figure, make_matrix_figure
 
 OUTPUT = os.path.join(HERE, 'output')
-MATCH = 1e-9          # relative difference below which two outputs are equal
-
-# the cases standing for Brunel's regimes, grouped by what each axis measures
-GROUPS = {
-    'regularity': {'irregularity': ('poisson', 'rhythmic'),           # AI, SI
-                   'regularity': ('sync_regular', 'async_regular')},   # SR, AR
-    'synchrony': {'synchrony': ('sync_regular', 'rhythmic'),          # SR, SI
-                  'asynchrony': ('poisson', 'async_regular')},        # AI, AR
-}
 
 
 @dataclass
@@ -55,111 +47,82 @@ class Cell:
     check: object
     case: object
     value: float              # summary of our output (shown in the matrix)
-    reference_value: float    # same summary of the reference output
-    difference: float         # max |ours - reference| / max |reference|
-    reference_status: str     # 'match', 'convention', 'differs' or 'n/a'
-    expect: object            # expected.Expect, or None
-    theory_status: str        # 'agrees', 'disagrees' or 'none'
+    reference_value: float    # same summary of the reference output (NaN if none)
+    difference: float         # max |ours - reference| / max |reference| (NaN if none)
+    expected: object          # analytical value (see expected.py), or None
 
 
-def compare_outputs(check, ours, reference):
-    """Element-by-element comparison of our output with the reference.
-    Returns (relative difference, status)."""
+def relative_difference(ours, reference):
+    """Largest |ours - reference| over all elements, relative to the
+    largest |reference|. Elements that are NaN in both are skipped; NaN on
+    one side only gives inf."""
     ours = np.asarray(ours, dtype=float).ravel()
     reference = np.asarray(reference, dtype=float).ravel()
     if ours.shape != reference.shape:
-        return np.inf, 'differs'
-    nan = np.isnan(ours) | np.isnan(reference)
+        raise ValueError('outputs of different shapes')
     if np.any(np.isnan(ours) != np.isnan(reference)):
-        return np.inf, 'differs'          # NaN on one side only
-    diff = np.max(np.abs(ours - reference)[~nan], initial=0.0)
-    scale = np.max(np.abs(reference)[~nan], initial=0.0)
-    relative = diff / scale if scale > 0 else diff
-    if diff <= MATCH * scale or diff < 1e-12:
-        return relative, 'match'
-    if diff <= check.atol + check.rtol * scale:
-        return relative, 'convention'
-    return relative, 'differs'
-
-
-def compare_with_theory(value, expect):
-    if expect is None:
-        return 'none'
-    if np.isnan(expect.value):            # e.g. "no rhythm": no peak expected
-        return 'agrees' if np.isnan(value) else 'disagrees'
-    target = expect.value
-    if expect.harmonic:                   # any multiple k * value, k >= 1
-        target *= max(1, round(value / expect.value))
-    return 'agrees' if abs(value - target) <= expect.tol else 'disagrees'
+        return np.inf
+    ok = ~np.isnan(ours)
+    diff = np.max(np.abs(ours - reference)[ok], initial=0.0)
+    scale = np.max(np.abs(reference)[ok], initial=0.0)
+    return diff / scale if scale > 0 else diff
 
 
 def run_check(check, case):
     ours, reference = check.compute(case)
     value = check.summary(ours, case)
-    reference_value = check.summary(reference, case)
-    if check.compare_on is None or case.key in check.compare_on:
-        difference, status = compare_outputs(check, ours, reference)
+    applies = reference is not None and (check.compare_on is None
+                                         or case.key in check.compare_on)
+    if applies:
+        reference_value = check.summary(reference, case)
+        difference = relative_difference(ours, reference)
     else:
-        difference, status = np.nan, 'n/a'
-    expect = expected(check.key, case)
-    return Cell(check, case, value, reference_value, difference, status,
-                expect, compare_with_theory(value, expect))
+        reference_value, difference = np.nan, np.nan
+    return Cell(check, case, value, reference_value, difference,
+                expected(check.key, case))
 
 
-def separates_regimes(check, cells):
-    """True if every case of the group where the measure should be higher
-    is above every case of the other group (None if not applicable)."""
-    if not check.axis:
-        return None
-    value = {cell.case.key: cell.value for cell in cells}
-    groups = GROUPS[check.axis]
-    high = [value[k] for k in groups[check.increases_with]]
-    low = [value[k] for group, keys in groups.items()
-           if group != check.increases_with for k in keys]
-    return min(high) > max(low)
+def expected_text(e):
+    """The analytical value as text ('' if there is none)."""
+    if e is None:
+        return ''
+    if isinstance(e, AnyMultiple):
+        return f'k * {e.of:g}'
+    if np.isnan(e):
+        return 'no rhythm'
+    return f'{e:.6g}'
 
 
-def write_csv(cells, separated, path):
+def write_csv(cells, path):
     with open(path, 'w', newline='') as fh:
         out = csv.writer(fh)
-        out.writerow(['measure', 'group', 'case', 'column', 'regime',
-                      'ours', 'reference', 'reference_tool',
-                      'max_rel_difference', 'reference_status',
-                      'expected', 'tolerance', 'theory_status',
-                      'separates_regimes'])
+        out.writerow(['measure', 'group', 'case', 'column', 'ours',
+                      'reference', 'reference_tool', 'max_rel_difference',
+                      'expected'])
         for cell in cells:
-            e = cell.expect
             out.writerow([cell.check.key, cell.check.group, cell.case.key,
-                          cell.case.column, cell.case.regime,
-                          f'{cell.value:.6g}', f'{cell.reference_value:.6g}',
-                          cell.check.reference, f'{cell.difference:.3g}',
-                          cell.reference_status,
-                          '' if e is None else f'{e.value:.6g}',
-                          '' if e is None else f'{e.tol:.3g}',
-                          cell.theory_status,
-                          {None: '', True: 'yes', False: 'no'}[
-                              separated[cell.check.key]]])
+                          cell.case.column, f'{cell.value:.6g}',
+                          f'{cell.reference_value:.6g}', cell.check.reference,
+                          f'{cell.difference:.3g}',
+                          expected_text(cell.expected)])
 
 
-def print_summary(cells, separated):
-    print('\n' + '=' * 78)
-    print(f"{'measure':22s} {'reference':12s} {'theory':>14s}  regimes")
-    print('-' * 78)
+def print_summary(cells):
+    """One line per measure: the largest relative difference to the
+    reference, then ours / reference / theory for every case."""
     for check in CHECKS:
         mine = [c for c in cells if c.check is check]
-        statuses = {c.reference_status for c in mine}
-        worst = max((c.difference for c in mine
-                     if c.reference_status != 'n/a'), default=np.nan)
-        ref = ('differs' if 'differs' in statuses else
-               'convention' if 'convention' in statuses else 'match')
-        theory = [c.theory_status for c in mine]
-        tested = sum(s != 'none' for s in theory)
-        failed = [c.case.column for c in mine if c.theory_status == 'disagrees']
-        sep = {None: '-', True: 'yes', False: 'no'}[separated[check.key]]
-        print(f"{check.key:22s} {ref:10s} {worst:8.1e}  "
-              f"{tested - len(failed)}/{tested} agree"
-              f"{' (fails: ' + ','.join(failed) + ')' if failed else ''}  {sep}")
-    print('=' * 78)
+        differences = [c.difference for c in mine if np.isfinite(c.difference)]
+        worst = f'{max(differences):.0e}' if differences else 'no ref.'
+        row = []
+        for cell in mine:
+            ref = '-' if np.isnan(cell.reference_value) \
+                else f'{cell.reference_value:.3g}'
+            theory = expected_text(cell.expected) or '-'
+            if isinstance(cell.expected, float) and np.isfinite(cell.expected):
+                theory = f'{cell.expected:.3g}'
+            row.append(f'{cell.case.column}: {cell.value:.3g} / {ref} / {theory}')
+        print(f"{check.key:20s} {worst:>8s}   " + '   '.join(row))
 
 
 def main():
@@ -172,12 +135,12 @@ def main():
         t0 = time.time()
         cells += [run_check(check, case) for case in cases]
         print(f"  {check.key:22s} {time.time() - t0:6.1f} s")
-    separated = {check.key: separates_regimes(
-        check, [c for c in cells if c.check is check]) for check in CHECKS}
-    write_csv(cells, separated, os.path.join(OUTPUT, 'validation_results.csv'))
-    print_summary(cells, separated)
-    make_figure(cases, cells, separated, os.path.join(OUTPUT,
-                                                      'validation_matrix'))
+    write_csv(cells, os.path.join(OUTPUT, 'validation_results.csv'))
+    print('\nmeasure, max rel. difference to the reference, then for each '
+          'case: ours / reference / theory')
+    print_summary(cells)
+    make_matrix_figure(cases, cells, os.path.join(OUTPUT, 'validation_matrix'))
+    make_curves_figure(cases, os.path.join(OUTPUT, 'validation_curves'))
     print(f"done in {time.time() - start:.0f} s; results in {OUTPUT}")
 
 

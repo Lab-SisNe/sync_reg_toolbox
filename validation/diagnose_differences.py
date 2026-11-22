@@ -46,7 +46,7 @@ print("binned_counts takes floor((t - t_start) / bin) without the rounding\n"
       "guard of pop_rate.py: for t = 0.595 s, 0.595 / 0.005 = 118.99999999999999,\n"
       "so the spike goes to bin 118 instead of 119. Elephant puts it in 119.")
 n_bins = int(round(T / C.BIN_PEARSON))
-for key in ('poisson', 'sync_regular'):
+for key in ('poisson', 'rhythmic'):
     t = np.concatenate(CASES[key].trains[:2 * C.N_PAIRS])
     k = np.round(t / C.BIN_PEARSON)
     on_edge = np.isclose(t, k * C.BIN_PEARSON, atol=DT / 10, rtol=0)
@@ -82,7 +82,7 @@ def sttc_elephant_rule(a, b, delta):
     return 0.5 * ((PA - TB) / (1 - PA * TB) + (PB - TA) / (1 - PB * TA))
 
 
-for key in ('poisson', 'jittered', 'async_regular'):
+for key in ('poisson', 'jittered', 'rhythmic'):
     exact = 0
     worst_ours, worst_rule = 0.0, 0.0
     for a, b in C.pairs(CASES[key]):
