@@ -29,11 +29,11 @@ ccg,Pairwise,identical,B,51.4135,51.4135,corr.cross_correlation_histogram,0,52.1
 ccg,Pairwise,jittered,C,7.45034,7.45034,corr.cross_correlation_histogram,0,7.53986
 ccg,Pairwise,antiphase,D,0,0,corr.cross_correlation_histogram,0,0
 ccg,Pairwise,rhythmic,E,1.31763,1.31763,corr.cross_correlation_histogram,0,1.30958
-pearson,Pairwise,poisson,A,-0.00203389,-0.00208604,corr.correlation_coefficient,0.0746,0
+pearson,Pairwise,poisson,A,-0.00208604,-0.00208604,corr.correlation_coefficient,4.01e-15,0
 pearson,Pairwise,identical,B,1,1,corr.correlation_coefficient,1.11e-16,1
-pearson,Pairwise,jittered,C,0.563578,0.563602,corr.correlation_coefficient,0.00584,0.56612
+pearson,Pairwise,jittered,C,0.563602,0.563602,corr.correlation_coefficient,6.59e-15,0.56612
 pearson,Pairwise,antiphase,D,-0.111111,-0.111111,corr.correlation_coefficient,1.25e-16,-0.111111
-pearson,Pairwise,rhythmic,E,0.00514263,0.00514528,corr.correlation_coefficient,0.0453,0.00431214
+pearson,Pairwise,rhythmic,E,0.00514528,0.00514528,corr.correlation_coefficient,3.94e-15,0.00431214
 sttc,Pairwise,poisson,A,-0.00178356,0.000524986,corr.spike_time_tiling_coefficient,0.227,0
 sttc,Pairwise,identical,B,1,1,corr.spike_time_tiling_coefficient,0,1
 sttc,Pairwise,jittered,C,0.912419,0.918869,corr.spike_time_tiling_coefficient,0.0228,
@@ -44,11 +44,11 @@ vp,Pairwise,identical,B,0,0,dis.victor_purpura_distance,0,0
 vp,Pairwise,jittered,C,0.110768,0.110768,dis.victor_purpura_distance,9.14e-15,
 vp,Pairwise,antiphase,D,1,1,dis.victor_purpura_distance,0,1
 vp,Pairwise,rhythmic,E,0.738854,0.738854,dis.victor_purpura_distance,1.43e-15,
-vr,Pairwise,poisson,A,1.00124,1.00124,dis.van_rossum_distance / $\sqrt{2}$,1.86e-15,1
-vr,Pairwise,identical,B,0,0,dis.van_rossum_distance / $\sqrt{2}$,0,0
-vr,Pairwise,jittered,C,0.437065,0.437065,dis.van_rossum_distance / $\sqrt{2}$,1.64e-14,0.437032
-vr,Pairwise,antiphase,D,0.921118,0.921118,dis.van_rossum_distance / $\sqrt{2}$,0,0.921023
-vr,Pairwise,rhythmic,E,1.00247,1.00247,dis.van_rossum_distance / $\sqrt{2}$,2.15e-15,1
+vr,Pairwise,poisson,A,1.00124,1.00124,dis.van_rossum_distance,1.92e-15,1
+vr,Pairwise,identical,B,0,0,dis.van_rossum_distance,0,0
+vr,Pairwise,jittered,C,0.437065,0.437065,dis.van_rossum_distance,1.63e-14,0.437032
+vr,Pairwise,antiphase,D,0.921118,0.921118,dis.van_rossum_distance,0,0.921023
+vr,Pairwise,rhythmic,E,1.00247,1.00247,dis.van_rossum_distance,2.34e-15,1
 isi_distance,Pairwise,poisson,A,0.495399,0.495399,PySpike isi_distance,2.79e-15,0.5
 isi_distance,Pairwise,identical,B,0,0,PySpike isi_distance,0,0
 isi_distance,Pairwise,jittered,C,0.0773568,0.0773568,PySpike isi_distance,2.33e-15,
@@ -104,26 +104,26 @@ spectral_entropy,Population,identical,B,0.997781,0.997781,antropy.spectral_entro
 spectral_entropy,Population,jittered,C,0.773574,0.773574,antropy.spectral_entropy,1.44e-16,
 spectral_entropy,Population,antiphase,D,0.539277,0.539277,antropy.spectral_entropy,2.06e-16,
 spectral_entropy,Population,rhythmic,E,0.445015,0.445015,antropy.spectral_entropy,0,
-spike_plv,Population,poisson,A,0.0439639,0.0439639,ph.spike_triggered_phase,0,0.0443088
+spike_plv,Population,poisson,A,0.0439639,0.0439104,ph.spike_triggered_phase,0.0177,0.0443088
 spike_plv,Population,identical,B,0.870236,0.870236,ph.spike_triggered_phase,0,
-spike_plv,Population,jittered,C,0.194442,0.194442,ph.spike_triggered_phase,0,
+spike_plv,Population,jittered,C,0.194442,0.194462,ph.spike_triggered_phase,0.00769,
 spike_plv,Population,antiphase,D,0.999974,0.999974,ph.spike_triggered_phase,0,1
-spike_plv,Population,rhythmic,E,0.381081,0.381081,ph.spike_triggered_phase,0,0.382615
-lfp_phenomenological,Continuous signals,poisson,A,0.991053,0.991053,st.instantaneous_rate (exp. kernel),9.68e-14,1
-lfp_phenomenological,Continuous signals,identical,B,464.934,464.934,st.instantaneous_rate (exp. kernel),7.39e-14,478.144
-lfp_phenomenological,Continuous signals,jittered,C,353.451,353.451,st.instantaneous_rate (exp. kernel),6.97e-14,
-lfp_phenomenological,Continuous signals,antiphase,D,132.384,132.384,st.instantaneous_rate (exp. kernel),9.24e-14,
-lfp_phenomenological,Continuous signals,rhythmic,E,2.27173,2.27173,st.instantaneous_rate (exp. kernel),9.31e-14,2.32072
+spike_plv,Population,rhythmic,E,0.381081,0.381125,ph.spike_triggered_phase,0.00504,0.382615
+lfp_phenomenological,Continuous signals,poisson,A,0.991053,0.991399,st.instantaneous_rate (exp. kernel),0.00702,1
+lfp_phenomenological,Continuous signals,identical,B,464.934,465.007,st.instantaneous_rate (exp. kernel),0.00539,478.144
+lfp_phenomenological,Continuous signals,jittered,C,353.451,353.369,st.instantaneous_rate (exp. kernel),0.00501,
+lfp_phenomenological,Continuous signals,antiphase,D,132.384,130.692,st.instantaneous_rate (exp. kernel),0.00662,
+lfp_phenomenological,Continuous signals,rhythmic,E,2.27173,2.28167,st.instantaneous_rate (exp. kernel),0.00641,2.32072
 lfp_synaptic,Continuous signals,poisson,A,1,nan,no reference,nan,1
 lfp_synaptic,Continuous signals,identical,B,1,nan,no reference,nan,1
 lfp_synaptic,Continuous signals,jittered,C,1,nan,no reference,nan,1
 lfp_synaptic,Continuous signals,antiphase,D,1,nan,no reference,nan,1
 lfp_synaptic,Continuous signals,rhythmic,E,1,nan,no reference,nan,1
-lfp_rate,Continuous signals,poisson,A,0.974003,0.973947,st.instantaneous_rate,5.69e-05,1
-lfp_rate,Continuous signals,identical,B,500.017,499.988,st.instantaneous_rate,5.69e-05,500
-lfp_rate,Continuous signals,jittered,C,346.636,346.616,st.instantaneous_rate,5.69e-05,353.828
-lfp_rate,Continuous signals,antiphase,D,179.083,179.073,st.instantaneous_rate,5.69e-05,179.102
-lfp_rate,Continuous signals,rhythmic,E,1.98889,1.98878,st.instantaneous_rate,5.69e-05,2.02706
+lfp_rate,Continuous signals,poisson,A,0.973718,0.973612,st.instantaneous_rate,5.09e-05,1
+lfp_rate,Continuous signals,identical,B,500.003,499.945,st.instantaneous_rate,0.000177,500
+lfp_rate,Continuous signals,jittered,C,346.621,346.584,st.instantaneous_rate,5.69e-05,353.828
+lfp_rate,Continuous signals,antiphase,D,179.12,179.092,st.instantaneous_rate,0.000274,179.102
+lfp_rate,Continuous signals,rhythmic,E,1.98904,1.98901,st.instantaneous_rate,5.33e-05,2.02706
 coherence,Continuous signals,poisson,A,0.0648134,0.0648134,spec.welch_coherence,0,0.0270655
 coherence,Continuous signals,identical,B,1,1,spec.welch_coherence,0,1
 coherence,Continuous signals,jittered,C,0.872413,0.872413,spec.welch_coherence,0,0.841149

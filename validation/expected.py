@@ -204,10 +204,12 @@ def vp(case):
 
 
 def vr(case):
-    # Independent equal-rate trains: E[d^2] = (n_A + n_B) / 2 (chance terms
-    # cancel), so d / sqrt(n) = 1.
-    # Copies differing by U: d^2 / n = 1 - E[exp(-|U| / tau)].
-    # Antiphase periodic: d^2 / n = coth(a/2) - 1/sinh(a/2) = tanh(a/4),
+    # Shown: d / sqrt(n_A + n_B), with d^2 = S_AA + S_BB - 2 S_AB and
+    # S_XY = sum_ij exp(-|x_i - y_j| / tau).
+    # Independent equal-rate trains: E[d^2] = n_A + n_B (chance terms
+    # cancel), so 1.
+    # Copies differing by U: d^2 / (2n) = 1 - E[exp(-|U| / tau)].
+    # Antiphase periodic: d^2 / (2n) = coth(a/2) - 1/sinh(a/2) = tanh(a/4),
     # a = P / tau (sums of exp(-|k| a) and exp(-|k + 1/2| a)).
     s = np.sqrt(2) * SIGMA_C
     return {'poisson': 1.0,

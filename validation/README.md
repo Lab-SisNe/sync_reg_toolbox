@@ -10,11 +10,10 @@ trains whose answer is known, in a single pipeline. It is separate from
   analytical value.
 
 ```bash
-micromamba run -p ./.micromamba python validation/run_validation.py        # 2-4 min
-micromamba run -p ./.micromamba python validation/diagnose_differences.py  # ~20 s
+micromamba run -p ./.micromamba python validation/run_validation.py   # 2-4 min
 ```
 
-Run both from the repository root. They write to `validation/output/`:
+Run it from the repository root. It writes to `validation/output/`:
 
 - `validation_matrix.pdf` and `.png`: the matrix of results, with a
   raster of each case below its name;
@@ -62,10 +61,10 @@ number shown. The largest relative difference is written to the CSV
   float rounding or in `<` vs `≤` give different answers (see below).
 - **Our functions are called as they are.** Where a reference uses
   another convention, it is called with the option that matches our
-  definition (for example `ddof=1`), or its output is converted by an
-  exact factor (for example √2). Each such case is written in the
-  docstring of its function in `comparisons.py`, and
-  `diagnose_differences.py` shows that the conversion is exact.
+  definition (for example `ddof=1`), and the docstring of its function in
+  `comparisons.py` says so. The LFP proxies and the spike–population PLV
+  are the exception: there Elephant keeps its defaults, and the
+  differences that follow are listed below.
 
 ## The cases (`cases.py`)
 
@@ -105,7 +104,7 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | Pearson ρ (5 ms) | `pearson.pearson_pair` + `binned_counts` | `corr.correlation_coefficient` | mean |
 | STTC (5 ms) | `STTC.sttc_pair` | `corr.spike_time_tiling_coefficient` | mean |
 | Victor–Purpura (q = 100/s) | `victor_purpura.victor_purpura_pair` | `dis.victor_purpura_distance` | d/(n_A + n_B) |
-| van Rossum (τ = 10 ms) | `van_rossum.van_rossum_pair` | `dis.van_rossum_distance` / √2 | d/√n̄ |
+| van Rossum (τ = 10 ms) | `van_rossum.van_rossum_pair` | `dis.van_rossum_distance` | d/√(n_A + n_B) |
 | ISI-distance | `spike_distances.isi_distance_pair` | PySpike `isi_distance` | mean |
 | SPIKE-distance | `spike_distances.spike_distance_pair` | PySpike `spike_distance` | mean |
 | Binned population rate | `pop_rate.binned_rate_monitor` | `st.time_histogram` | population Fano factor Var(r)NΔt/r̄ |
@@ -118,9 +117,9 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | f_peak | `PSD.peak_frequency` | specparam `SpectralModel` | f_peak (Hz) |
 | Spectral entropy | `spectral_entropy.spectral_entropy` | antropy `spectral_entropy` | H_S over 0–500 Hz |
 | Spike–population PLV | `PLV.plv_monitor` | `sig.butter`, `sig.hilbert`, `ph.spike_triggered_phase`, `ph.mean_phase_vector` | mean PLV |
-| LFP proxy, filtered spikes | `LFP.phenomenological_lfp` | `st.instantaneous_rate` with a causal `ExponentialKernel` | Var(L) relative to Poisson |
+| LFP proxy, filtered spikes | `LFP.phenomenological_lfp` | `st.instantaneous_rate` with a causal `ExponentialKernel`, default cutoff | Var(L) relative to Poisson |
 | LFP proxy, synaptic currents | `LFP.lfp_proxy` | none | events delivered / events sent |
-| LFP proxy, smoothed rate | `LFP.lfp_rate_proxy` | `st.instantaneous_rate` (Gaussian) | as the kernel rate |
+| LFP proxy, smoothed rate | `LFP.lfp_rate_proxy` | `st.instantaneous_rate` (Gaussian), defaults | as the kernel rate |
 | Coherence | `coherence.coherence` | `spec.welch_coherence` | coherence of the halves at 140 Hz |
 | Continuous PLV | `PLV.plv_signal_pair` | `sig.butter` + `sig.hilbert` + `ph.phase_locking_value` (time samples passed as trials) | PLV of the halves |
 
@@ -130,75 +129,94 @@ reference implementation: they are compared with theory only.
 ## Differences from the references
 
 Every measure gives the same output as its reference to rounding error
-(≤ 1e-13), except one:
+(≤ 1e-13), except these:
 
 | Measure | Largest difference | Cause | Where |
 |---|---|---|---|
-| **STTC** | 2e-2 on a pair | (a) `<` vs `≤` Δ; (b) Elephant's window grows with time | (a) **convention**, (b) **Elephant** |
+| **STTC** | 2e-2 on a pair | (a) pairs exactly Δ apart, lost to float rounding; (b) Elephant's window grows with time | (a) **our code**, (b) **Elephant** |
+| **Spike–population PLV** | 2e-3 on a neuron | Elephant gives some spikes on a sample time the previous sample | **Elephant** |
+| **LFP proxy, filtered spikes** | 7e-3 relative | Elephant cuts the exponential kernel at 5τ | Elephant's default |
+| **LFP proxy, smoothed rate** | 3e-4 relative | the Gaussian kernel: cut at 4σ and rescaled (ours), cut at 5σ (Elephant) | defaults of each |
 
-Three more measures differ slightly, but only through a convention of the
+Two more measures differ slightly, but only through a convention of the
 reference:
 
 | Measure | Relative difference | Cause |
 |---|---|---|
 | PSD, multitaper | 9e-4 | Elephant's periodic Slepian tapers (ours are symmetric) |
 | f_peak | 2e-5 | a PSD bin (ours) vs the centre of a fitted Gaussian (specparam) |
-| LFP proxy, smoothed rate | 6e-5 | kernel normalization |
-
-`diagnose_differences.py` isolates each cause and shows that, once it is
-accounted for, the two codes agree to ~1e-16.
 
 ### 1. STTC: what "within Δ" means
 
-Two separate rules cause the difference:
+Both codes count a coincidence when |t_a − t_b| ≤ Δ, but they still differ
+for two reasons:
 
-- **(a) Strict or inclusive window.** Ours counts a coincidence when
-  |t_a − t_b| < Δ; Elephant when |t_a − t_b| ≤ Δ. On the 0.1 ms grid, pairs
-  exactly 5 ms apart are common: 67 among the Poisson pairs.
+- **(a) Pairs exactly Δ apart, on a grid.** On the 0.1 ms grid, pairs
+  exactly 5 ms apart are common: 67 among the Poisson pairs, 208 among the
+  jittered copies and 81 in the rhythmic case. Their computed distance
+  comes out slightly below or slightly above 0.005 s through float
+  rounding, and ours misses those above: 20, 89 and 35 of them. This is
+  the same issue as spikes on a bin edge.
 - **(b) Elephant's window widens over the recording.** Elephant tests
   coincidences with `np.isclose(t_a, t_b, atol=Δ)`. Its default
   `rtol=1e-5` widens the window to Δ + 1e-5·t, so at t = 20 s the 5 ms
-  window is 5.2 ms. This looks like an Elephant bug.
+  window is 5.2 ms. This looks like an Elephant bug. The wider window
+  also makes Elephant count every pair exactly Δ apart.
 
 With both rules applied, our code reproduces Elephant to 1e-16.
 
-- **Possible fix for (a), not applied:** `<` → `<=` in
-  `STTC.coincidence_fraction`, if Elephant's convention is wanted; the
-  docstrings, which say "strictly closer", would change too.
+- **Possible fix for (a), not applied:** a small rounding margin in
+  `STTC.coincidence_fraction`, `<= delta_t * (1 + 1e-8)`, like the one in
+  `pearson.binned_counts`.
 - **(b)** has no fix on our side.
 
-### 2. Conventions matched in `comparisons.py`
+### 2. Spike–population PLV: the sample at a spike
 
-- **Spike–population PLV.** Elephant's `ph.spike_triggered_phase` takes
-  the sample `int((t − t0)/dt)`, so a spike exactly on a sample time can
-  get the previous sample (18 of 40 083 spikes here). Elephant is
-  therefore given the spike times moved by DT/4, which keeps every spike
-  in the same sample; the two then agree exactly.
+Elephant's `ph.spike_triggered_phase` takes the sample `int((t − t0)/dt)`,
+so a spike exactly on a sample time can get the previous sample: 18 of the
+40 083 spikes in case A. Ours rounds before taking the floor and keeps such
+a spike in its own sample. Elephant is given the spike times as they are,
+so the PLV of a neuron differs by up to 2e-3, and the mean PLV in the
+matrix by 5e-5. With the spikes moved a quarter step off the sample
+times, the two agree exactly.
+
+### 3. LFP proxies: Elephant with its defaults
+
+Elephant is called with its default kernel cutoff, 5σ or 5τ. The
+filtered-spikes proxy is causal by definition, so its exponential kernel
+is not centred; Elephant centres kernels on their median by default.
+
+- **Filtered spikes.** Ours does not cut the exponential kernel; Elephant
+  cuts it 5τ after each spike, dropping e⁻⁵ = 0.7% of its area. The
+  outputs differ by up to 7e-3 of their largest value, and the variance in
+  the matrix by up to 1.3% (case D: 132.4 against 130.7). With Elephant's cutoff raised to 30τ,
+  the two agree to rounding error.
+- **Smoothed rate.** Ours (`scipy.ndimage.gaussian_filter1d`) cuts the
+  Gaussian at 4σ and rescales it to unit sum; Elephant cuts it at 5σ and
+  does not rescale it. The outputs differ by up to 3e-4. They are compared
+  5σ away from the edges: there ndimage reflects the signal, while
+  Elephant pads it with zeros.
+
+### 4. Conventions matched in `comparisons.py`
+
 - **Multitaper PSD.** Elephant's `multitaper_psd` does not remove the
   mean, so it gets the mean-removed signal. It doubles the Nyquist bin,
   so that bin is left out. The remaining 0.09% comes from its periodic
   tapers (`dpss(sym=False)`, where ours are symmetric). With symmetric
   tapers its formula gives ours to 7e-16.
-- **van Rossum.** Elephant normalizes by 2/τ, ours by 1/τ (van Rossum
-  2001), so Elephant's values are divided by √2. One spike against an
-  empty train gives 1 in Elephant and √½ in ours. Elephant integrates to
-  infinity, so ours is compared with `t_end=np.inf`.
+- **van Rossum.** Elephant integrates to infinity, so ours is compared
+  with `t_end=np.inf`.
 - **CV.** `st.cv` defaults to `ddof=0`, ours to n − 1, so it is called
   with `ddof=1`.
-- **Exponential kernel.** Elephant's default cutoff of 5τ drops 0.7% of
-  the kernel's area, so `cutoff=30` is used.
 - **Hilbert transform.** Elephant pads to the next power of 2 by default,
-  so it is called with `padding='none'`, as ours.
-- **Smoothed-rate LFP proxy.** `scipy.ndimage.gaussian_filter1d` rescales
-  the Gaussian cut at 4σ to unit sum; Elephant does not. Ours is a
-  constant 1.000057 times Elephant's. The edges are left out, because
-  ndimage reflects the signal there and Elephant pads with zeros.
+  so it is called with `padding='none'`, as ours, for the continuous PLV
+  and the spike–population PLV.
 - **f_peak.** specparam is compared only on case E, the only case with a
   single spectral peak to find: A–C have flat spectra. specparam cannot
   fit the antiphase spectrum (D), because its power is exactly 0 between
   the harmonics and specparam takes log10.
 
-### 3. f_peak in the antiphase case
+### 5. f_peak in the antiphase case
 
 The rate of the antiphase case repeats every 25 ms. Every volley falls in
 a single 1 ms bin, so the binned rate is an exact comb, and all its
@@ -236,7 +254,6 @@ returns is decided by rounding (80 Hz here).
 | `expected.py` | the analytical values, each with its derivation |
 | `run_validation.py` | the pipeline: runs every check on every case, writes the CSV and the figures |
 | `figure.py` | the two figures: the matrix (with a raster of each case) and the curves (PSD, spike phases, coherence) |
-| `diagnose_differences.py` | the evidence for every difference and convention above |
 
 To add a measure:
 

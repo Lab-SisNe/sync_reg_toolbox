@@ -272,7 +272,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 | `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2 |
 | `test_cross_correlation` | brute-force pair counts; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
 | `test_victor_purpura` | hand examples; q → 0 and q → ∞ limits; full dynamic-programming table |
-| `test_van_rossum` | one spike: √½; two spikes: √(1 − e^(−δ/τ)); grid integral; τ limits |
+| `test_van_rossum` | one spike: 1; two spikes: √(2(1 − e^(−δ/τ))); grid integral; τ limits |
 | `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
 | `test_pop_rate` | exact counts; Poisson population: Var(r) = ν/(NΔt) |
 | `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |

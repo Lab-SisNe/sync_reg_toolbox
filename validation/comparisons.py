@@ -11,8 +11,11 @@ implementation: their compute returns None as reference.
 
 Where the reference uses a different convention, the reference is called
 with the option that matches our definition (e.g. ddof=1), or its output is
-converted exactly (e.g. a constant factor), and the docstring says so. Our
-functions are called as they are (see README.md for the differences).
+converted exactly, and the docstring says so. The LFP proxies and the
+spike-population PLV are the exception: there Elephant keeps its defaults
+(apart from a causal, non-centred kernel for the filtered-spikes proxy), and
+the remaining differences are shown. Our functions are called as they are
+(see README.md for the differences).
 
 At the end, CHECKS lists all of them with the number shown in the matrix
 (the summary).
@@ -167,8 +170,9 @@ def network_result(case):
                 rateE=rate_monitor(E), rateI=rate_monitor(I))
 
 
-def elephant_rate(trains, kernel, cutoff, sampling=DT, center=True):
-    """Elephant's kernel-smoothed rate, averaged over the trains (Hz)."""
+def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
+    """Elephant's kernel-smoothed rate, averaged over the trains (Hz).
+    cutoff=5.0 and center=True are Elephant's defaults."""
     rate = st.instantaneous_rate([as_neo(t) for t in trains],
                                  sampling_period=sampling * pq.s,
                                  kernel=kernel, cutoff=cutoff,
@@ -291,13 +295,12 @@ def victor_purpura(case):
 
 def van_rossum(case):
     """van Rossum distance (tau = 10 ms). Reference: Elephant
-    dis.van_rossum_distance, which integrates to infinity (our t_end=np.inf)
-    and normalizes by 2/tau instead of 1/tau (van Rossum 2001): its values
-    are divided by sqrt(2), an exact conversion."""
+    dis.van_rossum_distance, which integrates to infinity: ours is called
+    with t_end=np.inf."""
     ours = [van_rossum_pair(a, b, TAU_VR, np.inf) for a, b in pairs(case)]
     ref = [dis.van_rossum_distance([as_neo(a), as_neo(b)],
                                    time_constant=TAU_VR * pq.s)[0, 1]
-           / np.sqrt(2) for a, b in pairs(case)]
+           for a, b in pairs(case)]
     return np.array(ours), np.array(ref)
 
 
@@ -464,18 +467,18 @@ def spike_plv(case):
     neuron's own spikes are not in the signal. Band 120-160 Hz.
 
     Reference: Elephant sig.butter + sig.hilbert + ph.spike_triggered_phase
-    + ph.mean_phase_vector. spike_triggered_phase takes the sample
-    int((t - t0) / dt), which for a spike exactly on a sample time can
-    round down to the previous sample (e.g. 0.595 / 0.005 = 118.99...); the
-    spike times given to Elephant are therefore moved by DT / 4, which
-    keeps every spike in the same sample but off the boundary."""
+    + ph.mean_phase_vector, given the spike times as they are.
+    spike_triggered_phase takes the sample int((t - t0) / dt), which for a
+    spike exactly on a sample time can round down to the previous sample
+    (e.g. 0.595 / 0.005 = 118.99...); ours guards against this, so the two
+    differ for those spikes."""
     _, _, second_half = signals(case)
     trains = case.trains[:N_SINGLE]
     ours = plv_monitor(as_monitor(trains), N_SINGLE, second_half, BIN_RATE,
                        0.0, T, PLV_BAND)
     hilbert = elephant_phase(second_half)
     phases, _, _ = ph.spike_triggered_phase(
-        hilbert, [as_neo(t, shift=DT / 4) for t in trains], interpolate=False)
+        hilbert, [as_neo(t) for t in trains], interpolate=False)
     ref = [ph.mean_phase_vector(np.asarray(p).ravel())[1] for p in phases]
     return ours, np.array(ref)
 
@@ -510,19 +513,20 @@ def coherence_check(case):
 
 def lfp_phenomenological(case):
     """L = w_E S_E + w_I S_I, the E and I population spike trains filtered
-    by causal exponentials of unit area (tau_E = 5 ms, tau_I = 10 ms).
-    Reference: Elephant st.instantaneous_rate with an
-    ExponentialKernel, not centred (causal), cutoff 30 tau so that the
-    kernel is not cut (Elephant's default cutoff of 5 tau drops 0.7% of
-    its area)."""
+    by causal exponentials (tau_E = 5 ms, tau_I = 10 ms). Reference:
+    Elephant st.instantaneous_rate with an ExponentialKernel and its default
+    cutoff, not centred: the proxy is causal by definition, while Elephant
+    centres kernels on their median by default. Elephant cuts the kernel
+    5 tau after each spike (dropping exp(-5) = 0.7% of its area); ours does
+    not cut it."""
     ours, _, _, _ = phenomenological_lfp(network_result(case), TAU_E, TAU_I,
                                          W_E, W_I)
     S_E = elephant_rate(case.trains[:NE],
                         kernels.ExponentialKernel(sigma=TAU_E * pq.s),
-                        cutoff=30.0, center=False)
+                        center=False)
     S_I = elephant_rate(case.trains[NE:],
                         kernels.ExponentialKernel(sigma=TAU_I * pq.s),
-                        cutoff=30.0, center=False)
+                        center=False)
     return ours, W_E * S_E + W_I * S_I
 
 
@@ -557,16 +561,15 @@ def lfp_synaptic(case):
 
 
 def lfp_rate(case):
-    """Whole-network rate smoothed by a Gaussian (sigma = 2 ms), compared
-    4 sigma away from the edges (scipy.ndimage reflects the signal there,
-    Elephant pads with zeros). Reference: Elephant st.instantaneous_rate
-    (GaussianKernel, cutoff=4). scipy.ndimage.gaussian_filter1d, which ours
-    uses, rescales the kernel cut at 4 sigma to unit sum; Elephant does not
-    (it loses 2 Phi(-4) = 6e-5 of the area)."""
+    """Whole-network rate smoothed by a Gaussian (sigma = 2 ms). Reference:
+    Elephant st.instantaneous_rate (GaussianKernel) with its defaults.
+    Ours (scipy.ndimage.gaussian_filter1d) cuts the kernel at 4 sigma and
+    rescales it to unit sum; Elephant cuts it at 5 sigma and does not
+    rescale it. Compared 5 sigma away from the edges: there ndimage
+    reflects the signal, while Elephant pads it with zeros."""
     ours, _ = lfp_rate_proxy(network_result(case), H)
-    ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s),
-                        cutoff=4.0)
-    inside = slice(int(np.ceil(4 * H / DT)), -int(np.ceil(4 * H / DT)))
+    ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s))
+    inside = slice(int(np.ceil(5 * H / DT)), -int(np.ceil(5 * H / DT)))
     return ours[inside], ref[inside]
 
 
@@ -603,9 +606,9 @@ def per_spike_vp(d, case):
 
 
 def per_spike_vr(d, case):
-    """d_vR / sqrt(mean spike count), averaged over the pairs: 1 for
-    independent Poisson trains (van Rossum 2001 normalization)."""
-    counts = np.array([(len(a) + len(b)) / 2 for a, b in pairs(case)])
+    """d_vR / sqrt(n_A + n_B), averaged over the pairs: 1 for independent
+    Poisson trains."""
+    counts = np.array([len(a) + len(b) for a, b in pairs(case)])
     return np.mean(d / np.sqrt(counts))
 
 
@@ -714,8 +717,8 @@ CHECKS = [
           'corr.spike_time_tiling_coefficient'),
     Check('vp', r'VP / $(n_A+n_B)$ ($q$ = 100 s$^{-1}$)', 'Pairwise',
           victor_purpura, per_spike_vp, 'dis.victor_purpura_distance'),
-    Check('vr', r'$d_\mathrm{vR}/\sqrt{\bar n}$ ($\tau$ = 10 ms)', 'Pairwise',
-          van_rossum, per_spike_vr, r'dis.van_rossum_distance / $\sqrt{2}$'),
+    Check('vr', r'$d_\mathrm{vR}/\sqrt{n_A+n_B}$ ($\tau$ = 10 ms)', 'Pairwise',
+          van_rossum, per_spike_vr, 'dis.van_rossum_distance'),
     Check('isi_distance', r'ISI-distance $D_I$', 'Pairwise', isi_distance,
           mean, 'PySpike isi_distance'),
     Check('spike_distance', r'SPIKE-distance $D_S$', 'Pairwise',
