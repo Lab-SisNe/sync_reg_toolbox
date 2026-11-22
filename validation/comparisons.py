@@ -295,12 +295,13 @@ def victor_purpura(case):
 
 def van_rossum(case):
     """van Rossum distance (tau = 10 ms). Reference: Elephant
-    dis.van_rossum_distance, which integrates to infinity: ours is called
-    with t_end=np.inf."""
+    dis.van_rossum_distance, which integrates to infinity (ours is called
+    with t_end=np.inf) and normalizes by 2/tau instead of 1/tau (van Rossum
+    2001): its values are divided by sqrt(2), an exact conversion."""
     ours = [van_rossum_pair(a, b, TAU_VR, np.inf) for a, b in pairs(case)]
     ref = [dis.van_rossum_distance([as_neo(a), as_neo(b)],
                                    time_constant=TAU_VR * pq.s)[0, 1]
-           for a, b in pairs(case)]
+           / np.sqrt(2) for a, b in pairs(case)]
     return np.array(ours), np.array(ref)
 
 
@@ -606,9 +607,9 @@ def per_spike_vp(d, case):
 
 
 def per_spike_vr(d, case):
-    """d_vR / sqrt(n_A + n_B), averaged over the pairs: 1 for independent
-    Poisson trains."""
-    counts = np.array([len(a) + len(b) for a, b in pairs(case)])
+    """d_vR / sqrt(mean spike count), averaged over the pairs: 1 for
+    independent Poisson trains (van Rossum 2001 normalization)."""
+    counts = np.array([(len(a) + len(b)) / 2 for a, b in pairs(case)])
     return np.mean(d / np.sqrt(counts))
 
 
@@ -717,8 +718,8 @@ CHECKS = [
           'corr.spike_time_tiling_coefficient'),
     Check('vp', r'VP / $(n_A+n_B)$ ($q$ = 100 s$^{-1}$)', 'Pairwise',
           victor_purpura, per_spike_vp, 'dis.victor_purpura_distance'),
-    Check('vr', r'$d_\mathrm{vR}/\sqrt{n_A+n_B}$ ($\tau$ = 10 ms)', 'Pairwise',
-          van_rossum, per_spike_vr, 'dis.van_rossum_distance'),
+    Check('vr', r'$d_\mathrm{vR}/\sqrt{\bar n}$ ($\tau$ = 10 ms)', 'Pairwise',
+          van_rossum, per_spike_vr, r'dis.van_rossum_distance / $\sqrt{2}$'),
     Check('isi_distance', r'ISI-distance $D_I$', 'Pairwise', isi_distance,
           mean, 'PySpike isi_distance'),
     Check('spike_distance', r'SPIKE-distance $D_S$', 'Pairwise',

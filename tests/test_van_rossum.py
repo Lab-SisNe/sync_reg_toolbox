@@ -17,12 +17,12 @@ TAU = 0.01                  # s
 
 # --- 1. Exact values ------------------------------------------------------
 
-# (2/tau) int exp(-2t/tau) dt = 1: one spike against nothing -> 1
-assert np.isclose(van_rossum_pair([0.1], [], TAU, np.inf), 1.0)
-# two single spikes delta apart -> sqrt(2 (1 - exp(-delta/tau)))
+# (1/tau) int exp(-2t/tau) dt = 1/2: one spike against nothing -> sqrt(1/2)
+assert np.isclose(van_rossum_pair([0.1], [], TAU, np.inf), np.sqrt(0.5))
+# two single spikes delta apart -> sqrt(1 - exp(-delta/tau))
 deltas = np.linspace(0, 0.05, 26)
 d_two = [van_rossum_pair([0.1], [0.1 + d], TAU, np.inf) for d in deltas]
-assert np.allclose(d_two, np.sqrt(2 * (1 - np.exp(-deltas / TAU))))
+assert np.allclose(d_two, np.sqrt(1 - np.exp(-deltas / TAU)))
 
 a, b = on_grid(poisson(RATE, T, rng)), on_grid(poisson(RATE, T, rng))
 assert van_rossum_pair(a, a, TAU, T) == 0
@@ -39,7 +39,7 @@ assert d_E.shape == (10,) and np.all(d_E >= 0)
 def van_rossum_grid(x, y, tau, t_end, dt=2e-5):
     t = np.arange(dt / 2, t_end, dt)
     diff = filtered_train(x, tau, t) - filtered_train(y, tau, t)
-    return np.sqrt(2 * np.sum(diff ** 2) * dt / tau)
+    return np.sqrt(np.sum(diff ** 2) * dt / tau)
 
 
 worst = max(abs(van_rossum_pair(a, b, tau, T) - van_rossum_grid(a, b, tau, T))
@@ -51,13 +51,13 @@ assert worst < 1e-4
 
 # --- 3. tau sets the time scale -------------------------------------------
 
-# independent trains: d^2 -> n_A + n_B for tau -> 0 (the filtered spikes
-# do not overlap), and d -> |n_A - n_B| for tau >> T (the trains look like
-# n_A and n_B spikes at the same time: only counts matter)
+# independent trains: d^2 -> (n_A + n_B)/2 for tau -> 0 (the filtered
+# spikes do not overlap), and d -> |n_A - n_B| / sqrt(2) for tau >> T (the
+# trains look like n_A and n_B spikes at the same time: only counts matter)
 taus = np.logspace(-4, 2, 30)
 d_tau = [van_rossum_pair(a, b, tau, np.inf) for tau in taus]
-assert np.isclose(d_tau[0] ** 2, len(a) + len(b), rtol=0.02)
-assert np.isclose(d_tau[-1], abs(len(a) - len(b)), rtol=0.02)
+assert np.isclose(d_tau[0] ** 2, (len(a) + len(b)) / 2, rtol=0.02)
+assert np.isclose(d_tau[-1], abs(len(a) - len(b)) / np.sqrt(2), rtol=0.02)
 
 sigmas = np.array([0, 1, 2, 5, 10, 20, 50]) * 1e-3
 d_jitter = {}
@@ -71,8 +71,8 @@ for tau in [0.002, 0.01, 0.05]:
 # --- Figure ---------------------------------------------------------------
 
 fig, ax = panels(3)
-ax[0].plot(deltas * 1e3, np.sqrt(2 * (1 - np.exp(-deltas / TAU))),
-           color='C3', lw=1, label=r'$\sqrt{2(1 - e^{-\delta/\tau})}$')
+ax[0].plot(deltas * 1e3, np.sqrt(1 - np.exp(-deltas / TAU)), color='C3',
+           lw=1, label=r'$\sqrt{1 - e^{-\delta/\tau}}$')
 ax[0].plot(deltas * 1e3, d_two, 'o', color='k', markersize=2,
            label='measured')
 ax[0].set_xlabel(r'spike distance $\delta$ (ms)')
@@ -81,10 +81,10 @@ ax[0].set_title(r'two spikes, $\tau$ = 10 ms')
 legend(ax[0])
 
 ax[1].semilogx(taus * 1e3, d_tau, color='k', lw=1)
-ax[1].axhline(np.sqrt(len(a) + len(b)), color='C3', ls='--', lw=1,
-              label=r'$\sqrt{n_A + n_B}$')
-ax[1].axhline(abs(len(a) - len(b)), color='C0', ls='--', lw=1,
-              label=r'$|n_A - n_B|$')
+ax[1].axhline(np.sqrt((len(a) + len(b)) / 2), color='C3', ls='--', lw=1,
+              label=r'$\sqrt{(n_A + n_B)/2}$')
+ax[1].axhline(abs(len(a) - len(b)) / np.sqrt(2), color='C0', ls='--', lw=1,
+              label=r'$|n_A - n_B| / \sqrt{2}$')
 ax[1].set_xlabel(r'$\tau$ (ms)')
 ax[1].set_ylabel(r'$d_{vR}$')
 ax[1].set_title('two independent trains')

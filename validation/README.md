@@ -104,7 +104,7 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | Pearson ρ (5 ms) | `pearson.pearson_pair` + `binned_counts` | `corr.correlation_coefficient` | mean |
 | STTC (5 ms) | `STTC.sttc_pair` | `corr.spike_time_tiling_coefficient` | mean |
 | Victor–Purpura (q = 100/s) | `victor_purpura.victor_purpura_pair` | `dis.victor_purpura_distance` | d/(n_A + n_B) |
-| van Rossum (τ = 10 ms) | `van_rossum.van_rossum_pair` | `dis.van_rossum_distance` | d/√(n_A + n_B) |
+| van Rossum (τ = 10 ms) | `van_rossum.van_rossum_pair` | `dis.van_rossum_distance` / √2 | d/√n̄ |
 | ISI-distance | `spike_distances.isi_distance_pair` | PySpike `isi_distance` | mean |
 | SPIKE-distance | `spike_distances.spike_distance_pair` | PySpike `spike_distance` | mean |
 | Binned population rate | `pop_rate.binned_rate_monitor` | `st.time_histogram` | population Fano factor Var(r)NΔt/r̄ |
@@ -204,8 +204,10 @@ is not centred; Elephant centres kernels on their median by default.
   so that bin is left out. The remaining 0.09% comes from its periodic
   tapers (`dpss(sym=False)`, where ours are symmetric). With symmetric
   tapers its formula gives ours to 7e-16.
-- **van Rossum.** Elephant integrates to infinity, so ours is compared
-  with `t_end=np.inf`.
+- **van Rossum.** Elephant normalizes by 2/τ, ours by 1/τ (van Rossum
+  2001), so Elephant's values are divided by √2: one spike against an
+  empty train gives 1 in Elephant and √½ in ours. Elephant integrates to
+  infinity, so ours is compared with `t_end=np.inf`.
 - **CV.** `st.cv` defaults to `ddof=0`, ours to n − 1, so it is called
   with `ddof=1`.
 - **Hilbert transform.** Elephant pads to the next power of 2 by default,

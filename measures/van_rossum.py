@@ -8,11 +8,9 @@ Metric
     Spike-train metric of van Rossum (2001): each train is filtered with a
     causal exponential, f(t) = sum_k Theta(t - t_k) exp(-(t - t_k)/tau),
     and the distance is the normalized Euclidean distance between them:
-        d_vR = sqrt( (2/tau) int_0^T [f_A(t) - f_B(t)]^2 dt )
-    the normalization of Elephant's van_rossum_distance (van Rossum 2001
-    uses 1/tau, which gives values smaller by sqrt(2)). tau sets the time
-    scale. One spike against an empty train gives 1; two single spikes
-    delta apart give sqrt(2 (1 - exp(-delta/tau))).
+        d_vR = sqrt( (1/tau) int_0^T [f_A(t) - f_B(t)]^2 dt )
+    tau sets the time scale. One spike against an empty train gives
+    sqrt(1/2); two single spikes delta apart give sqrt(1 - exp(-delta/tau)).
 
 Functions
     filtered_train(ts, tau, t)
@@ -31,7 +29,7 @@ Example
     d_E, d_I = van_rossum(result, tau=10e-3, t_start=0.2)
 
 Notes
-    Times and tau in seconds. For tau -> 0, d_vR^2 -> n_A + n_B; for
+    Times and tau in seconds. For tau -> 0, d_vR^2 -> (n_A + n_B)/2; for
     tau >> T only the spike counts matter. Report tau.
 """
 
@@ -51,23 +49,22 @@ def filtered_train(ts, tau, t):
 
 def van_rossum_pair(ts_a, ts_b, tau, t_end):
     """van Rossum distance (van Rossum 2001) between two sorted spike trains,
-        d_vR = sqrt( (2/tau) int_0^T [f_A(t) - f_B(t)]^2 dt ),
-    with f_i(t) = sum_k Theta(t - t_ik) exp(-(t - t_ik)/tau) and T = t_end,
-    normalized as in Elephant (van_rossum_distance).
+        d_vR = sqrt( (1/tau) int_0^T [f_A(t) - f_B(t)]^2 dt ),
+    with f_i(t) = sum_k Theta(t - t_ik) exp(-(t - t_ik)/tau) and T = t_end.
 
-    The integral runs up to T = t_end; t_end = np.inf integrates to
-    infinity, as in van Rossum (2001) and Elephant. All spikes must be at
+    The integral runs up to T = t_end, as in the manuscript; t_end = np.inf
+    integrates to infinity, as in van Rossum (2001). All spikes must be at
     or before t_end; the lower limit does not matter as long as it is not
     after the first spike, since f vanishes before it.
 
     Computed exactly, without a time grid. Integrating the product of two
     exponentials gives
-        (2/tau) int f_A f_B dt = sum_ij exp(-|a_i - b_j|/tau)
+        (1/tau) int f_A f_B dt = (1/2) sum_ij exp(-|a_i - b_j|/tau)
     over the whole line; after T both f decay as exp(-(t - T)/tau), so
-        d_vR^2 = S_AA + S_BB - 2 S_AB - [f_A(T) - f_B(T)]^2,
+        d_vR^2 = (1/2) [S_AA + S_BB - 2 S_AB] - (1/2) [f_A(T) - f_B(T)]^2,
     with S_XY = sum_ij exp(-|x_i - y_j|/tau). With this normalization one
-    spike against an empty train gives 1 (for T = inf), and two single
-    spikes delta apart give sqrt(2 (1 - exp(-delta/tau))).
+    spike against an empty train gives sqrt(1/2) (for T = inf), and two
+    single spikes delta apart give sqrt(1 - exp(-delta/tau)).
     Either train may be empty; tau and the times are in seconds.
     """
     ts_a = np.asarray(ts_a, dtype=float)
@@ -78,11 +75,11 @@ def van_rossum_pair(ts_a, ts_b, tau, t_end):
     def s(x, y):
         return np.exp(-np.abs(np.subtract.outer(x, y)) / tau).sum()
 
-    d2 = s(ts_a, ts_a) + s(ts_b, ts_b) - 2 * s(ts_a, ts_b)
+    d2 = 0.5 * (s(ts_a, ts_a) + s(ts_b, ts_b) - 2 * s(ts_a, ts_b))
     if np.isfinite(t_end):
         tail = np.exp(-(t_end - ts_a) / tau).sum() \
             - np.exp(-(t_end - ts_b) / tau).sum()
-        d2 -= tail**2
+        d2 -= 0.5 * tail**2
     return np.sqrt(max(d2, 0.0))          # clip rounding errors below 0
 
 
