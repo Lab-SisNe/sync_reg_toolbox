@@ -24,6 +24,11 @@ lv,Single neuron,identical,B,0.995949,0.995949,st.lv,0,1
 lv,Single neuron,jittered,C,0.954061,0.954061,st.lv,0,1
 lv,Single neuron,antiphase,D,6.23538e-28,6.23538e-28,st.lv,0,0
 lv,Single neuron,rhythmic,E,1.00112,1.00112,st.lv,0,
+fano,Single neuron,poisson,A,0.993561,0.993561,"st.fanofactor $\times\,n/(n-1)$",1.69e-16,1
+fano,Single neuron,identical,B,0.859425,0.859425,"st.fanofactor $\times\,n/(n-1)$",0,1
+fano,Single neuron,jittered,C,0.998654,0.998654,"st.fanofactor $\times\,n/(n-1)$",2.11e-16,1
+fano,Single neuron,antiphase,D,0,0,"st.fanofactor $\times\,n/(n-1)$",0,0
+fano,Single neuron,rhythmic,E,1.00591,1.00591,"st.fanofactor $\times\,n/(n-1)$",1.6e-16,1
 ccg,Pairwise,poisson,A,1.02868,1.02868,corr.cross_correlation_histogram,0,1
 ccg,Pairwise,identical,B,51.4135,51.4135,corr.cross_correlation_histogram,0,52.1821
 ccg,Pairwise,jittered,C,7.45034,7.45034,corr.cross_correlation_histogram,0,7.53986

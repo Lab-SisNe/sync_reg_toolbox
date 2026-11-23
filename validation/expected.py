@@ -22,9 +22,9 @@ from scipy.special import erfc
 from scipy.stats import norm
 
 from cases import DEPTH, DT, F0, JITTER_COPIES, N, NU, PERIOD, T
-from comparisons import (BIN_PEARSON, BIN_RATE, CCG_WINDOW, DELTA_STTC, H,
-                         N_SINGLE, NE, PLV_BAND, SEGMENT, TAU_E, TAU_I,
-                         TAU_VR, W_E, W_I)
+from comparisons import (BIN_FANO, BIN_PEARSON, BIN_RATE, CCG_WINDOW,
+                         DELTA_STTC, H, N_SINGLE, NE, PLV_BAND, SEGMENT,
+                         TAU_E, TAU_I, TAU_VR, W_E, W_I)
 
 
 @dataclass
@@ -133,6 +133,24 @@ def lv(case):
     # Poisson: 3 x^2 with x uniform on (-1, 1) has mean 1
     return {'poisson': 1.0, 'identical': 1.0, 'jittered': 1.0,
             'antiphase': 0.0}
+
+
+def fano_factor(case):
+    """Fano factor of the counts in windows of width w = BIN_FANO. Poisson
+    counts: 1 (a jittered copy of a Poisson train is again Poisson).
+    Rhythm: window k holds Poisson counts of mean
+        Lambda_k = nu w + nu m (sin(2 pi f0 (k + 1) w) - sin(2 pi f0 k w))
+                   / (2 pi f0),
+    so F = 1 + Var_k(Lambda_k) / mean(Lambda_k). A 100 ms window holds 14
+    whole cycles of 140 Hz, so Lambda_k = nu w in every window and F = 1."""
+    edges = np.arange(int(round(T / BIN_FANO)) + 1) * BIN_FANO
+    Lam = NU * BIN_FANO + NU * DEPTH * np.diff(np.sin(2 * np.pi * F0 * edges)) \
+        / (2 * np.pi * F0)
+    return {'poisson': 1.0, 'identical': 1.0, 'jittered': 1.0,
+            # antiphase: w = 2P, so every window holds exactly 2 spikes
+            # (none on an edge): the counts do not vary
+            'antiphase': 0.0,
+            'rhythmic': 1 + Lam.var(ddof=1) / Lam.mean()}
 
 
 # =============================================================================
@@ -399,7 +417,8 @@ def continuous_plv(case):
 
 EXPECTATIONS = {
     'rate': rate, 'isi_hist': isi_hist, 'cv_isi': cv_isi, 'cv2': cv2,
-    'lv': lv, 'ccg': ccg, 'pearson': pearson, 'sttc': sttc, 'vp': vp,
+    'lv': lv, 'fano': fano_factor, 'ccg': ccg, 'pearson': pearson,
+    'sttc': sttc, 'vp': vp,
     'vr': vr, 'isi_distance': isi_distance, 'spike_distance': spike_distance,
     'binned_rate': binned_rate, 'kernel_rate': kernel_rate, 'chi': chi,
     'chi_signals': chi_signals, 'autocov': autocov, 'psd_welch': psd_floor,

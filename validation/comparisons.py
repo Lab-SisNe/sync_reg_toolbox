@@ -45,6 +45,7 @@ from measures.autocovariance import autocovariance, oscillation_period
 from measures.coherence import coherence as our_coherence
 from measures.CV2 import cv2_monitor
 from measures.cross_correlation import cross_correlogram_pair
+from measures.FF import fano_factor_monitor
 from measures.FR import neuron_rates_monitor
 from measures.ISI_CV import isi_cv_monitor
 from measures.ISI_hist import isi_histogram_monitor
@@ -84,6 +85,7 @@ warnings.filterwarnings('ignore')
 N_SINGLE = 100          # neurons used for the single-neuron measures
 N_PAIRS = 50            # pairs (0, 1), (2, 3), ... for the pairwise measures
 ISI_BIN, ISI_MAX = 1e-3, 1.0     # s, ISI histogram
+BIN_FANO = 0.1          # s, counting window of the Fano factor
 CCG_MAX_LAG = 20e-3     # s, cross-correlogram (bins of DT, see below)
 CCG_WINDOW = 1e-3       # s, width of the zero-lag window read from it
 BIN_PEARSON = 5e-3      # s
@@ -228,6 +230,27 @@ def lv(case):
     trains = case.trains[:N_SINGLE]
     ours = lv_monitor(as_monitor(trains), N_SINGLE)
     ref = [st.lv(st.isi(as_neo(t)).magnitude) for t in trains]
+    return ours, np.array(ref)
+
+
+def fano_factor(case):
+    """Fano factor of the spike counts in the 200 windows of 100 ms.
+    Reference: Elephant st.fanofactor, given the windows of one neuron as
+    its list of spike trains (cut with neo's time_slice). time_slice keeps
+    both ends of a window, so the windows are moved half a time step back:
+    on the DT grid they then hold the same spikes as [t_k, t_k + w).
+    st.fanofactor divides the variance by n, ours by n - 1 (as CV_ISI):
+    its values are multiplied by n / (n - 1), an exact conversion."""
+    trains = case.trains[:N_SINGLE]
+    ours = fano_factor_monitor(as_monitor(trains), N_SINGLE, BIN_FANO, 0.0, T)
+    n = int(round(T / BIN_FANO))
+    starts = np.arange(n) * BIN_FANO - DT / 2
+    ref = []
+    for t in trains:
+        train = as_neo(t)
+        windows = [train.time_slice(a * pq.s, (a + BIN_FANO) * pq.s)
+                   for a in starts]
+        ref.append(st.fanofactor(windows) * n / (n - 1))
     return ours, np.array(ref)
 
 
@@ -709,6 +732,8 @@ CHECKS = [
           'st.cv(st.isi), ddof=1'),
     Check('cv2', r'CV$_2$', 'Single neuron', cv2, mean, 'st.cv2'),
     Check('lv', r'$L_V$', 'Single neuron', lv, mean, 'st.lv'),
+    Check('fano', r'Fano factor $F$ ($w$ = 100 ms)', 'Single neuron',
+          fano_factor, mean, r'st.fanofactor $\times\,n/(n-1)$'),
     # pairwise
     Check('ccg', r'CCG at $\tau$ = 0 (1 ms; 1 = chance)', 'Pairwise',
           cross_correlogram, zero_lag_ccg, 'corr.cross_correlation_histogram'),
@@ -737,7 +762,8 @@ CHECKS = [
           autocovariance_check, rhythm_period, 'statsmodels acovf'),
     Check('psd_welch', r'PSD Welch: 200–400 Hz / $(2\nu/N)$', 'Population',
           psd_welch, floor_ratio_welch, 'spec.welch_psd'),
-    Check('psd_multitaper', r'PSD multitaper: idem', 'Population',
+    Check('psd_multitaper', 'PSD multitaper ($W$ = 1 Hz):\n'
+          r'200–400 Hz / $(2\nu/N)$', 'Population',
           psd_multitaper, floor_ratio_multitaper, 'spec.multitaper_psd'),
     # f_peak is compared only where there is a peak to find (the rhythmic
     # case). specparam cannot fit the antiphase spectrum: its power is
