@@ -2,11 +2,14 @@
 # N = 12500) separated where the color maps of the measures change fastest,
 # without thresholds on the measures.
 #
-# Grid_gradient
-#   A CV2   B LV   C PLV   D spectral entropy   (dashed: the borders of the
-#     axis of the panel)
-#   E how fast the four maps change together (color change per grid step)
-#   F the regimes between the borders, their colors blended across each
+# Grid_gradient (left column regularity, right column synchrony)
+#   A CV2   B PLV   C LV   D spectral entropy   (dashed: the borders of the
+#     axis of the panel, only those of median rate SHOW_RATE or more)
+#   E, F how fast the two maps of the axis change together (color change
+#     per grid step, viridis) and in which direction (arrows, pointing up
+#     CV2 or PLV, length proportional to the rate); white: the borders,
+#     the ridges of this rate (the strong ones, as in A-D)
+#   G the regimes between the borders, their colors blended across each
 #     border over TRANSITION_G in g; circles: the anchor regimes (REGIMES of
 #     network/run_brunel.py), on the map of their delay
 # Grid_gradient_thresholds: how the borders relate to thresholds
@@ -15,7 +18,8 @@
 #        and its slope along g, and the borders (dashed)
 #   E-H  the values of each measure on the points of each border, named by
 #        the regimes on its two sides (the more irregular or synchronous
-#        last)
+#        last); only the strong borders (SHOW_RATE) that change the regime
+#        along the axis of the measure (axis_borders)
 #   solid: the single threshold on the measure whose side agrees best with
 #   the regimes of the borders (the script prints the agreement, over the
 #   active plane)
@@ -74,6 +78,7 @@
 #   python figures/grid_gradient.py                            (D = 1.5 ms)
 #   python figures/grid_gradient.py --grid data/grid_D2        (D = 2 ms)
 #   python figures/grid_gradient.py --sigma 1.5                (other scale)
+#   python figures/grid_gradient.py --t-start 0.5              (transient)
 # Writes figures/output/Grid_gradient.pdf/.png and
 # Grid_gradient_thresholds.pdf/.png (with the suffix _D2, _sigma1.5, ... for
 # other grids or scales).
@@ -89,7 +94,7 @@ import numpy as np
 from contourpy import contour_generator
 from matplotlib import patheffects
 from brian2 import ms
-from matplotlib.colors import ListedColormap, PowerNorm, to_rgb
+from matplotlib.colors import ListedColormap, to_rgb
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy.interpolate import RectBivariateSpline
@@ -109,10 +114,14 @@ SIGMA = 2.0                # grid steps, smoothing before the derivatives
 MIN_RATE = 0.01            # color change per grid step, least for a border
 MIN_LENGTH = 1.0           # grid steps, shortest border (shorter: noise)
 PROBE = 5                  # fine pixels off a border where its sides are read
+SHOW_RATE = 0.05           # color change per grid step, least median along a
+                           # border for Grid_gradient to draw it (the weaker
+                           # ones, 0.01 .. 0.04 on data/grid_D2, are ripples
+                           # inside a region; they still cut the plane)
 AXES = {'regularity': ('cv2', 'lv'), 'synchrony': ('plv', 'se_5k')}
 LINE_COLORS = {'regularity': '#2171B5', 'synchrony': '#6A51A3'}
 REGIME_NAMES = ['Q', 'SR', 'AR', 'AI', 'SI']
-COLORS = {'Q': '0.88', 'SR': 'k', 'AR': '#FFC107', 'AI': 'C0', 'SI': 'C3'}
+COLORS = {'Q': '0.88', 'SR': 'k', 'AR': 'C1', 'AI': 'C0', 'SI': 'C3'}
 TRANSITION_G = 0.6         # width in g of the color blend across a border
 AXIS_OF = {key: axis for axis, keys in AXES.items() for key in keys}
 NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': 'PLV',
@@ -125,7 +134,9 @@ ETA_CUT = 3.8              # profiles of Grid_gradient_thresholds (crosses
 OUTLINE = [patheffects.withStroke(linewidth=2.6, foreground='w')]
 LABEL_OUTLINE = [patheffects.withStroke(linewidth=2.2, foreground='w')]
 SLOPE_COLOR = '0.87'
-ANCHOR = dict(ls='', marker='o', ms=4.5, mfc='w', mec='k', mew=1.0)
+ANCHOR = dict(ls='', marker='o', ms=4.5, mfc='w', mec='k', mew=1.0,
+              path_effects=[patheffects.withStroke(linewidth=2.0,
+                                                   foreground='w')])
 
 FINE, G_LIM, ETA_LIM = gr.FINE, gr.G_LIM, gr.ETA_LIM
 FONTSIZE = 8
@@ -361,39 +372,53 @@ def show_map(ax, fig, Z, cmap, label, norm=None, vmin=None, vmax=None):
     bar.set_label(label)
     bar.ax.tick_params(labelsize=FONTSIZE)
     bar.outline.set_visible(False)
+    return bar
 
 
-def regime_map(ax, codes, anchors=None):
+def regime_map(ax, fig, codes, anchors=None):
     """Regions of codes in their colors, each named at its anchor (a
     circle, from anchors: {regime: (g, eta)}) or else at its deepest
-    point, and a legend of the regimes present."""
+    point, and a color bar of the regimes, the size of the color bars of
+    the other panels."""
     cmap = ListedColormap([COLORS[r] for r in REGIME_NAMES])
-    ax.imshow(codes, origin='lower', extent=(*G_LIM, *ETA_LIM), aspect='auto',
-              cmap=cmap, vmin=-0.5, vmax=len(REGIME_NAMES) - 0.5,
-              interpolation='nearest')
+    image = ax.imshow(codes, origin='lower', extent=(*G_LIM, *ETA_LIM),
+                      aspect='auto', cmap=cmap, vmin=-0.5,
+                      vmax=len(REGIME_NAMES) - 0.5, interpolation='nearest')
     anchors = anchors or {}
     g_fine, eta_fine = np.linspace(*G_LIM, FINE), np.linspace(*ETA_LIM, FINE)
     text = dict(fontsize=FONTSIZE, fontweight='bold', ha='center',
                 path_effects=LABEL_OUTLINE)
-    present = []
     for k, r in enumerate(REGIME_NAMES):
         inside = codes == k
         if inside.sum() < 0.002*codes.size:
             continue
-        present.append(r)
         if r in anchors:
             g, eta = anchors[r]
             ax.plot(g, eta, zorder=5, **ANCHOR)
-            ax.text(g, eta + 0.17, r, va='bottom', zorder=5, **text)
+            below = eta > 0.75*ETA_LIM[1]       # its name inside the panel
+            ax.text(g, eta - 0.17 if below else eta + 0.17, r, zorder=5,
+                    va='top' if below else 'bottom', **text)
         else:
             depth = distance_transform_edt(np.pad(inside, 1))[1:-1, 1:-1]
             row, col = np.unravel_index(np.argmax(depth), depth.shape)
             ax.text(g_fine[col], eta_fine[row], r, va='center', **text)
-    handles = [Patch(color=COLORS[r], label=r) for r in present]
-    if anchors:
-        handles.append(Line2D([], [], label='anchor', **ANCHOR))
-    ax.legend(handles=handles, fontsize=FONTSIZE, frameon=False,
-              loc='upper left', bbox_to_anchor=(1.02, 1.0), handlelength=1.2)
+    bar = fig.colorbar(image, ax=ax, fraction=0.05, pad=0.03)
+    bar.set_ticks(range(len(REGIME_NAMES)), labels=REGIME_NAMES)
+    bar.ax.tick_params(labelsize=FONTSIZE, length=0)
+    bar.outline.set_visible(False)
+
+
+def strong(b, quiet):
+    """The borders of an axis whose median rate of change, over the active
+    plane, is SHOW_RATE or more."""
+    out = []
+    for line in b['lines']:
+        row, col = pixels(line)
+        at = np.rint(row).astype(int), np.rint(col).astype(int)
+        rate = b['rate'][at][~quiet[at]]
+        if rate.size and np.median(rate) >= SHOW_RATE:
+            out.append(line)
+    return out
 
 
 def draw_lines(ax, lines, quiet, color='k', outline=False):
@@ -427,104 +452,146 @@ def blend(ax, codes):
     ax.images[0].set_interpolation('bilinear')
 
 
+def gradient_map(ax, fig, b, quiet, vmax, steps):
+    """Rate of change of the two maps of an axis (viridis), its direction
+    every two grid steps (arrows, pointing up CV2 or PLV, as long as the
+    two grid steps at the rate vmax, none below MIN_RATE) and its ridges,
+    the borders (white).
+    steps: the grid steps along g and eta."""
+    show_map(ax, fig, np.where(quiet, np.nan, b['rate']), 'viridis',
+             'change per grid step', vmin=0, vmax=vmax)
+    d_g, d_eta = 2*steps[0], 2*steps[1]
+    g = np.arange(G_LIM[0] + d_g/2, G_LIM[1], d_g)
+    eta = np.arange(ETA_LIM[0] + d_eta/2, ETA_LIM[1], d_eta)
+    G, E = np.meshgrid(g, eta)
+    row, col = pixels(np.column_stack([G.ravel(), E.ravel()]))
+    at = (np.rint(row).astype(int), np.rint(col).astype(int))
+    rate = b['rate'][at]
+    on = ~quiet[at] & (rate >= MIN_RATE)     # no dots where it is flat
+    w_g, w_eta = (w[at] for w in b['w'])
+    # w is a direction in grid steps: (w_g, w_eta) grid steps are
+    # (w_g*d_g, w_eta*d_eta)/2 in g and eta
+    length = 0.9*rate/vmax
+    ax.quiver(G.ravel()[on], E.ravel()[on], (length*w_g*d_g)[on],
+              (length*w_eta*d_eta)[on], color='w', angles='xy',
+              scale_units='xy', scale=1, width=0.005, headwidth=3.5,
+              headlength=4, headaxislength=3.5, zorder=3)
+    draw_lines(ax, strong(b, quiet), quiet, color='w')
+
+
 def plot(m, D, sigma, a):
     quiet, fine, found = a['quiet'], a['fine'], a['found']
     masked = lambda Z: np.where(quiet, np.nan, Z)
 
-    fig, axes = plt.subplots(3, 2, figsize=(7.0, 7.6))
-    (ax_cv2, ax_lv), (ax_plv, ax_se), (ax_edge, ax_reg) = axes
-    show_map(ax_cv2, fig, masked(fine['cv2']), 'Blues', 'mean CV$_2$',
-                vmin=0, vmax=1)
-    show_map(ax_lv, fig, masked(fine['lv']), 'Blues', 'mean $L_V$',
-                vmin=0, vmax=1)
-    show_map(ax_plv, fig, masked(fine['plv']), 'Purples', 'PLV',
-                vmin=0, vmax=1)
-    show_map(ax_se, fig, masked(fine['se_5k']), 'Purples_r',
-                'spectral entropy', vmin=0, vmax=1)
-    rate = masked(a['rate'])
-    show_map(ax_edge, fig, rate, 'Greys', 'color change per grid step',
-                norm=PowerNorm(0.5, 0, np.nanmax(rate)))
-    ax_edge.images[0].colorbar.set_ticks([0, 0.05, 0.1, 0.15])
+    fig = plt.figure(figsize=(7.0, 8.6))
+    spec = fig.add_gridspec(4, 4)
+    axes = np.array([[fig.add_subplot(spec[r, :2]),
+                      fig.add_subplot(spec[r, 2:])] for r in range(3)])
+    ax_reg = fig.add_subplot(spec[3, 1:3])
+    (ax_cv2, ax_plv), (ax_lv, ax_se), (ax_grad_r, ax_grad_s) = axes
+    show_map(ax_cv2, fig, masked(fine['cv2']), 'Blues', '', vmin=0, vmax=1)
+    show_map(ax_lv, fig, masked(fine['lv']), 'Blues', '', vmin=0, vmax=1)
+    show_map(ax_plv, fig, masked(fine['plv']), 'Purples', '', vmin=0, vmax=1)
+    show_map(ax_se, fig, masked(fine['se_5k']), 'Purples_r', '', vmin=0,
+             vmax=1)
     for ax in (ax_cv2, ax_lv):
-        draw_lines(ax, found['regularity']['lines'], quiet)
+        draw_lines(ax, strong(found['regularity'], quiet), quiet)
     for ax in (ax_plv, ax_se):
-        draw_lines(ax, found['synchrony']['lines'], quiet)
-    for axis, b in found.items():
-        draw_lines(ax_edge, b['lines'], quiet, LINE_COLORS[axis], outline=True)
-    ax_edge.legend(handles=[Line2D([], [], color=LINE_COLORS[axis], lw=1.0,
-                                   path_effects=OUTLINE,
-                                   label=f'{axis} border')
-                            for axis in AXES],
-                   fontsize=FONTSIZE - 1, frameon=False, loc='lower left',
-                   handlelength=2.0, borderaxespad=0.2)  # over the Q band
+        draw_lines(ax, strong(found['synchrony'], quiet), quiet)
+    vmax = max(np.nanmax(masked(b['rate'])) for b in found.values())
+    steps = (np.diff(np.unique(m['g']))[0], np.diff(np.unique(m['eta']))[0])
+    gradient_map(ax_grad_r, fig, found['regularity'], quiet, vmax, steps)
+    gradient_map(ax_grad_s, fig, found['synchrony'], quiet, vmax, steps)
     anchors = {name: (p['g'], p['eta']) for name, p in ANCHORS.items()
                if np.isclose(float(p['D']/ms), D)}
-    regime_map(ax_reg, a['codes'], anchors)
+    regime_map(ax_reg, fig, a['codes'], anchors)
 
-    ax_cv2.set_title('regularity', fontsize=FONTSIZE)
-    ax_lv.set_title('regularity', fontsize=FONTSIZE)
-    ax_plv.set_title('synchrony', fontsize=FONTSIZE)
-    ax_se.set_title('synchrony', fontsize=FONTSIZE)
-    ax_edge.set_title(f'color gradient of the four maps ($\\sigma$ = '
-                      f'{sigma:g} grid steps)', fontsize=FONTSIZE)
-    ax_reg.set_title(f'regimes from the borders, $D$ = {D:g} ms',
-                     fontsize=FONTSIZE)
-    for ax in axes.ravel():
+    ax_cv2.set_title('CV$_2$', fontsize=FONTSIZE)
+    ax_lv.set_title('$L_V$', fontsize=FONTSIZE)
+    ax_plv.set_title('PLV', fontsize=FONTSIZE)
+    ax_se.set_title('spectral entropy', fontsize=FONTSIZE)
+    ax_grad_r.set_title('gradient of CV$_2$ and $L_V$', fontsize=FONTSIZE)
+    ax_grad_s.set_title('gradient of PLV and spectral entropy',
+                        fontsize=FONTSIZE)
+    ax_reg.set_title('regimes', fontsize=FONTSIZE)
+    for ax in [*axes.ravel(), ax_reg]:
         ax.set_xlim(*G_LIM)
         ax.set_ylim(*ETA_LIM)
         ax.set_xticks([0, 2, 4, 6, 8])
         ax.set_yticks([0, 1, 2, 3, 4])
-        ax.set_xlabel(r'relative inhibition $g$')
-        ax.set_ylabel(r'external drive $\eta$')
         style(ax)
-    fig.tight_layout(h_pad=2.2, w_pad=1.5)
+    for ax in (ax_grad_r, ax_grad_s, ax_reg):
+        ax.set_xlabel(r'relative inhibition $g$')
+    for ax in axes[:2].ravel():
+        ax.tick_params(labelbottom=False)
+    for ax in (*axes[:, 0], ax_reg):
+        ax.set_ylabel(r'external drive $\eta$')
+    fig.tight_layout(h_pad=1.2, w_pad=1.5)
     blend(ax_reg, a['codes'])                  # needs the final panel size
     fig.canvas.draw()
+    for ax, name in zip(axes[0], ('regularity', 'synchrony')):
+        box = ax.get_position()
+        fig.text((box.x0 + box.x1)/2, box.y1 + 0.035, name, ha='center',
+                 va='bottom', fontsize=FONTSIZE + 1, fontweight='bold')
     for row, letters in zip(axes, ('AB', 'CD', 'EF')):
-        panel_labels(fig, list(zip(row, letters)))
+        panel_labels(fig, list(zip(row, letters)), pad=-0.015)  # at the
+    panel_labels(fig, [(ax_reg, 'G')], pad=-0.015)              # titles
     return fig
+
+
+def axis_borders(a, axis):
+    """The strong borders of an axis (strong) that change the regime along
+    that axis (regular to irregular, or asynchronous to synchronous), with
+    the names of their two sides."""
+    b, out = a['found'][axis], []
+    letter = 1 if axis == 'regularity' else 0       # R/I or A/S
+    for line in strong(b, a['quiet']):
+        names = side_names(line, b['w'], a['codes'])
+        low, high = names.split(' | ')
+        if 'Q' not in names and low[letter] != high[letter]:
+            out.append((line, names))
+    return out
 
 
 def threshold_figure(m, sigma, a, eq):
     """Each measure along g at eta = ETA_CUT (top) and on the borders
     (bottom), with the single threshold closest to the borders."""
-    fig, axes = plt.subplots(2, 4, figsize=(7.0, 4.4))
+    fig, axes = plt.subplots(2, 4, figsize=(7.0, 4.3), sharey=True)
     g_fine = np.linspace(*G_LIM, FINE)
     row = np.argmin(np.abs(np.linspace(*ETA_LIM, FINE) - ETA_CUT))
     runs = np.isclose(m['eta'], ETA_CUT) & (m['rate'] >= gr.RATE_Q)
     for (ax_cut, ax_box), key in zip(axes.T, AXIS_OF):
         axis = AXIS_OF[key]
-        color, b = LINE_COLORS[axis], a['found'][axis]
+        color, found = LINE_COLORS[axis], axis_borders(a, axis)
         value, d_g, _ = smooth_map(m, key, sigma)
         slope = np.abs(d_g[row])
         ax_cut.fill_between(g_fine, 0, slope/slope.max(), color=SLOPE_COLOR,
                             lw=0)
         ax_cut.plot(g_fine, value[row], color=color, lw=1.0)
-        ax_cut.plot(m['g'][runs], m[key][runs], 'o', ms=2.5, color=color)
-        for line in b['lines']:
+        ax_cut.plot(m['g'][runs], m[key][runs], 'o', ms=2.2, color=color,
+                    mec='none')
+        for line, _ in found:
             for g in crossings(line, ETA_CUT):
                 ax_cut.axvline(g, color=color, lw=0.8, ls='--')
-        boxes = []
-        for line in b['lines']:
-            values = on_border(line, a['fine'][key], a['quiet'])
-            if values.size:
-                boxes.append((line[:, 0].mean(),
-                              side_names(line, b['w'], a['codes']), values))
-        boxes.sort(key=lambda box: box[0])
+        boxes = sorted(((line[:, 0].mean(), names,
+                         on_border(line, a['fine'][key], a['quiet']))
+                        for line, names in found), key=lambda box: box[0])
         ax_box.boxplot([box[2] for box in boxes], whis=(10, 90),
-                       showfliers=False, widths=0.45, patch_artist=True,
+                       showfliers=False, widths=0.4, patch_artist=True,
                        boxprops=dict(facecolor='w', edgecolor=color),
                        medianprops=dict(color=color, lw=1.2),
                        whiskerprops=dict(color=color),
                        capprops=dict(color=color))
         ax_box.set_xticks(range(1, len(boxes) + 1),
-                          [box[1] for box in boxes], fontsize=FONTSIZE - 1)
-        ax_box.set_xlim(0.4, max(len(boxes), 1) + 0.6)
+                          [box[1] for box in boxes])
+        ax_box.set_xlim(0.3, 2.7)                   # same box width
         for ax in (ax_cut, ax_box):
-            ax.axhline(eq[key]['best'], color='k', lw=0.7)
+            ax.axhline(eq[key]['best'], color='k', lw=0.7, zorder=1)
             ax.set_ylim(0, 1.05)
             ax.set_yticks([0, 0.5, 1])
             style(ax)
+        ax_box.text(2.7, eq[key]['best'] + 0.02, f"{eq[key]['best']:.2f}",
+                    ha='right', va='bottom', fontsize=FONTSIZE - 1)
         ax_cut.set_title(NAMES[key], fontsize=FONTSIZE)
         ax_cut.set_xlim(*G_LIM)
         ax_cut.set_xticks([0, 2, 4, 6, 8])
@@ -533,23 +600,26 @@ def threshold_figure(m, sigma, a, eq):
     axes[0, 0].set_ylabel(f'value at $\\eta$ = {ETA_CUT:g}')
     axes[1, 0].set_ylabel('value on the border')
     handles = [
-        Line2D([], [], ls='', marker='o', ms=2.5, color='0.3',
+        Line2D([], [], ls='', marker='o', ms=2.2, color='0.3', mec='none',
                label=f'runs at $\\eta$ = {ETA_CUT:g}'),
         Line2D([], [], color='0.3', lw=1.0,
                label=f'smoothed ($\\sigma$ = {sigma:g} grid steps)'),
-        Patch(color=SLOPE_COLOR, label='slope along $g$ (scaled to its peak)'),
+        Patch(color=SLOPE_COLOR, label='|slope| along $g$ (scaled)'),
         Line2D([], [], color='0.3', lw=0.8, ls='--', label='border'),
         Patch(facecolor='w', edgecolor='0.3',
-              label='values on a border (box: quartiles, whiskers: 10-90%)'),
-        Line2D([], [], color='k', lw=0.7,
-               label='single threshold closest to the borders')]
+              label='values along a border (quartiles, 10-90%)'),
+        Line2D([], [], color='k', lw=0.7, label='best single threshold')]
     fig.legend(handles=handles, loc='lower center', ncol=3, frameon=False,
                fontsize=FONTSIZE - 1, bbox_to_anchor=(0.5, 0.0),
-               handlelength=1.8, columnspacing=1.2)
-    fig.tight_layout(h_pad=2.0, w_pad=0.8, rect=(0, 0.1, 1, 1))
+               handlelength=1.8, columnspacing=1.5)
+    fig.tight_layout(h_pad=2.6, w_pad=0.6, rect=(0, 0.09, 1, 0.95))
     fig.canvas.draw()
-    for row_axes, letters in zip(axes, ('ABCD', 'EFGH')):
-        panel_labels(fig, list(zip(row_axes, letters)))
+    for pair, name in ((axes[0, :2], 'regularity'), (axes[0, 2:], 'synchrony')):
+        left, right = pair[0].get_position(), pair[1].get_position()
+        fig.text((left.x0 + right.x1)/2, left.y1 + 0.055, name, ha='center',
+                 va='bottom', fontsize=FONTSIZE + 1, fontweight='bold')
+    panel_labels(fig, list(zip(axes[0], 'ABCD')), pad=-0.028)  # at the
+    panel_labels(fig, list(zip(axes[1], 'EFGH')), pad=0.012)   # titles
     return fig
 
 
@@ -562,10 +632,13 @@ if __name__ == '__main__':
                         help=f'folder of the grid, default {gr.GRID_DIR}')
     parser.add_argument('--sigma', type=float, default=SIGMA,
                         help=f'smoothing in grid steps, default {SIGMA:g}')
+    parser.add_argument('--t-start', type=float, default=gr.T_START,
+                        help='transient left out of the measures (s), '
+                             f'default {gr.T_START:g}')
     args = parser.parse_args()
-    if not os.path.exists(os.path.join(args.grid, 'metrics.csv')):
-        gr.compute_metrics(args.grid)
-    m = gr.read_metrics(args.grid)
+    if not os.path.exists(gr.metrics_path(args.grid, args.t_start)):
+        gr.compute_metrics(args.grid, t_start=args.t_start)
+    m = gr.read_metrics(args.grid, args.t_start)
     D = gr.grid_delay(args.grid)
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
@@ -609,6 +682,8 @@ if __name__ == '__main__':
         'grid', '')                             # '' or e.g. '_D2'
     if args.sigma != SIGMA:
         suffix += f'_sigma{args.sigma:g}'
+    if args.t_start != gr.T_START:
+        suffix += f'_t{args.t_start:g}'
     for name, fig in figures.items():
         for ext in ('pdf', 'png'):
             os.makedirs(OUT_DIR, exist_ok=True)

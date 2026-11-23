@@ -34,6 +34,7 @@ import csv
 import glob
 import os
 import sys
+from functools import partial
 from multiprocessing import Pool
 
 import numpy as np
@@ -60,9 +61,16 @@ G_LIM, ETA_LIM = (0, 8), (0, 4)
 
 # --- measures of every run ------------------------------------------------
 
-def run_metrics(path):
+def metrics_path(grid_dir, t_start=T_START):
+    """metrics.csv, or metrics_t<t_start>.csv for another transient."""
+    name = ('metrics.csv' if t_start == T_START
+            else f'metrics_t{t_start:g}.csv')
+    return os.path.join(grid_dir, name)
+
+
+def run_metrics(path, t_start=T_START):
     """Rate, mean ISI CV, CV2 and LV, dominant frequency, PLV and spectral
-    entropy of one stored run."""
+    entropy of one stored run, after the transient t_start (s)."""
     from brian2 import second
     from network.grid import load_run
     from measures.CV2 import cv2_monitor
@@ -78,22 +86,22 @@ def run_metrics(path):
     y, dt = population_signal(result)
     t_end = len(y)*dt
     t = np.asarray(spikes.t/second)
-    M = np.bincount(np.asarray(spikes.i)[t >= T_START], minlength=N)
+    M = np.bincount(np.asarray(spikes.i)[t >= t_start], minlength=N)
     row = dict(g=result['g'], eta=result['eta'],
-               rate=M.sum()/(N*(t_end - T_START)))
+               rate=M.sum()/(N*(t_end - t_start)))
     row.update({key: np.nan for key in FIELDS if key not in row})
     if row['rate'] < RATE_Q:
         return row
 
-    row['cv'] = np.nanmean(isi_cv_monitor(spikes, N, T_START, t_end))
-    row['cv2'] = np.nanmean(cv2_monitor(spikes, N, T_START, t_end))
-    row['lv'] = np.nanmean(lv_monitor(spikes, N, T_START, t_end))
-    f, S = psd(y[int(round(T_START/dt)):], dt, segment_length=0.4)
+    row['cv'] = np.nanmean(isi_cv_monitor(spikes, N, t_start, t_end))
+    row['cv2'] = np.nanmean(cv2_monitor(spikes, N, t_start, t_end))
+    row['lv'] = np.nanmean(lv_monitor(spikes, N, t_start, t_end))
+    f, S = psd(y[int(round(t_start/dt)):], dt, segment_length=0.4)
     row['se_1k'] = spectral_entropy(f, S, 5, 1000)
     row['se_5k'] = spectral_entropy(f, S, 5, None)
     f_peak = peak_frequency(f, S, *F_RANGE)
     row['f_peak'] = f_peak
-    plv_i = plv(result, (f_peak/BAND, f_peak*BAND), T_START, t_end)
+    plv_i = plv(result, (f_peak/BAND, f_peak*BAND), t_start, t_end)
     ok = M >= 2
     ppc = (M[ok]*plv_i[ok]**2 - 1)/(M[ok] - 1)
     row['plv'] = np.sqrt(max(np.mean(ppc), 0))
@@ -102,24 +110,25 @@ def run_metrics(path):
     return row
 
 
-def compute_metrics(grid_dir, processes=4):
+def compute_metrics(grid_dir, processes=4, t_start=T_START):
     paths = sorted(glob.glob(os.path.join(grid_dir, 'g*_eta*.npz')))
     with Pool(processes) as pool:
         rows = []
-        for n, row in enumerate(pool.imap_unordered(run_metrics, paths), 1):
+        for n, row in enumerate(pool.imap_unordered(
+                partial(run_metrics, t_start=t_start), paths), 1):
             rows.append(row)
             print(f"[{n}/{len(paths)}] g = {row['g']:.1f}, eta = "
                   f"{row['eta']:.1f}: CV2 {row['cv2']:.2f}, LV {row['lv']:.2f}, "
                   f"PLV {row['plv']:.2f}, SE {row['se_5k']:.2f}", flush=True)
     rows.sort(key=lambda row: (row['g'], row['eta']))
-    with open(os.path.join(grid_dir, 'metrics.csv'), 'w', newline='') as f:
+    with open(metrics_path(grid_dir, t_start), 'w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
 
 
-def read_metrics(grid_dir):
-    with open(os.path.join(grid_dir, 'metrics.csv')) as f:
+def read_metrics(grid_dir, t_start=T_START):
+    with open(metrics_path(grid_dir, t_start)) as f:
         rows = list(csv.DictReader(f))
     return {key: np.array([float(row[key]) for row in rows]) for key in FIELDS}
 
@@ -164,11 +173,13 @@ if __name__ == '__main__':
     parser.add_argument('--processes', type=int, default=4)
     parser.add_argument('--grid', default=GRID_DIR,
                         help=f'folder of the grid, default {GRID_DIR}')
+    parser.add_argument('--t-start', type=float, default=T_START,
+                        help=f'transient left out (s), default {T_START:g}; '
+                             'other values write metrics_t<t>.csv')
     args = parser.parse_args()
-    if args.recompute or not os.path.exists(os.path.join(args.grid,
-                                                         'metrics.csv')):
-        compute_metrics(args.grid, args.processes)
-    m = read_metrics(args.grid)
+    path = metrics_path(args.grid, args.t_start)
+    if args.recompute or not os.path.exists(path):
+        compute_metrics(args.grid, args.processes, args.t_start)
+    m = read_metrics(args.grid, args.t_start)
     print(f"{len(m['g'])} runs, D = {grid_delay(args.grid):g} ms, "
-          f"{np.sum(m['rate'] < RATE_Q)} quiescent; measures in "
-          f"{os.path.join(args.grid, 'metrics.csv')}")
+          f"{np.sum(m['rate'] < RATE_Q)} quiescent; measures in {path}")
