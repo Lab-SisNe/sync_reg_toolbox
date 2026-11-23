@@ -60,12 +60,14 @@ def style(ax):
 
 def simulate(name):
     """Spikes (neuron index, time in s) of the excitatory neurons in one
-    regime, within the analysis window [T_START, T_END)."""
+    regime, within the analysis window [T_START, T_END), and the
+    simulation step dt (s), the grid the spike times lie on."""
     result = run_brunel(**REGIMES[name], simtime=T_END * second)
     spikes = result['spE']
     i, t = np.asarray(spikes.i), np.asarray(spikes.t / second)
     keep = t >= T_START
-    return dict(i=i[keep], t=t[keep], N=result['NE'])
+    return dict(i=i[keep], t=t[keep], N=result['NE'],
+                dt=float(spikes.clock.dt / second))
 
 
 def spike_trains(sim):
@@ -77,13 +79,15 @@ def spike_trains(sim):
     return [t[first[a]:first[a + 1]] for a in range(N)]
 
 
-def pair_sttc(trains, rng):
+def pair_sttc(trains, dt, rng):
     """STTC of N_PAIRS[-1] random pairs of distinct neurons, NaN for the
-    pairs with a silent neuron."""
+    pairs with a silent neuron. The spike times lie on the simulation grid
+    of step dt, so coincidences are counted in whole steps."""
     n = len(trains)
     a = rng.integers(n, size=N_PAIRS[-1])
     b = (a + rng.integers(1, n, size=N_PAIRS[-1])) % n      # b != a
-    return np.array([sttc_pair(trains[x], trains[y], DELTA, T_START, T_END)
+    return np.array([sttc_pair(trains[x], trains[y], DELTA, T_START, T_END,
+                               dt=dt)
                      if len(trains[x]) and len(trains[y]) else np.nan
                      for x, y in zip(a, b)])
 
@@ -94,11 +98,11 @@ def run(sims):
     data = {}
     for name, sim in sims.items():
         trains = spike_trains(sim)
-        reference = np.nanmean(pair_sttc(trains,
+        reference = np.nanmean(pair_sttc(trains, sim['dt'],
                                          np.random.default_rng(PAIR_SEED)))
         rows = []
         for seed in range(1, N_SEEDS + 1):
-            values = pair_sttc(trains, np.random.default_rng(seed))
+            values = pair_sttc(trains, sim['dt'], np.random.default_rng(seed))
             rows.append([np.nanmean(values[:n]) for n in N_PAIRS])
         data[name] = np.array(rows) / reference
         print(name, 'done')

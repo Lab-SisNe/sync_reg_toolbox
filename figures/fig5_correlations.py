@@ -22,6 +22,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
+from brian2 import second
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
@@ -41,8 +42,17 @@ DT_MS = np.linspace(0.1, 5, 50)      # ms: Pearson bin, STTC tolerance
 N_PAIRS = 500              # random pairs of excitatory neurons
 SEED = 42                  # seed of the pairs, the same for every dt
 COLORS = {'SR': 'k', 'AR': '#FFC107', 'AI': 'C0', 'SI': 'C3'}
+
+
+def sttc_on_grid(result, delta_t, **kwargs):
+    """STTC with the spike times compared in whole simulation steps: they
+    lie on the grid of the simulation step."""
+    step = float(result['spE'].clock.dt / second)
+    return sttc(result, delta_t, dt=step, **kwargs)
+
+
 MEASURES = {'pearson': (pearson, r'mean Pearson $\rho$'),
-            'sttc': (sttc, 'mean STTC')}
+            'sttc': (sttc_on_grid, 'mean STTC')}
 
 
 def style(ax):

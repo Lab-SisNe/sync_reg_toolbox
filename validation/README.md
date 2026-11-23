@@ -133,7 +133,7 @@ Every measure gives the same output as its reference to rounding error
 
 | Measure | Largest difference | Cause | Where |
 |---|---|---|---|
-| **STTC** | 2e-2 on a pair | (a) pairs exactly Δ apart, lost to float rounding; (b) Elephant's window grows with time | (a) **our code**, (b) **Elephant** |
+| **STTC** | 1e-2 on a pair | Elephant's window grows with time | **Elephant** |
 | **Spike–population PLV** | 2e-3 on a neuron | Elephant gives some spikes on a sample time the previous sample | **Elephant** |
 | **LFP proxy, filtered spikes** | 7e-3 relative | Elephant cuts the exponential kernel at 5τ | Elephant's default |
 | **LFP proxy, smoothed rate** | 3e-4 relative | the Gaussian kernel: cut at 4σ and rescaled (ours), cut at 5σ (Elephant) | defaults of each |
@@ -148,27 +148,29 @@ reference:
 
 ### 1. STTC: what "within Δ" means
 
-Both codes count a coincidence when |t_a − t_b| ≤ Δ, but they still differ
-for two reasons:
+Both codes count a coincidence when |t_a − t_b| ≤ Δ. On the 0.1 ms grid,
+two things decide which spike pairs that rule includes:
 
-- **(a) Pairs exactly Δ apart, on a grid.** On the 0.1 ms grid, pairs
-  exactly 5 ms apart are common: 67 among the Poisson pairs, 208 among the
-  jittered copies and 81 in the rhythmic case. Their computed distance
-  comes out slightly below or slightly above 0.005 s through float
-  rounding, and ours misses those above: 20, 89 and 35 of them. This is
-  the same issue as spikes on a bin edge.
-- **(b) Elephant's window widens over the recording.** Elephant tests
+- **Spike pairs exactly Δ apart.** On the grid, spikes exactly 5 ms
+  (50 steps) apart are common: 67 spike pairs in the Poisson case, 208
+  among the jittered copies and 81 in the rhythmic case. In floats, the
+  difference of their times comes out slightly below or slightly above
+  0.005 s, so a plain `<= Δ` would miss some of them. Given the step of
+  the grid (`dt`), ours compares the times in whole steps, which is
+  exact; the validation passes `dt=DT`. Without `dt`, ours widens Δ by
+  1 ns, which counts the same pairs on grid data. Both count all of
+  them, as Elephant does.
+- **Elephant's window widens over the recording.** Elephant tests
   coincidences with `np.isclose(t_a, t_b, atol=Δ)`. Its default
   `rtol=1e-5` widens the window to Δ + 1e-5·t, so at t = 20 s the 5 ms
-  window is 5.2 ms. This looks like an Elephant bug. The wider window
-  also makes Elephant count every pair exactly Δ apart.
+  window is 5.2 ms. This looks like an Elephant bug. Elephant therefore
+  also counts spike pairs a little more than 5 ms apart: 32 in the
+  Poisson case, 100 among the jittered copies and 39 in the rhythmic case.
+  The STTC of a pair differs by up to 1e-2, and the mean in the matrix by
+  1.4e-3 (A), 3.3e-3 (C) and 1.5e-3 (E).
 
-With both rules applied, our code reproduces Elephant to 1e-16.
-
-- **Possible fix for (a), not applied:** a small rounding margin in
-  `STTC.coincidence_fraction`, `<= delta_t * (1 + 1e-8)`, like the one in
-  `pearson.binned_counts`.
-- **(b)** has no fix on our side.
+With Elephant's window Δ + 1e-5·t in place of Δ, our code reproduces
+Elephant to 1e-16. The difference has no fix on our side.
 
 ### 2. Spike–population PLV: the sample at a spike
 

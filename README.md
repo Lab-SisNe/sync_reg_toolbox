@@ -279,7 +279,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 | `test_CV2` | gamma: exact E[CV₂]; robust to a rate step |
 | `test_LV` | gamma: L_V = 3/(2k+1); robust to a rate step |
 | `test_pearson` | shared spike fraction c: ρ = c; with jitter, exact ρ vs bin width |
-| `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2 |
+| `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2; spikes exactly Δ apart on the 0.1 ms grid coincide, one step more apart do not |
 | `test_cross_correlation` | brute-force pair counts; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
 | `test_victor_purpura` | hand examples; q → 0 and q → ∞ limits; full dynamic-programming table |
 | `test_van_rossum` | one spike: √½; two spikes: √(1 − e^(−δ/τ)); grid integral; τ limits |
