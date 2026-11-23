@@ -217,7 +217,7 @@ is not centred; Elephant centres kernels on their median by default.
   single spectral peak to find: A–C have flat spectra. specparam cannot
   fit the antiphase spectrum (D), because its power is exactly 0 between
   the harmonics and specparam takes log10.
-
+  
 ### 5. f_peak in the antiphase case
 
 The rate of the antiphase case repeats every 25 ms. Every volley falls in

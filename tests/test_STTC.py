@@ -5,7 +5,7 @@
 
 import numpy as np
 
-from helpers import COLORS, fake_result, legend, panels, poisson, save, \
+from helpers import COLORS, DT, fake_result, legend, panels, poisson, save, \
     shared_spikes, spike_monitor, style
 from measures.STTC import coincidence_fraction, sttc, sttc_monitor, \
     sttc_pair, tiling_fraction
@@ -21,9 +21,34 @@ DELTA = 5e-3                # s
 assert np.isclose(tiling_fraction(np.array([0.5]), 0.1, 0, 1), 0.2)
 assert np.isclose(tiling_fraction(np.array([0.5, 0.6]), 0.1, 0, 1), 0.3)
 assert np.isclose(tiling_fraction(np.array([0.05]), 0.1, 0, 1), 0.15)
-# coincident when strictly closer than delta
+# coincident when at most delta apart
 assert coincidence_fraction(np.array([0.1, 0.5]), np.array([0.105]),
                             0.01) == 0.5
+
+# spikes exactly delta apart on the simulation grid (delta = 50 steps of
+# DT) are coincident, with dt (whole steps) and without (rounding margin).
+# Times are built as step * DT, as a simulator records them: 10050 * DT is
+# 1.0050000000000001, and in floats 10050 * DT - 10000 * DT > 0.005
+for t_a, t_b in [(1.0, 1.005), (10000 * DT, 10050 * DT)]:
+    for dt in (None, DT):
+        assert coincidence_fraction(np.array([t_a]), np.array([t_b]),
+                                    DELTA, dt) == 1     # P_A
+        assert coincidence_fraction(np.array([t_b]), np.array([t_a]),
+                                    DELTA, dt) == 1     # P_B
+# every spike of A has its partner in B exactly 50 steps later (counted)
+# or 51 steps later (not counted); the spikes of A are 103 steps apart, so
+# no other spike of B is within delta
+steps = np.arange(0, round(T / DT) - 51, 103)
+for dt in (None, DT):
+    assert coincidence_fraction(steps * DT, (steps + 50) * DT, DELTA, dt) == 1
+    assert coincidence_fraction(steps * DT, (steps + 51) * DT, DELTA, dt) == 0
+# with dt, times off the grid are rejected
+try:
+    coincidence_fraction(np.array([1.00005]), np.array([1.0]), DELTA, DT)
+    raise AssertionError("off-grid spike time accepted")
+except ValueError:
+    pass
+
 x = poisson(20, T, rng)
 assert np.isclose(sttc_pair(x, x, DELTA, 0, T), 1)
 

@@ -298,8 +298,9 @@ def pearson(case):
 
 def sttc(case):
     """STTC (Delta = 5 ms). Reference: Elephant
-    corr.spike_time_tiling_coefficient."""
-    ours = [sttc_pair(a, b, DELTA_STTC, 0.0, T) for a, b in pairs(case)]
+    corr.spike_time_tiling_coefficient. The spike times are on the DT grid,
+    so ours compares them in whole steps (dt=DT)."""
+    ours = [sttc_pair(a, b, DELTA_STTC, 0.0, T, dt=DT) for a, b in pairs(case)]
     ref = [corr.spike_time_tiling_coefficient(as_neo(a), as_neo(b),
                                               dt=DELTA_STTC * pq.s)
            for a, b in pairs(case)]
