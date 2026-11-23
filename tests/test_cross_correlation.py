@@ -5,8 +5,8 @@
 
 import numpy as np
 
-from helpers import fake_result, legend, modulated_poisson, on_grid, panels, \
-    poisson, save, shared_spikes, spike_monitor, style
+from helpers import DT, fake_result, legend, modulated_poisson, on_grid, \
+    panels, poisson, save, shared_spikes, spike_monitor, style
 from measures.cross_correlation import cross_correlogram, \
     cross_correlogram_monitor, cross_correlogram_pair
 
@@ -24,6 +24,21 @@ K = len(lags) // 2
 edges = (np.arange(-K, K + 2) - 0.5) * BIN
 pairs = np.histogram(np.subtract.outer(y, x).ravel(), edges)[0]
 assert np.allclose(R, pairs / (20.0 * BIN)) and lags[K] == 0
+
+# lags exactly on a bin edge on the simulation grid are in the bin that
+# starts there, with dt (whole steps) and without (rounding). 1 ms bins are
+# 10 steps of DT, with edges at +-5, 15, ... steps: j fires d steps after
+# i, at ~1000 places on the grid 1013 steps apart (farther than the lag
+# range, so each spike of i sees only its own partner), and every pair
+# must be in bin floor(d / 10 + 1/2)
+starts = np.arange(20, round(T / DT) - 20, 1013)
+for d in (-15, -6, -5, -4, 4, 5, 6, 15):
+    x, y = starts * DT, (starts + d) * DT
+    k = int(np.floor(d / 10 + 0.5))
+    for dt in (None, DT):
+        lags, R = cross_correlogram_pair(x, y, BIN, MAX_LAG, 0, T, dt=dt)
+        counts = np.round(R * T * BIN).astype(int)
+        assert counts[len(lags) // 2 + k] == len(starts) == counts.sum()
 
 result = fake_result([on_grid(poisson(20, 2, rng)) for _ in range(5)],
                      [on_grid(poisson(20, 2, rng)) for _ in range(5)], 2.0)

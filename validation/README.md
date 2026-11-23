@@ -62,7 +62,8 @@ number shown. The largest relative difference is written to the CSV
 - **Our functions are called as they are.** Where a reference uses
   another convention, it is called with the option that matches our
   definition (for example `ddof=1`), and the docstring of its function in
-  `comparisons.py` says so. The LFP proxies and the spike–population PLV
+  `comparisons.py` says so. Every function that takes the step of the
+  spike-time grid (`dt`) is given `dt=DT`. The LFP proxies and the spike–population PLV
   are the exception: there Elephant keeps its defaults, and the
   differences that follow are listed below.
 
@@ -96,10 +97,11 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | Measure | Our function | Reference | Number in the matrix |
 |---|---|---|---|
 | Firing rate | `FR.neuron_rates_monitor` | `st.mean_firing_rate` | mean ν |
-| ISI histogram | `ISI_hist.isi_histogram_monitor` | `st.isi` + `np.histogram` | fraction of ISIs < 1/(2ν) |
+| ISI histogram | `ISI_hist.isi_histogram_monitor` | `st.isi` + `np.histogram`, edges half a step lower | fraction of ISIs < 1/(2ν) |
 | CV_ISI | `ISI_CV.isi_cv_monitor` | `st.cv(st.isi, ddof=1)` | mean |
 | CV₂ | `CV2.cv2_monitor` | `st.cv2` | mean |
 | L_V | `LV.lv_monitor` | `st.lv` | mean |
+| Fano factor (w = 100 ms) | `FF.fano_factor_monitor` | `st.fanofactor` × n/(n − 1), windows cut with `time_slice` half a step earlier | mean |
 | Cross-correlogram | `cross_correlation.cross_correlogram_pair` | `corr.cross_correlation_histogram` | normalized CCG in the 1 ms bin at τ = 0 |
 | Pearson ρ (5 ms) | `pearson.pearson_pair` + `binned_counts` | `corr.correlation_coefficient` | mean |
 | STTC (5 ms) | `STTC.sttc_pair` | `corr.spike_time_tiling_coefficient` | mean |
@@ -212,6 +214,21 @@ is not centred; Elephant centres kernels on their median by default.
   infinity, so ours is compared with `t_end=np.inf`.
 - **CV.** `st.cv` defaults to `ddof=0`, ours to n − 1, so it is called
   with `ddof=1`.
+- **Fano factor.** `st.fanofactor` divides the variance of the counts by
+  n, ours by n − 1 (as CV_ISI), so its values are multiplied by
+  n/(n − 1), an exact conversion. It takes the windows of a neuron as a
+  list of spike trains, cut with neo's `time_slice`, which keeps both ends
+  of a window. The windows are therefore moved half a step earlier: on the
+  grid they then hold the same spikes as ours, [t_k, t_k + w).
+- **ISI histogram.** On the grid every ISI is a whole number of 0.1 ms
+  steps, and with 1 ms bins one ISI in ten lies exactly on a bin edge
+  (in the antiphase case, all of them: every ISI is 50 ms). In floats such
+  an ISI comes out slightly below or above the edge, and `np.histogram`
+  would put those below in the lower bin. Ours bins the ISIs in whole
+  steps (`dt=DT`), so an ISI on an edge is always in the bin that starts
+  there. `np.histogram` is given the same edges moved half a step down,
+  between grid points, where rounding cannot move an ISI across them; the
+  two then agree exactly.
 - **Hilbert transform.** Elephant pads to the next power of 2 by default,
   so it is called with `padding='none'`, as ours, for the continuous PLV
   and the spike–population PLV.
@@ -229,11 +246,7 @@ equal to 4e-16). f_peak can therefore be any multiple of 40 Hz: the matrix
 shows "k × 40" as the analytical value, and which harmonic `peak_frequency`
 returns is decided by rounding (80 Hz here).
 
-## Not covered
 
-- **Fano factor F, L_VR and PPC:** not implemented in `measures/` yet.
-  Each would add one function to `comparisons.py` and one to
-  `expected.py` (`st.fanofactor` and `st.lvr` are the references).
 - **The `*_monitor` wrappers of the pairwise measures** draw random
   pairs, so the validation calls the `*_pair` functions on fixed pairs.
   The wrappers only select and sort spikes before calling the same

@@ -46,10 +46,16 @@ Notes
     compare times as whole steps of dt, which is exact. Without dt, delta_t
     is widened by ROUNDING_MARGIN = 1 ns, far below any simulation step;
     on grid data both give the same result.
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
+
+from time_grid import grid_steps, in_window
 
 ROUNDING_MARGIN = 1e-9      # s, added to delta_t when no grid is given
 
@@ -73,16 +79,6 @@ def tiling_fraction(ts, delta_t, t_start, t_end):
         covered -= ts[-1] + delta_t - t_end
 
     return covered / (t_end - t_start)
-
-
-def grid_steps(ts, dt):
-    """Spike times as integer numbers of steps dt. Raises ValueError if a
-    time is not on the grid."""
-    steps = np.asarray(ts, dtype=float) / dt
-    whole = np.rint(steps)
-    if np.any(np.abs(steps - whole) > 1e-6):
-        raise ValueError("spike times are not on the grid of step dt")
-    return whole.astype(np.int64)
 
 
 def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
@@ -131,14 +127,15 @@ def sttc_monitor(spike_monitor, delta_t, t_start, t_end, n_pairs=500,
 
     Pairs of distinct neurons are drawn among those with at least one
     spike in [t_start, t_end) (seconds); delta_t and dt (the step of the
-    spike-time grid, optional) are also in seconds. Returns an array with
+    spike-time grid, optional; given, the window and the coincidences are
+    computed in whole steps) are also in seconds. Returns an array with
     one STTC value per pair (NaN if fewer than two cells spiked).
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time

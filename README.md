@@ -48,6 +48,8 @@ network/run_brunel.py       Brunel network in Brian 2, and REGIMES, the four anc
                             regimes (SR, AR, AI, SI)
 network/grid.py             20 x 20 (g, eta) grid of runs, stored in data/grid/
 measures/                   one module per measure (or family of measures), each with a user guide
+time_grid.py                helpers for spike times on the simulation grid (windows and
+                            bins in whole steps), used by measures/
 tests/                      one test per module on synthetic data with known answers;
                             figures go to tests/output/
 validation/                 one pipeline comparing every measure with Elephant,
@@ -219,6 +221,40 @@ spike-time arrays, and the functions taking `result` on the dict returned by
 `run_brunel`. Measures that are undefined for a neuron (e.g. fewer than 3
 spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 
+Spike times from a simulation lie on a grid of step dt (0.1 ms in
+`run_brunel`). Spikes then often fall exactly on the edge of the window
+[t_start, t_end) or of a bin, pairs of spikes are often exactly a window Δ
+apart, and ISIs often equal a whole number of bins.  The measures settle
+them by their definition:
+
+- a spike exactly on t_start is in the window, one exactly on t_end is
+  not;
+- binned measures put a spike on a bin edge in the bin that starts there
+  (they round (time / bin width) before taking its floor, or add a margin
+  of 1e-8 bins);
+- STTC counts spikes exactly Δ apart as coincident;
+- the ISI histogram puts an ISI on an edge in the bin that starts there.
+
+Every function that selects spikes in [t_start, t_end) or bins spike
+times also takes an optional `dt`, the step of the grid: `FR`, `ISI_hist`,
+`ISI_CV`, `CV2`, `LV`, `FF`, `cross_correlation`, `pearson`, `STTC`,
+`victor_purpura`, `van_rossum`, `spike_distances` and `pop_rate`. Given
+`dt`, they compare times in whole steps (helpers in `time_grid.py`), which
+is exact. Without it, they compare floats (with the margins above). For
+dt = 0.1 ms both give the same results on grid data. With other steps, or
+edges computed by arithmetic, a spike exactly on a window edge can fall on
+the wrong side of a float comparison (see `time_grid.py`); `dt` avoids it.
+`pop_rate_kernel`, `synchrony_index`, `PLV` and `LFP` place spikes on the
+samples of the signals they compute, so they work in steps already.
+
+Pass `dt` only when the spike times lie on the grid: the output of a
+simulation, as recorded. Leave it out for spike times that are not on a
+grid: continuous times (e.g. generated Poisson trains), recorded data, and
+simulated spikes moved off the grid, such as the jittered spikes of
+`fig_perturbations_E/I`. With `dt`, such times raise a `ValueError`, so
+the mistake cannot go unnoticed; without it, the measures work on any
+spike times.
+
 | Level | Measure | Module | Main functions |
 |---|---|---|---|
 | (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate`, `neuron_rates_monitor`, `mean_rate_monitor` |
@@ -226,6 +262,7 @@ spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
 | | CV of interspike intervals | `ISI_CV.py` | `isi_cv`, `isi_cv_monitor` |
 | | Local coefficient of variation CV₂ | `CV2.py` | `cv2`, `cv2_monitor` |
 | | Local variation L_V | `LV.py` | `lv`, `lv_monitor` |
+| | Fano factor of spike counts F(w) | `FF.py` | `fano_factor`, `fano_factor_monitor` |
 | (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_monitor`, `cross_correlogram_pair` |
 | | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor`, `pearson_pair` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_monitor`, `sttc_pair` |
@@ -249,17 +286,15 @@ The single-neuron, pairwise and time-resolved functions taking `result`
 return separate values for the E and I populations; the PLV functions treat
 the network as a single population.
 
-### Not implemented yet
-
-- (i) Fano factor F(w)
-
 ## Tests
 
 `tests/test_<module>.py` tests the module `measures/<module>.py` on
 synthetic spike trains and signals with **known answers**, without
 simulating the network, checks the results with `assert`, and saves a
 figure (in the style of the scripts in `figures/`) to
-`tests/output/test_<module>.png`. Run them all (about a minute):
+`tests/output/test_<module>.png`. `tests/test_time_grid.py` tests
+`time_grid.py` and saves no figure: its checks are all exact. Run them all
+(about a minute):
 
 ```bash
 micromamba run -p ./.micromamba python tests/run_all.py
@@ -274,17 +309,18 @@ micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 | Test | Known answers checked |
 |---|---|
 | `test_FR` | exact counts; Poisson estimates scatter by √(ν/T) |
-| `test_ISI_hist` | gamma processes: histogram = gamma density, mean ISI = 1/ν |
+| `test_ISI_hist` | gamma processes: histogram = gamma density, mean ISI = 1/ν; ISIs exactly on a bin edge on the 0.1 ms grid are in the upper bin |
 | `test_ISI_CV` | gamma order k: CV = 1/√k; inflated by a rate step (exact value) |
 | `test_CV2` | gamma: exact E[CV₂]; robust to a rate step |
 | `test_LV` | gamma: L_V = 3/(2k+1); robust to a rate step |
-| `test_pearson` | shared spike fraction c: ρ = c; with jitter, exact ρ vs bin width |
+| `test_FF` | hand example; spikes on a window edge (0.1 ms grid) in the window that starts there; Poisson: F = 1 at any w; gamma order k: F → 1/k |
+| `test_pearson` | shared spike fraction c: ρ = c; with jitter, exact ρ vs bin width; a window of exactly n bins keeps all n; spikes on a bin edge (0.1 ms grid) in the upper bin |
 | `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2; spikes exactly Δ apart on the 0.1 ms grid coincide, one step more apart do not |
-| `test_cross_correlation` | brute-force pair counts; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
+| `test_cross_correlation` | brute-force pair counts; lags on a bin edge (0.1 ms grid) in the upper bin; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
 | `test_victor_purpura` | hand examples; q → 0 and q → ∞ limits; full dynamic-programming table |
 | `test_van_rossum` | one spike: √½; two spikes: √(1 − e^(−δ/τ)); grid integral; τ limits |
 | `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
-| `test_pop_rate` | exact counts; Poisson population: Var(r) = ν/(NΔt) |
+| `test_pop_rate` | exact counts; a window of exactly n bins keeps all n; spikes on a bin edge (0.1 ms grid) in the upper bin; Poisson population: Var(r) = ν/(NΔt) |
 | `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
 | `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters; membrane potentials: identical, independent, shared + private, time window |
 | `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
@@ -293,6 +329,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 | `test_PLV` | arrow sums; jitter: e^(−(2πfσ)²/2); chance √(π/4M); frequency mismatch: \|sinc(ΔfT)\| |
 | `test_LFP` | single-spike kernel; unit area; low-pass 1/√(1+(2πfτ)²); exact synaptic currents of a toy network |
 | `test_coherence` | SciPy; shared signal: 1/4; delayed copy: 1 and phase −2πfd; bias 1/K; coherence vs PLV with independent amplitudes |
+| `test_time_grid` | whole steps; spikes exactly on t_start kept and on t_end left out, on grids of 0.1 and 0.3 ms (where the float comparison fails); bins in whole steps |
 
 `tests/helpers.py` holds the synthetic data generators, objects that mimic
 the Brian monitors and the `run_brunel` result, and the plot style.

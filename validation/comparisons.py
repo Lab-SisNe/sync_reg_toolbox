@@ -190,7 +190,7 @@ def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
 def firing_rate(case):
     """nu_i = n_i / T. Reference: Elephant st.mean_firing_rate."""
     trains = case.trains[:N_SINGLE]
-    ours = neuron_rates_monitor(as_monitor(trains), N_SINGLE, 0.0, T)
+    ours = neuron_rates_monitor(as_monitor(trains), N_SINGLE, 0.0, T, dt=DT)
     ref = [st.mean_firing_rate(as_neo(t)).rescale('Hz').magnitude.item()
            for t in trains]
     return ours, np.array(ref)
@@ -198,13 +198,16 @@ def firing_rate(case):
 
 def isi_histogram(case):
     """Pooled ISI histogram (1 ms bins). Reference: Elephant st.isi, then
-    np.histogram on the same bin edges."""
+    np.histogram. The ISIs are whole numbers of DT steps, so ours bins
+    them in whole steps (dt=DT); np.histogram gets the edges moved half a
+    step down, between grid points, where float rounding cannot move an
+    ISI across an edge."""
     trains = case.trains[:N_SINGLE]
     edges, ours = isi_histogram_monitor(as_monitor(trains), ISI_BIN,
-                                        max_isi=ISI_MAX)
+                                        max_isi=ISI_MAX, dt=DT)
     isis = np.concatenate([st.isi(as_neo(t)).rescale('s').magnitude
                            for t in trains])
-    ref, _ = np.histogram(isis, bins=edges)
+    ref, _ = np.histogram(isis, bins=edges - DT / 2)
     return ours, ref
 
 
@@ -212,7 +215,7 @@ def cv_isi(case):
     """CV of the ISIs. Reference: Elephant st.cv(st.isi(train), ddof=1).
     Elephant's default (ddof=0) divides the variance by n, ours by n - 1."""
     trains = case.trains[:N_SINGLE]
-    ours = isi_cv_monitor(as_monitor(trains), N_SINGLE)
+    ours = isi_cv_monitor(as_monitor(trains), N_SINGLE, dt=DT)
     ref = [st.cv(st.isi(as_neo(t)).magnitude, ddof=1) for t in trains]
     return ours, np.array(ref)
 
@@ -220,7 +223,7 @@ def cv_isi(case):
 def cv2(case):
     """CV2. Reference: Elephant st.cv2(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = cv2_monitor(as_monitor(trains), N_SINGLE)
+    ours = cv2_monitor(as_monitor(trains), N_SINGLE, dt=DT)
     ref = [st.cv2(st.isi(as_neo(t)).magnitude) for t in trains]
     return ours, np.array(ref)
 
@@ -228,7 +231,7 @@ def cv2(case):
 def lv(case):
     """L_V. Reference: Elephant st.lv(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = lv_monitor(as_monitor(trains), N_SINGLE)
+    ours = lv_monitor(as_monitor(trains), N_SINGLE, dt=DT)
     ref = [st.lv(st.isi(as_neo(t)).magnitude) for t in trains]
     return ours, np.array(ref)
 
@@ -242,7 +245,8 @@ def fano_factor(case):
     st.fanofactor divides the variance by n, ours by n - 1 (as CV_ISI):
     its values are multiplied by n / (n - 1), an exact conversion."""
     trains = case.trains[:N_SINGLE]
-    ours = fano_factor_monitor(as_monitor(trains), N_SINGLE, BIN_FANO, 0.0, T)
+    ours = fano_factor_monitor(as_monitor(trains), N_SINGLE, BIN_FANO, 0.0, T,
+                               dt=DT)
     n = int(round(T / BIN_FANO))
     starts = np.arange(n) * BIN_FANO - DT / 2
     ref = []
@@ -271,7 +275,7 @@ def cross_correlogram(case):
     ours, ref = [], []
     for a, b in pairs(case):
         ours.append(cross_correlogram_pair(a, b, DT, CCG_MAX_LAG, 0.0, T,
-                                           normalize=True)[1])
+                                           normalize=True, dt=DT)[1])
         binned = [conv.BinnedSpikeTrain(as_neo(x), bin_size=DT * pq.s,
                                         t_start=0 * pq.s, t_stop=T * pq.s)
                   for x in (a, b)]
@@ -287,8 +291,9 @@ def pearson(case):
     n_bins = int(round(T / BIN_PEARSON))
     ours, ref = [], []
     for a, b in pairs(case):
-        ours.append(pearson_pair(binned_counts(a, BIN_PEARSON, 0.0, n_bins),
-                                 binned_counts(b, BIN_PEARSON, 0.0, n_bins)))
+        ours.append(pearson_pair(
+            binned_counts(a, BIN_PEARSON, 0.0, n_bins, dt=DT),
+            binned_counts(b, BIN_PEARSON, 0.0, n_bins, dt=DT)))
         binned = conv.BinnedSpikeTrain([as_neo(a), as_neo(b)],
                                        bin_size=BIN_PEARSON * pq.s,
                                        t_start=0 * pq.s, t_stop=T * pq.s)
@@ -352,7 +357,8 @@ def spike_distance(case):
 def binned_rate(case):
     """Population rate in 1 ms bins. Reference: Elephant st.time_histogram
     (output='rate')."""
-    _, ours = binned_rate_monitor(as_monitor(case.trains), N, BIN_RATE, 0.0, T)
+    _, ours = binned_rate_monitor(as_monitor(case.trains), N, BIN_RATE, 0.0, T,
+                                  dt=DT)
     ref = st.time_histogram([as_neo(t) for t in case.trains],
                             bin_size=BIN_RATE * pq.s, t_start=0 * pq.s,
                             t_stop=T * pq.s, output='rate')

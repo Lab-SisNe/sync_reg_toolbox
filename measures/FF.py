@@ -13,9 +13,10 @@ Metric
     or rate-modulated on time scales up to w.
 
 Functions
-    fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end)
+    fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end,
+                        dt=None)
         F_i of every neuron of a SpikeMonitor
-    fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None)
+    fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None, dt=None)
         (ff_E, ff_I) from the dict returned by run_brunel
 
 Example
@@ -29,18 +30,30 @@ Notes
     discarded. Neurons without spikes in the windows get NaN: summarize
     with np.nanmean or np.nanmedian. F depends on w: for a renewal process
     it tends to CV_ISI^2 as w grows, and slow rate changes raise it once
-    the windows are long enough to see them.
+    the windows are long enough to see them. dt (optional) is the step of
+    the grid the spike times lie on; given, the windows are computed in
+    whole steps (see time_grid), and t_start and bin_size must be
+    multiples of dt.
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
 
+from time_grid import grid_bins
 
-def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end):
+
+def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end,
+                        dt=None):
     """Fano factor F_i of the spike counts of every neuron recorded by a
     SpikeMonitor.
 
     bin_size : counting window w (seconds), e.g. 0.05-0.1 s
+    dt       : step of the spike-time grid (seconds), optional; see the
+               module notes
 
     [t_start, t_end) (seconds) is divided into consecutive windows of width
     bin_size; an incomplete last window is discarded. The variance over the
@@ -58,7 +71,10 @@ def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end):
         raise ValueError("need at least two windows in [t_start, t_end)")
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    k = np.floor((t - t_start) / bin_size + 1e-8).astype(int)
+    if dt is None:
+        k = np.floor((t - t_start) / bin_size + 1e-8).astype(int)
+    else:
+        k = grid_bins(t, t_start, bin_size, dt)
     keep = (k >= 0) & (k < n_windows)
 
     # counts n_i(k), shape (n_neurons, n_windows), silent neurons included
@@ -74,10 +90,11 @@ def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end):
     return ff
 
 
-def fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None):
+def fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None, dt=None):
     """Fano factor for all cells, from the dict returned by run_brunel.
 
     bin_size : counting window w (seconds)
+    dt       : step of the spike-time grid (the simulation step), optional
 
     t_end defaults to the end of the simulation (from the rate monitor).
     Returns (ff_E, ff_I); use np.nanmedian / np.nanmean to summarize.
@@ -86,7 +103,7 @@ def fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None):
         rm = result['rateE']
         t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
     ff_E = fano_factor_monitor(result['spE'], result['NE'], bin_size,
-                               t_start, t_end)
+                               t_start, t_end, dt)
     ff_I = fano_factor_monitor(result['spI'], result['NI'], bin_size,
-                               t_start, t_end)
+                               t_start, t_end, dt)
     return ff_E, ff_I

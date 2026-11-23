@@ -12,9 +12,10 @@ Metric
     0 = perfectly periodic, 1 = Poisson, > 1 = bursty or rate-modulated.
 
 Functions
-    isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None)
+    isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None,
+                   dt=None)
         CV_ISI of every neuron of a SpikeMonitor
-    isi_cv(result, t_start=0.0, t_end=None)
+    isi_cv(result, t_start=0.0, t_end=None, dt=None)
         (cv_E, cv_I) from the dict returned by run_brunel
 
 Example
@@ -26,14 +27,23 @@ Notes
     Neurons with fewer than 3 spikes get NaN: summarize with np.nanmean or
     np.nanmedian, or report the distribution. CV_ISI uses all intervals at
     once, so slow changes of the rate inflate it even for clock-like
-    firing; CV2 and LV are robust to this.
+    firing; CV2 and LV are robust to this. dt (optional) is the step of the
+    grid the spike times lie on; given, the window is selected in whole
+    steps (see time_grid).
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
 
+from time_grid import in_window
 
-def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None):
+
+def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None,
+                   dt=None):
     """ISI CV (eq. 1.5-1.6) of every neuron recorded by a SpikeMonitor.
 
     Neurons with fewer than 3 spikes (< 2 ISIs, so the sample std is
@@ -42,9 +52,7 @@ def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None):
     """
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = t >= t_start
-    if t_end is not None:
-        keep &= t < t_end
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -62,13 +70,14 @@ def isi_cv_monitor(spike_monitor, n_neurons, t_start=0.0, t_end=None):
     return cv
 
 
-def isi_cv(result, t_start=0.0, t_end=None):
+def isi_cv(result, t_start=0.0, t_end=None, dt=None):
     """ISI CV for all cells, from the dict returned by run_brunel.
 
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (cv_E, cv_I); use np.nanmedian / np.nanmean to summarize.
     """
-    cv_E = isi_cv_monitor(result['spE'], result['NE'], t_start, t_end)
-    cv_I = isi_cv_monitor(result['spI'], result['NI'], t_start, t_end)
+    cv_E = isi_cv_monitor(result['spE'], result['NE'], t_start, t_end, dt)
+    cv_I = isi_cv_monitor(result['spI'], result['NI'], t_start, t_end, dt)
     return cv_E, cv_I
 
 

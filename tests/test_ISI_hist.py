@@ -6,9 +6,9 @@
 import numpy as np
 from scipy import stats
 
-from helpers import fake_result, gamma_process, panels, save, spike_monitor, \
-    style
-from measures.ISI_hist import isi_histogram, isi_histogram_monitor, \
+from helpers import DT, fake_result, gamma_process, panels, save, \
+    spike_monitor, style
+from measures.ISI_hist import isi_bins, isi_histogram, isi_histogram_monitor, \
     neuron_isis_monitor, pooled_isi_monitor
 
 rng = np.random.default_rng(0)
@@ -25,12 +25,37 @@ assert np.allclose(neuron_isis_monitor(monitor, 0), [0.2, 0.4])
 assert np.allclose(np.sort(pooled_isi_monitor(monitor)), [0.05, 0.2, 0.4])
 assert np.allclose(pooled_isi_monitor(monitor, t_start=0.15, t_end=0.5),
                    [0.05])                         # only 0.2 and 0.25 left
+# bins [m 0.1, (m + 1) 0.1): the ISIs 0.05, 0.2 and 0.4 are in bins 0, 2
+# and 4, although in floats 0.3 - 0.1 = 0.19999999999999998 and
+# 0.7 - 0.3 = 0.39999999999999997
 edges, counts = isi_histogram_monitor(monitor, bin_size=0.1)
-assert counts.sum() == 3 and np.allclose(edges, [0, 0.1, 0.2, 0.3, 0.4])
+assert list(counts) == [1, 0, 1, 0, 1]
+assert np.allclose(edges, [0, 0.1, 0.2, 0.3, 0.4, 0.5])
 
 result = fake_result(trains, [np.array([0.1, 0.4])], t_end=1.0)
 edges, h_E, h_I = isi_histogram(result, bin_size=0.1)
 assert h_E.sum() == 3 and h_I.sum() == 1 and len(h_E) == len(h_I)
+
+# ISIs exactly on a bin edge on the simulation grid are in the upper bin,
+# with dt (whole steps) and without (rounding margin). Each neuron fires
+# twice, gap steps apart, at its own place on the grid; times are built as
+# step * DT, as a simulator records them. With bins of 1 step (0.1 ms) or
+# 10 steps (1 ms), every ISI must be in bin gap // bin_steps.
+starts = np.arange(0, round(T / DT) - 50, 1009)     # ~500 places, 0-50 s
+for gap in (49, 50):
+    monitor = spike_monitor([np.array([s, s + gap]) * DT for s in starts])
+    for dt in (None, DT):
+        for bin_steps in (1, 10):
+            _, counts = isi_histogram_monitor(monitor, bin_steps * DT, dt=dt)
+            assert counts[gap // bin_steps] == len(starts)
+# with dt, ISIs off the grid and bins that are not whole steps are rejected
+for isi, bin_size in [(0.5 * DT, 10 * DT), (50 * DT, 2.5 * DT)]:
+    try:
+        isi_bins(np.array([isi]), bin_size, DT)
+        raise AssertionError("ISI off the grid or bin_size off the grid "
+                             "accepted")
+    except ValueError:
+        pass
 
 
 # --- 2. Gamma processes: the histogram follows the gamma density ----------

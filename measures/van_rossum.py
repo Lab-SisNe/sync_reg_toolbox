@@ -19,9 +19,10 @@ Functions
         d_vR of two sorted spike trains, computed exactly (no time grid);
         t_end = np.inf integrates to infinity, as in van Rossum (2001)
     van_rossum_monitor(spike_monitor, tau, t_start, t_end, n_pairs=500,
-                       seed=None)
+                       seed=None, dt=None)
         d_vR of random pairs of spiking neurons of a SpikeMonitor
-    van_rossum(result, tau, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+    van_rossum(result, tau, t_start=0.0, t_end=None, n_pairs=500, seed=42,
+               dt=None)
         (d_E, d_I) from the dict returned by run_brunel
 
 Example
@@ -30,11 +31,19 @@ Example
 
 Notes
     Times and tau in seconds. For tau -> 0, d_vR^2 -> (n_A + n_B)/2; for
-    tau >> T only the spike counts matter. Report tau.
+    tau >> T only the spike counts matter. Report tau. dt (optional) is the
+    step of the grid the spike times lie on; given, the window is selected
+    in whole steps (see time_grid).
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
+
+from time_grid import in_window
 
 
 def filtered_train(ts, tau, t):
@@ -84,13 +93,14 @@ def van_rossum_pair(ts_a, ts_b, tau, t_end):
 
 
 def van_rossum_monitor(spike_monitor, tau, t_start, t_end, n_pairs=500,
-                       seed=None):
+                       seed=None, dt=None):
     """van Rossum distance d_vR of n_pairs random pairs of cells in a
     SpikeMonitor.
 
     Only spikes in [t_start, t_end) (seconds) are used and the integral
     runs over [t_start, t_end]; tau is in seconds. Pairs of distinct
     neurons are drawn among those with at least one spike in the interval.
+    dt: step of the spike-time grid, optional (see the module notes).
     Returns an array with one distance per pair (NaN if fewer than two
     cells spiked).
     """
@@ -98,7 +108,7 @@ def van_rossum_monitor(spike_monitor, tau, t_start, t_end, n_pairs=500,
         raise ValueError("t_end must be greater than t_start")
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -117,17 +127,21 @@ def van_rossum_monitor(spike_monitor, tau, t_start, t_end, n_pairs=500,
     return values
 
 
-def van_rossum(result, tau, t_start=0.0, t_end=None, n_pairs=500, seed=42):
+def van_rossum(result, tau, t_start=0.0, t_end=None, n_pairs=500, seed=42,
+               dt=None):
     """van Rossum distance of random pairs per population, from the dict
     returned by run_brunel.
 
     t_end defaults to the end of the simulation (from the rate monitor).
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (d_E, d_I); use np.nanmean to summarize.
     """
     if t_end is None:
         rm = result['rateE']
         t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
     rng = np.random.default_rng(seed)
-    d_E = van_rossum_monitor(result['spE'], tau, t_start, t_end, n_pairs, rng)
-    d_I = van_rossum_monitor(result['spI'], tau, t_start, t_end, n_pairs, rng)
+    d_E = van_rossum_monitor(result['spE'], tau, t_start, t_end, n_pairs, rng,
+                             dt)
+    d_I = van_rossum_monitor(result['spI'], tau, t_start, t_end, n_pairs, rng,
+                             dt)
     return d_E, d_I

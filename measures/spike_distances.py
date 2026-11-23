@@ -28,10 +28,10 @@ Functions
         D_S of two sorted, non-empty spike trains
     isi_distance_monitor / spike_distance_monitor(spike_monitor, t_start,
                                                    t_end, n_pairs=500,
-                                                   seed=None)
+                                                   seed=None, dt=None)
         distances of random pairs of spiking neurons of a SpikeMonitor
     isi_distance / spike_distance(result, t_start=0.0, t_end=None,
-                                  n_pairs=500, seed=42)
+                                  n_pairs=500, seed=42, dt=None)
         (d_E, d_I) from the dict returned by run_brunel
     auxiliary_spikes(ts, t_start, t_end)
         edge convention: auxiliary spikes before the first and after the
@@ -45,11 +45,20 @@ Example
 Notes
     Times in seconds; spikes must lie in [t_start, t_end]. Values agree
     with PySpike 0.9. Two trains with the same rate but shifted spikes have
-    D_I = 0 and D_S > 0: the two distances are complementary.
+    D_I = 0 and D_S > 0: the two distances are complementary. dt
+    (optional, in the monitor and result functions) is the step of the
+    grid the spike times lie on; given, the window is selected in whole
+    steps (see time_grid).
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
+
+from time_grid import in_window
 
 
 def auxiliary_spikes(ts, t_start, t_end):
@@ -193,7 +202,7 @@ def spike_distance_pair(ts_a, ts_b, t_start, t_end):
 
 
 def _random_pairs(pair_function, spike_monitor, t_start, t_end, n_pairs,
-                  seed):
+                  seed, dt=None):
     """pair_function(ts_a, ts_b, t_start, t_end) of n_pairs random pairs of
     distinct cells with at least one spike in [t_start, t_end).
     """
@@ -201,7 +210,7 @@ def _random_pairs(pair_function, spike_monitor, t_start, t_end, n_pairs,
         raise ValueError("t_end must be greater than t_start")
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -221,30 +230,32 @@ def _random_pairs(pair_function, spike_monitor, t_start, t_end, n_pairs,
 
 
 def isi_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
-                         seed=None):
+                         seed=None, dt=None):
     """ISI-distance D_I of n_pairs random pairs of cells in a SpikeMonitor.
 
     Pairs of distinct neurons are drawn among those with at least one
     spike in [t_start, t_end) (seconds), and the profile is averaged over
-    [t_start, t_end]. Returns an array with one distance per pair (NaN if
+    [t_start, t_end]. dt: step of the spike-time grid, optional (see the
+    module notes). Returns an array with one distance per pair (NaN if
     fewer than two cells spiked).
     """
     return _random_pairs(isi_distance_pair, spike_monitor, t_start, t_end,
-                         n_pairs, seed)
+                         n_pairs, seed, dt)
 
 
 def spike_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
-                           seed=None):
+                           seed=None, dt=None):
     """SPIKE-distance D_S of n_pairs random pairs of cells in a
     SpikeMonitor.
 
     Pairs of distinct neurons are drawn among those with at least one
     spike in [t_start, t_end) (seconds), and the profile is averaged over
-    [t_start, t_end]. Returns an array with one distance per pair (NaN if
+    [t_start, t_end]. dt: step of the spike-time grid, optional (see the
+    module notes). Returns an array with one distance per pair (NaN if
     fewer than two cells spiked).
     """
     return _random_pairs(spike_distance_pair, spike_monitor, t_start, t_end,
-                         n_pairs, seed)
+                         n_pairs, seed, dt)
 
 
 def _t_end(result, t_end):
@@ -254,29 +265,37 @@ def _t_end(result, t_end):
     return t_end
 
 
-def isi_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42):
+def isi_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42,
+                 dt=None):
     """ISI-distance of random pairs per population, from the dict returned
     by run_brunel.
 
     t_end defaults to the end of the simulation (from the rate monitor).
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (d_E, d_I); use np.nanmean to summarize.
     """
     t_end = _t_end(result, t_end)
     rng = np.random.default_rng(seed)
-    d_E = isi_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng)
-    d_I = isi_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng)
+    d_E = isi_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng,
+                               dt)
+    d_I = isi_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng,
+                               dt)
     return d_E, d_I
 
 
-def spike_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42):
+def spike_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42,
+                   dt=None):
     """SPIKE-distance of random pairs per population, from the dict
     returned by run_brunel.
 
     t_end defaults to the end of the simulation (from the rate monitor).
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (d_E, d_I); use np.nanmean to summarize.
     """
     t_end = _t_end(result, t_end)
     rng = np.random.default_rng(seed)
-    d_E = spike_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng)
-    d_I = spike_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng)
+    d_E = spike_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng,
+                                 dt)
+    d_I = spike_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng,
+                                 dt)
     return d_E, d_I

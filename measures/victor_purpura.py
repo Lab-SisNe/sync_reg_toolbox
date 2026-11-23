@@ -16,9 +16,10 @@ Functions
     victor_purpura_pair(ts_a, ts_b, q)
         d_VP of two sorted spike trains (either may be empty)
     victor_purpura_monitor(spike_monitor, q, t_start, t_end, n_pairs=500,
-                           seed=None)
+                           seed=None, dt=None)
         d_VP of random pairs of spiking neurons of a SpikeMonitor
-    victor_purpura(result, q, t_start=0.0, t_end=None, n_pairs=500, seed=42)
+    victor_purpura(result, q, t_start=0.0, t_end=None, n_pairs=500, seed=42,
+                   dt=None)
         (d_E, d_I) from the dict returned by run_brunel
 
 Example
@@ -28,11 +29,19 @@ Example
 Notes
     Times in seconds, q in 1/s. d_VP is a count (it grows with the number
     of spikes); report q, and compare with independent trains of the same
-    rates to interpret it.
+    rates to interpret it. dt (optional) is the step of the grid the spike
+    times lie on; given, the window is selected in whole steps (see
+    time_grid).
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
+
+from time_grid import in_window
 
 
 def victor_purpura_pair(ts_a, ts_b, q):
@@ -66,19 +75,20 @@ def victor_purpura_pair(ts_a, ts_b, q):
 
 
 def victor_purpura_monitor(spike_monitor, q, t_start, t_end, n_pairs=500,
-                           seed=None):
+                           seed=None, dt=None):
     """Victor-Purpura distance d_VP of n_pairs random pairs of cells in a
     SpikeMonitor.
 
     Pairs of distinct neurons are drawn among those with at least one
-    spike in [t_start, t_end) (seconds); q is in 1/s. Returns an array with
+    spike in [t_start, t_end) (seconds); q is in 1/s. dt: step of the
+    spike-time grid, optional (see the module notes). Returns an array with
     one distance per pair (NaN if fewer than two cells spiked).
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -98,11 +108,12 @@ def victor_purpura_monitor(spike_monitor, q, t_start, t_end, n_pairs=500,
 
 
 def victor_purpura(result, q, t_start=0.0, t_end=None, n_pairs=500,
-                   seed=42):
+                   seed=42, dt=None):
     """Victor-Purpura distance of random pairs per population, from the
     dict returned by run_brunel.
 
     t_end defaults to the end of the simulation (from the rate monitor).
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (d_E, d_I); use np.nanmean to summarize.
     """
     if t_end is None:
@@ -110,7 +121,7 @@ def victor_purpura(result, q, t_start=0.0, t_end=None, n_pairs=500,
         t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
     rng = np.random.default_rng(seed)
     d_E = victor_purpura_monitor(result['spE'], q, t_start, t_end, n_pairs,
-                                 rng)
+                                 rng, dt)
     d_I = victor_purpura_monitor(result['spI'], q, t_start, t_end, n_pairs,
-                                 rng)
+                                 rng, dt)
     return d_E, d_I

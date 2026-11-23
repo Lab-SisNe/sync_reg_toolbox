@@ -16,14 +16,14 @@ Metric
 
 Functions
     cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
-                           normalize=False)
+                           normalize=False, dt=None)
         (lags, R) of two spike trains
     cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
                               t_end, n_pairs=500, seed=None,
-                              normalize=False)
+                              normalize=False, dt=None)
         (lags, R) with one row per random pair of a SpikeMonitor
     cross_correlogram(result, bin_size, max_lag, t_start=0.0, t_end=None,
-                      n_pairs=500, seed=42, normalize=False)
+                      n_pairs=500, seed=42, normalize=False, dt=None)
         (lags, R_E, R_I) from the dict returned by run_brunel
 
 Example
@@ -37,14 +37,23 @@ Notes
     cells, nu_i nu_j (1 - |tau|/T) (averaged over the pairs in the monitor
     functions), so that 1 = chance. A correlogram peak does not imply a
     direct connection: common input or co-varying rates produce it too.
+    dt (optional) is the step of the grid the spike times lie on; given,
+    the window and the lag bins are computed in whole steps (see
+    time_grid), and bin_size must be a multiple of dt.
+
+    Leave dt out for spike times that are not on a grid (continuous
+    times, or jittered or recorded data): with dt, such times raise a
+    ValueError.
 """
 
 import numpy as np
 from brian2 import second
 
+from time_grid import grid_steps, in_window, whole_steps
+
 
 def cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
-                           normalize=False):
+                           normalize=False, dt=None):
     """Cross-correlogram R_ij(tau) of two spike trains (eq. R_ij):
 
         R_ij(tau) = 1/T int_0^T x_i(t) x_j(t + tau) dt,
@@ -70,13 +79,15 @@ def cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
                 the value expected for independent trains with the same
                 rates (1 = no correlation, 2 = twice as many pairs as
                 chance); NaN if either train has no spikes
+    dt        : step of the spike-time grid (seconds), optional; given,
+                the window and the lag bins are computed in whole steps
 
     Returns (lags, R), lags in seconds.
     """
     ts_i = np.sort(np.asarray(ts_i, dtype=float))
     ts_j = np.sort(np.asarray(ts_j, dtype=float))
-    ts_i = ts_i[(ts_i >= t_start) & (ts_i < t_end)]
-    ts_j = ts_j[(ts_j >= t_start) & (ts_j < t_end)]
+    ts_i = ts_i[in_window(ts_i, t_start, t_end, dt)]
+    ts_j = ts_j[in_window(ts_j, t_start, t_end, dt)]
     K = int(round(max_lag / bin_size))
     lags = np.arange(-K, K + 1) * bin_size
 
@@ -90,11 +101,18 @@ def cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
     first = np.repeat(lo, n_per_spike)
     offset = np.arange(n_per_spike.sum()) - np.repeat(
         np.cumsum(n_per_spike) - n_per_spike, n_per_spike)
-    diffs = ts_j[first + offset] - np.repeat(ts_i, n_per_spike)
-
-    # bin index; rounding guards differences on a bin edge against float
-    # error (spike times on the simulation grid)
-    k = np.floor(np.round(diffs / bin_size + 0.5, 6)).astype(int) + K
+    if dt is None:
+        diffs = ts_j[first + offset] - np.repeat(ts_i, n_per_spike)
+        # bin index; rounding guards differences on a bin edge against
+        # float error (spike times on the simulation grid)
+        k = np.floor(np.round(diffs / bin_size + 0.5, 6)).astype(int) + K
+    else:
+        # differences d in whole steps, bins of n steps: bin k holds
+        # (k - 1/2) n <= d < (k + 1/2) n, i.e. k = floor((2 d + n) / (2 n))
+        n = whole_steps(bin_size, dt, 'bin_size')
+        d = (grid_steps(ts_j, dt)[first + offset]
+             - np.repeat(grid_steps(ts_i, dt), n_per_spike))
+        k = (2 * d + n) // (2 * n) + K
     k = k[(k >= 0) & (k <= 2 * K)]
     counts = np.bincount(k, minlength=2 * K + 1)
     T = t_end - t_start
@@ -108,7 +126,8 @@ def cross_correlogram_pair(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
 
 
 def cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
-                              t_end, n_pairs=500, seed=None, normalize=False):
+                              t_end, n_pairs=500, seed=None, normalize=False,
+                              dt=None):
     """Cross-correlograms R_ij(tau) of n_pairs random pairs of cells in a
     SpikeMonitor (see cross_correlogram_pair).
 
@@ -124,6 +143,8 @@ def cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
                 sum R_ij / sum nu_i nu_j (1 = independent cells). Averaging
                 each pair's own ratio instead would be dominated by pairs
                 with few spikes, whose chance coincidences give huge ratios.
+    dt        : step of the spike-time grid (seconds), optional; see
+                cross_correlogram_pair
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
@@ -132,7 +153,7 @@ def cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
 
     idx = np.asarray(spike_monitor.i)
     t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t_start) & (t < t_end)
+    keep = in_window(t, t_start, t_end, dt)
     idx, t = idx[keep], t[keep]
 
     order = np.lexsort((t, idx))          # sort by neuron, then time
@@ -150,7 +171,7 @@ def cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
     for k in range(n_pairs):
         a, b = rng.choice(len(trains), size=2, replace=False)
         R[k] = cross_correlogram_pair(trains[a], trains[b], bin_size,
-                                      max_lag, t_start, t_end)[1]
+                                      max_lag, t_start, t_end, dt=dt)[1]
         rate_products[k] = len(trains[a]) * len(trains[b]) / T ** 2
     if normalize:
         R /= rate_products.mean() * (1 - np.abs(lags) / T)
@@ -158,11 +179,12 @@ def cross_correlogram_monitor(spike_monitor, bin_size, max_lag, t_start,
 
 
 def cross_correlogram(result, bin_size, max_lag, t_start=0.0, t_end=None,
-                      n_pairs=500, seed=42, normalize=False):
+                      n_pairs=500, seed=42, normalize=False, dt=None):
     """Cross-correlograms of random pairs per population, from the dict
     returned by run_brunel (see cross_correlogram_monitor for normalize).
 
     t_end defaults to the end of the simulation (from the rate monitor).
+    dt: step of the spike-time grid (the simulation step), optional.
     Returns (lags, R_E, R_I), each R of shape (n_pairs, number of lags);
     use R.mean(axis=0) for the population-averaged correlogram.
     """
@@ -172,8 +194,8 @@ def cross_correlogram(result, bin_size, max_lag, t_start=0.0, t_end=None,
     rng = np.random.default_rng(seed)
     lags, R_E = cross_correlogram_monitor(result['spE'], bin_size, max_lag,
                                           t_start, t_end, n_pairs, rng,
-                                          normalize)
+                                          normalize, dt)
     _, R_I = cross_correlogram_monitor(result['spI'], bin_size, max_lag,
                                        t_start, t_end, n_pairs, rng,
-                                       normalize)
+                                       normalize, dt)
     return lags, R_E, R_I

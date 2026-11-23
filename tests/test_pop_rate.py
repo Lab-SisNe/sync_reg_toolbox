@@ -5,8 +5,8 @@
 
 import numpy as np
 
-from helpers import COLORS, fake_result, legend, modulated_poisson, on_grid, \
-    panels, poisson, raster, save, spike_monitor, style
+from helpers import COLORS, DT, fake_result, legend, modulated_poisson, \
+    on_grid, panels, poisson, raster, save, spike_monitor, style
 from measures.pop_rate import binned_rate, binned_rate_monitor
 
 rng = np.random.default_rng(0)
@@ -20,6 +20,19 @@ monitor = spike_monitor([np.array([0.001, 0.0015, 0.012]), np.array([0.0105])])
 t_m, r = binned_rate_monitor(monitor, 2, 0.01, 0, 0.025)   # 2 full bins
 assert np.allclose(t_m, [0, 0.01])
 assert np.allclose(r, [2 / (2 * 0.01), 2 / (2 * 0.01)])
+# [0, 0.3) holds 3 whole bins of 0.1 s, although 0.3 / 0.1 is
+# 2.9999999999999996 in floats
+t_m, r = binned_rate_monitor(monitor, 2, 0.1, 0, 0.3)
+assert len(t_m) == 3
+# spikes on the simulation grid, one every 7 steps, so many lie exactly on
+# a 5 ms bin edge: with dt (whole steps) and without (rounding) each is in
+# the bin that starts there
+grid = spike_monitor([np.arange(0, 20000, 7) * DT])
+for dt in (None, DT):
+    _, r = binned_rate_monitor(grid, 1, 5e-3, 0, 2.0, dt)
+    assert list(np.round(r[:3] * 5e-3).astype(int)) == [8, 7, 7]
+assert np.array_equal(binned_rate_monitor(grid, 1, 5e-3, 0, 2.0, DT)[1],
+                      binned_rate_monitor(grid, 1, 5e-3, 0, 2.0)[1])
 trains = [poisson(RATE, 2, rng) for _ in range(N)]
 t_m, r = binned_rate_monitor(spike_monitor(trains), N, 0.005, 0, 2)
 counts = np.histogram(np.concatenate(trains), np.arange(0, 2.0001, 0.005))[0]
