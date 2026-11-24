@@ -9,20 +9,8 @@
 #     per grid step, viridis) and in which direction (arrows, pointing up
 #     CV2 or PLV, length proportional to the rate); white: the borders,
 #     the ridges of this rate (the strong ones, as in A-D)
-#   G the regimes between the borders, their colors blended across each
-#     border over TRANSITION_G in g; circles: the anchor regimes (REGIMES of
-#     network/run_brunel.py), on the map of their delay
-# Grid_gradient_thresholds: how the borders relate to thresholds
-#   A-D  each measure along g at eta = ETA_CUT, a line that crosses the
-#        three borders of the D = 1.5 ms grid: the runs, the smoothed map
-#        and its slope along g, and the borders (dashed)
-#   E-H  the values of each measure on the points of each border, named by
-#        the regimes on its two sides (the more irregular or synchronous
-#        last); only the strong borders (SHOW_RATE) that change the regime
-#        along the axis of the measure (axis_borders)
-#   solid: the single threshold on the measure whose side agrees best with
-#   the regimes of the borders (the script prints the agreement, over the
-#   active plane)
+#   G the regimes between the borders; circles: the anchor regimes (REGIMES
+#     of network/run_brunel.py), on the map of their delay
 #
 # Borders, step by step:
 # 1. Each map (CV2, LV, PLV, spectral entropy of the 400 runs, from
@@ -51,18 +39,12 @@
 #    inside a region (between two SR pieces, say) leaves both pieces in the
 #    same group. The regime is SR, AR, AI or SI by the two axes. Runs are
 #    quiescent (Q) below RATE_Q (grid_regimes.py); SI is not split by
-#    frequency.
+#    frequency. A region smaller than MIN_AREA grid steps squared (a sliver
+#    where borders of the two axes nearly meet) joins the neighbouring
+#    regime it shares the longest border with.
 # SIGMA sets the scale of the borders: with less smoothing the weak border
 # of the SI corner breaks into noise, with more the borders move towards
 # the middle of the broad ramps (CV2 and LV rise steadily from g ~ 3.5).
-#
-# Relation to thresholds: a threshold c makes the border the iso-line
-# m = c; the gradient makes it the line of steepest change. Across a smooth
-# step from a low to a high plateau the steepest point is the middle of the
-# step, so a border acts as a threshold placed by the data at mid-transition
-# (and free to vary along the border). A jump (the SR edge of PLV) gives the
-# same border for any threshold inside it; a broad ramp (CV2, LV) puts it
-# in the middle of the ramp, above its onset.
 #
 # Anchor regimes: in each region, the run of the grid farthest from every
 # border of the region (and from the edges of the plane) is its most
@@ -79,9 +61,8 @@
 #   python figures/grid_gradient.py --grid data/grid_D2        (D = 2 ms)
 #   python figures/grid_gradient.py --sigma 1.5                (other scale)
 #   python figures/grid_gradient.py --t-start 0.5              (transient)
-# Writes figures/output/Grid_gradient.pdf/.png and
-# Grid_gradient_thresholds.pdf/.png (with the suffix _D2, _sigma1.5, ... for
-# other grids or scales).
+# Writes figures/output/Grid_gradient.pdf/.png (with the suffix _D2,
+# _sigma1.5, ... for other grids or scales).
 
 import argparse
 import os
@@ -94,12 +75,10 @@ import numpy as np
 from contourpy import contour_generator
 from matplotlib import patheffects
 from brian2 import ms
-from matplotlib.colors import ListedColormap, to_rgb
-from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
+from matplotlib.colors import ListedColormap
 from scipy.interpolate import RectBivariateSpline
-from scipy.ndimage import (distance_transform_edt, gaussian_filter, label,
-                           uniform_filter)
+from scipy.ndimage import (binary_dilation, distance_transform_edt,
+                           gaussian_filter, label)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
@@ -114,28 +93,26 @@ SIGMA = 2.0                # grid steps, smoothing before the derivatives
 MIN_RATE = 0.01            # color change per grid step, least for a border
 MIN_LENGTH = 1.0           # grid steps, shortest border (shorter: noise)
 PROBE = 5                  # fine pixels off a border where its sides are read
+MIN_AREA = 4.0             # grid steps squared, smallest region of a regime
+                           # (smaller: taken by the neighbouring regime it
+                           # shares the longest border with)
 SHOW_RATE = 0.05           # color change per grid step, least median along a
                            # border for Grid_gradient to draw it (the weaker
                            # ones, 0.01 .. 0.04 on data/grid_D2, are ripples
                            # inside a region; they still cut the plane)
 AXES = {'regularity': ('cv2', 'lv'), 'synchrony': ('plv', 'se_5k')}
-LINE_COLORS = {'regularity': '#2171B5', 'synchrony': '#6A51A3'}
 REGIME_NAMES = ['Q', 'SR', 'AR', 'AI', 'SI']
 COLORS = {'Q': '0.88', 'SR': 'k', 'AR': 'C1', 'AI': 'C0', 'SI': 'C3'}
-TRANSITION_G = 0.6         # width in g of the color blend across a border
 AXIS_OF = {key: axis for axis, keys in AXES.items() for key in keys}
 NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': 'PLV',
          'se_5k': 'spectral entropy'}
 PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'PLV', 'se_5k': 'entropy'}
 HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se_5k': -1}    # sign of the irregular
                                                      # or synchronous side
-ETA_CUT = 3.8              # profiles of Grid_gradient_thresholds (crosses
-                           # the three borders of the D = 1.5 ms grid)
 OUTLINE = [patheffects.withStroke(linewidth=2.6, foreground='w')]
 LABEL_OUTLINE = [patheffects.withStroke(linewidth=2.2, foreground='w')]
-SLOPE_COLOR = '0.87'
-ANCHOR = dict(ls='', marker='o', ms=4.5, mfc='w', mec='k', mew=1.0,
-              path_effects=[patheffects.withStroke(linewidth=2.0,
+ANCHOR = dict(ls='', marker='o', ms=3.0, mfc='w', mec='k', mew=0.8,
+              path_effects=[patheffects.withStroke(linewidth=1.5,
                                                    foreground='w')])
 
 FINE, G_LIM, ETA_LIM = gr.FINE, gr.G_LIM, gr.ETA_LIM
@@ -258,8 +235,28 @@ def high_pieces(lines, maps, active):
     return np.isin(pieces, 1 + np.flatnonzero(median >= cut_at))
 
 
-def classify(found, quiet):
-    """Index in REGIME_NAMES of every point of the fine grid."""
+def merge_islands(codes, min_px):
+    """codes with every region (connected, of one regime) smaller than
+    min_px fine pixels given to the regime it shares the longest border
+    with, smallest regions first."""
+    codes = codes.copy()
+    while True:
+        regions = []
+        for k in np.unique(codes):
+            pieces, n = label(codes == k)
+            sizes = np.bincount(pieces.ravel())[1:]
+            regions += [(sizes[j], pieces == j + 1) for j in range(n)
+                        if sizes[j] < min_px]
+        if not regions:
+            return codes
+        size, region = min(regions, key=lambda r: r[0])
+        ring = binary_dilation(region) & ~region
+        codes[region] = np.bincount(codes[ring]).argmax()
+
+
+def classify(found, quiet, min_px=0):
+    """Index in REGIME_NAMES of every point of the fine grid; regions
+    smaller than min_px fine pixels join a neighbour (merge_islands)."""
     active = ~quiet
     high = {axis: high_pieces(b['lines'], b['maps'], active)
             for axis, b in found.items()}
@@ -267,7 +264,7 @@ def classify(found, quiet):
     regime = np.where(irregular, np.where(sync, 'SI', 'AI'),
                       np.where(sync, 'SR', 'AR'))
     regime[quiet] = 'Q'
-    return np.vectorize(REGIME_NAMES.index)(regime)
+    return merge_islands(np.vectorize(REGIME_NAMES.index)(regime), min_px)
 
 
 def deepest_runs(m, a):
@@ -288,7 +285,7 @@ def deepest_runs(m, a):
     return out
 
 
-# --- relation to thresholds ------------------------------------------------
+# --- sides of a border -----------------------------------------------------
 
 def on_border(line, Z, quiet):
     """Values of the map Z on the points of a border off the quiescent
@@ -316,33 +313,6 @@ def side_names(line, w, codes):
     return ' | '.join(names)
 
 
-def equivalent_thresholds(a):
-    """Per measure: the single threshold whose side agrees best with the
-    regions of the borders, and the fraction of the active plane that
-    agrees with it."""
-    active = ~a['quiet']
-    R = REGIME_NAMES
-    high_side = {
-        'regularity': np.isin(a['codes'], [R.index('AI'), R.index('SI')]),
-        'synchrony': np.isin(a['codes'], [R.index('SR'), R.index('SI')])}
-    out = {}
-    for key, axis in AXIS_OF.items():
-        v, target = a['fine'][key][active], high_side[axis][active]
-        sign = HIGH[key]
-        levels = np.linspace(v.min(), v.max(), 501)
-        agree = np.array([np.mean((sign*v > sign*c) == target)
-                          for c in levels])
-        out[key] = dict(best=levels[agree.argmax()], agree=agree.max())
-    return out
-
-
-def crossings(line, eta):
-    """g where a border crosses the line eta = const."""
-    g, e = line[:, 0], line[:, 1] - eta
-    i = np.nonzero(np.sign(e[:-1]) != np.sign(e[1:]))[0]
-    return g[i] - e[i]*(g[i + 1] - g[i])/(e[i + 1] - e[i])
-
-
 # --- figures --------------------------------------------------------------
 
 def analyse(m, sigma):
@@ -350,7 +320,8 @@ def analyse(m, sigma):
     log_rate = np.log10(np.maximum(m['rate'], 1e-3))
     quiet = 10**gr.fine_map(m, log_rate) < gr.RATE_Q
     found = borders(m, sigma)
-    return dict(quiet=quiet, found=found, codes=classify(found, quiet),
+    codes = classify(found, quiet, MIN_AREA*grid_step(m)**2)
+    return dict(quiet=quiet, found=found, codes=codes,
                 fine={key: gr.fine_map(m, m[key]) for key in AXIS_OF},
                 rate=edge_rate([smooth_map(m, key, sigma)
                                 for key in AXIS_OF])[0])
@@ -432,26 +403,6 @@ def draw_lines(ax, lines, quiet, color='k', outline=False):
                 path_effects=OUTLINE if outline else None)
 
 
-def blend(ax, codes):
-    """Redraw the regime map of ax with its colors blended across the
-    borders: each color weighted by the fraction of its region in a box
-    TRANSITION_G wide in g and as long on the page along eta."""
-    box = ax.get_position()
-    fig_w, fig_h = ax.figure.get_size_inches()
-    g_span, eta_span = np.diff(G_LIM)[0], np.diff(ETA_LIM)[0]
-    transition_eta = (TRANSITION_G*(box.width*fig_w)/g_span
-                      * eta_span/(box.height*fig_h))
-    size = (round(transition_eta/eta_span*(FINE - 1)),
-            round(TRANSITION_G/g_span*(FINE - 1)))
-    image = np.zeros(codes.shape + (3,))
-    for k, r in enumerate(REGIME_NAMES):
-        weight = uniform_filter((codes == k).astype(float), size,
-                                mode='nearest')
-        image += weight[..., None]*np.array(to_rgb(COLORS[r]))
-    ax.images[0].set_data(np.clip(image, 0, 1))
-    ax.images[0].set_interpolation('bilinear')
-
-
 def gradient_map(ax, fig, b, quiet, vmax, steps):
     """Rate of change of the two maps of an axis (viridis), its direction
     every two grid steps (arrows, pointing up CV2 or PLV, as long as the
@@ -527,7 +478,6 @@ def plot(m, D, sigma, a):
     for ax in (*axes[:, 0], ax_reg):
         ax.set_ylabel(r'external drive $\eta$')
     fig.tight_layout(h_pad=1.2, w_pad=1.5)
-    blend(ax_reg, a['codes'])                  # needs the final panel size
     fig.canvas.draw()
     for ax, name in zip(axes[0], ('regularity', 'synchrony')):
         box = ax.get_position()
@@ -536,90 +486,6 @@ def plot(m, D, sigma, a):
     for row, letters in zip(axes, ('AB', 'CD', 'EF')):
         panel_labels(fig, list(zip(row, letters)), pad=-0.015)  # at the
     panel_labels(fig, [(ax_reg, 'G')], pad=-0.015)              # titles
-    return fig
-
-
-def axis_borders(a, axis):
-    """The strong borders of an axis (strong) that change the regime along
-    that axis (regular to irregular, or asynchronous to synchronous), with
-    the names of their two sides."""
-    b, out = a['found'][axis], []
-    letter = 1 if axis == 'regularity' else 0       # R/I or A/S
-    for line in strong(b, a['quiet']):
-        names = side_names(line, b['w'], a['codes'])
-        low, high = names.split(' | ')
-        if 'Q' not in names and low[letter] != high[letter]:
-            out.append((line, names))
-    return out
-
-
-def threshold_figure(m, sigma, a, eq):
-    """Each measure along g at eta = ETA_CUT (top) and on the borders
-    (bottom), with the single threshold closest to the borders."""
-    fig, axes = plt.subplots(2, 4, figsize=(7.0, 4.3), sharey=True)
-    g_fine = np.linspace(*G_LIM, FINE)
-    row = np.argmin(np.abs(np.linspace(*ETA_LIM, FINE) - ETA_CUT))
-    runs = np.isclose(m['eta'], ETA_CUT) & (m['rate'] >= gr.RATE_Q)
-    for (ax_cut, ax_box), key in zip(axes.T, AXIS_OF):
-        axis = AXIS_OF[key]
-        color, found = LINE_COLORS[axis], axis_borders(a, axis)
-        value, d_g, _ = smooth_map(m, key, sigma)
-        slope = np.abs(d_g[row])
-        ax_cut.fill_between(g_fine, 0, slope/slope.max(), color=SLOPE_COLOR,
-                            lw=0)
-        ax_cut.plot(g_fine, value[row], color=color, lw=1.0)
-        ax_cut.plot(m['g'][runs], m[key][runs], 'o', ms=2.2, color=color,
-                    mec='none')
-        for line, _ in found:
-            for g in crossings(line, ETA_CUT):
-                ax_cut.axvline(g, color=color, lw=0.8, ls='--')
-        boxes = sorted(((line[:, 0].mean(), names,
-                         on_border(line, a['fine'][key], a['quiet']))
-                        for line, names in found), key=lambda box: box[0])
-        ax_box.boxplot([box[2] for box in boxes], whis=(10, 90),
-                       showfliers=False, widths=0.4, patch_artist=True,
-                       boxprops=dict(facecolor='w', edgecolor=color),
-                       medianprops=dict(color=color, lw=1.2),
-                       whiskerprops=dict(color=color),
-                       capprops=dict(color=color))
-        ax_box.set_xticks(range(1, len(boxes) + 1),
-                          [box[1] for box in boxes])
-        ax_box.set_xlim(0.3, 2.7)                   # same box width
-        for ax in (ax_cut, ax_box):
-            ax.axhline(eq[key]['best'], color='k', lw=0.7, zorder=1)
-            ax.set_ylim(0, 1.05)
-            ax.set_yticks([0, 0.5, 1])
-            style(ax)
-        ax_box.text(2.7, eq[key]['best'] + 0.02, f"{eq[key]['best']:.2f}",
-                    ha='right', va='bottom', fontsize=FONTSIZE - 1)
-        ax_cut.set_title(NAMES[key], fontsize=FONTSIZE)
-        ax_cut.set_xlim(*G_LIM)
-        ax_cut.set_xticks([0, 2, 4, 6, 8])
-        ax_cut.set_xlabel(r'relative inhibition $g$')
-        ax_box.set_xlabel('border')
-    axes[0, 0].set_ylabel(f'value at $\\eta$ = {ETA_CUT:g}')
-    axes[1, 0].set_ylabel('value on the border')
-    handles = [
-        Line2D([], [], ls='', marker='o', ms=2.2, color='0.3', mec='none',
-               label=f'runs at $\\eta$ = {ETA_CUT:g}'),
-        Line2D([], [], color='0.3', lw=1.0,
-               label=f'smoothed ($\\sigma$ = {sigma:g} grid steps)'),
-        Patch(color=SLOPE_COLOR, label='|slope| along $g$ (scaled)'),
-        Line2D([], [], color='0.3', lw=0.8, ls='--', label='border'),
-        Patch(facecolor='w', edgecolor='0.3',
-              label='values along a border (quartiles, 10-90%)'),
-        Line2D([], [], color='k', lw=0.7, label='best single threshold')]
-    fig.legend(handles=handles, loc='lower center', ncol=3, frameon=False,
-               fontsize=FONTSIZE - 1, bbox_to_anchor=(0.5, 0.0),
-               handlelength=1.8, columnspacing=1.5)
-    fig.tight_layout(h_pad=2.6, w_pad=0.6, rect=(0, 0.09, 1, 0.95))
-    fig.canvas.draw()
-    for pair, name in ((axes[0, :2], 'regularity'), (axes[0, 2:], 'synchrony')):
-        left, right = pair[0].get_position(), pair[1].get_position()
-        fig.text((left.x0 + right.x1)/2, left.y1 + 0.055, name, ha='center',
-                 va='bottom', fontsize=FONTSIZE + 1, fontweight='bold')
-    panel_labels(fig, list(zip(axes[0], 'ABCD')), pad=-0.028)  # at the
-    panel_labels(fig, list(zip(axes[1], 'EFGH')), pad=0.012)   # titles
     return fig
 
 
@@ -642,10 +508,7 @@ if __name__ == '__main__':
     D = gr.grid_delay(args.grid)
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
-    eq = equivalent_thresholds(a)
-    figures = {'Grid_gradient': plot(m, D, args.sigma, a),
-               'Grid_gradient_thresholds': threshold_figure(m, args.sigma, a,
-                                                            eq)}
+    figures = {'Grid_gradient': plot(m, D, args.sigma, a)}
 
     print('borders (values on them: median, 10-90%):')
     for axis, b in a['found'].items():
@@ -660,10 +523,6 @@ if __name__ == '__main__':
                   ', '.join(f"{PLAIN[k]} {np.median(v):.2f} "
                             f"({np.percentile(v, 10):.2f}..{np.percentile(v, 90):.2f})"
                             for k, v in values.items()))
-    print('single thresholds (fraction of the active plane in the same '
-          'regions as the borders):')
-    for key, t in eq.items():
-        print(f"  {PLAIN[key]:8s} {t['best']:.2f} ({t['agree']:.1%})")
     print('runs per regime: ' + ', '.join(
         f"{r} {np.sum(codes == k)}" for k, r in enumerate(REGIME_NAMES)))
     print('runs farthest from the borders of each region (grid steps):')

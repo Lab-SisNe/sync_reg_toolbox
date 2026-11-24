@@ -79,6 +79,7 @@ def run_metrics(path, t_start=T_START):
     from measures.PLV import network_spikes, plv, population_signal
     from measures.PSD import peak_frequency, psd
     from measures.spectral_entropy import spectral_entropy
+    from time_grid import in_window
 
     result = load_run(path)
     spikes = network_spikes(result)
@@ -86,16 +87,17 @@ def run_metrics(path, t_start=T_START):
     y, dt = population_signal(result)
     t_end = len(y)*dt
     t = np.asarray(spikes.t/second)
-    M = np.bincount(np.asarray(spikes.i)[t >= t_start], minlength=N)
+    M = np.bincount(np.asarray(spikes.i)[in_window(t, t_start, dt=dt)],
+                    minlength=N)
     row = dict(g=result['g'], eta=result['eta'],
                rate=M.sum()/(N*(t_end - t_start)))
     row.update({key: np.nan for key in FIELDS if key not in row})
     if row['rate'] < RATE_Q:
         return row
 
-    row['cv'] = np.nanmean(isi_cv_monitor(spikes, N, t_start, t_end))
-    row['cv2'] = np.nanmean(cv2_monitor(spikes, N, t_start, t_end))
-    row['lv'] = np.nanmean(lv_monitor(spikes, N, t_start, t_end))
+    row['cv'] = np.nanmean(isi_cv_monitor(spikes, N, t_start, t_end, dt))
+    row['cv2'] = np.nanmean(cv2_monitor(spikes, N, t_start, t_end, dt))
+    row['lv'] = np.nanmean(lv_monitor(spikes, N, t_start, t_end, dt))
     f, S = psd(y[int(round(t_start/dt)):], dt, segment_length=0.4)
     row['se_1k'] = spectral_entropy(f, S, 5, 1000)
     row['se_5k'] = spectral_entropy(f, S, 5, None)

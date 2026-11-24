@@ -173,17 +173,10 @@ maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
 weak border inside one regime, e.g. between two SR pieces, does not create
 a new region). In each region, the run farthest from every border is
 its most representative example; on the D = 2 ms grid these are the four
-anchor regimes (`REGIMES`), marked on the map. Panel E shows how fast the
-four maps change; in F the colors of the regimes blend across the
-borders. A second figure, `figures/output/Grid_gradient_thresholds.pdf`, relates
-the borders to thresholds: the measures along a cut through the three
-borders, and their values on each border. A border acts as a threshold
-placed at the steepest point of each transition: on the D = 2 ms grid,
-CV2 ≈ 0.38, L_V ≈ 0.18, PLV ≈ 0.55 and spectral entropy ≈ 0.62 reproduce
-its regions to 97% (0.42, 0.20, 0.54 and 0.63 on the earlier NEST grid). The script prints these values and the runs farthest
-from the borders. It reads the cached `metrics.csv`; `--sigma` changes the
-smoothing. Figures: `figures/output/Grid_gradient_D2.pdf` (D = 2 ms, with the
-anchors) and `figures/output/Grid_gradient.pdf` (D = 1.5 ms):
+anchor regimes (`REGIMES`), marked on the map. Panels E and F show how
+fast the maps of each axis change, and G the regimes. The script prints
+the borders and the runs farthest from them. It reads the cached `metrics.csv`; `--sigma` changes the
+smoothing.
 
 ```bash
 micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid_D2
@@ -205,7 +198,6 @@ of the D = 2 ms grid (`regime_run`):
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
 | `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
-| `fig_external_input.py` | validation of the external input of `run_brunel`: delivered rate, Fano factor, spikes per step, free membrane potential and firing rate of unconnected neurons, against `PoissonGroup`, `PoissonInput` and theory |
 
 The perturbation and STTC-pair figures simulate AI and SI again (2.2 s),
 in 2 to 5 minutes each;
