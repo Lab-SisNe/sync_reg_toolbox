@@ -16,13 +16,53 @@ REGIMES = {'SR': dict(g=3.1, eta=0.8, D=2.0*ms),
            'SI': dict(g=6.8, eta=3.6, D=2.0*ms)}
 
 
+def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
+    """Source (i) and target (j) indices of a fixed in-degree connection:
+    every target receives exactly C inputs, drawn without replacement from
+    the n_pre sources, never from itself.
+
+    Source k is network neuron offset + k; targets are network neurons
+    0 .. n_post-1. Each target ranks the sources by a uniform random key and
+    takes the C smallest; its own key is set above all others. The pairs
+    are returned sorted by source, so that the synapses of each source are
+    contiguous in memory (spike propagation is several times faster).
+    """
+    if C > n_pre - 1:
+        raise ValueError("the in-degree C must be smaller than the source "
+                         "population")
+    i, j = [], []
+    for start in range(0, n_post, chunk):
+        post = np.arange(start, min(start + chunk, n_post))
+        keys = rng.random((len(post), n_pre))
+        own = post - offset                  # target's index among the sources
+        inside = (own >= 0) & (own < n_pre)
+        keys[inside, own[inside]] = 2.0      # the other keys are < 1
+        i.append(np.argpartition(keys, C, axis=1)[:, :C].ravel())
+        j.append(np.repeat(post, C))
+    i, j = np.concatenate(i), np.concatenate(j)
+    order = np.argsort(i, kind='stable')     # by source, then target
+    return i[order], j[order]
+
+
+
 def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False,
-               v_fraction=0.02):
+               v_fraction=0.02, connectivity='bernoulli'):
     """Brunel (2000) network of LIF neurons with delta synapses.
 
     Each input spike makes v jump by J (excitatory) or -g*J (inhibitory)
-    after the delay D. Each pair is connected with probability epsilon.
+    after the delay D.
+
+    connectivity : 'bernoulli'      (default) each pair is connected with
+                                    probability epsilon, so the in-degrees
+                                    vary around C_E and C_I (autapses are
+                                    possible)
+                   'fixed_indegree' every neuron receives exactly
+                                    C_E = epsilon*N_E excitatory and
+                                    C_I = epsilon*N_I inhibitory inputs, as
+                                    in Brunel (2000), and no neuron connects
+                                    to itself. The sources are drawn with a
+                                    numpy generator seeded with n_seed.
 
     Refractory period: v is clamped at V_r and every input arriving during
     it, recurrent or external, is lost (on_pre multiplies the jump by
@@ -54,6 +94,10 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
 
     The four anchor regimes are obtained with run_brunel(**REGIMES[name]).
     """
+    if connectivity not in ('bernoulli', 'fixed_indegree'):
+        raise ValueError("connectivity must be 'bernoulli' or "
+                         "'fixed_indegree'")
+
     seed(n_seed)
 
     # Reset session
@@ -79,12 +123,20 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     E = G[:NE]
     I = G[NE:]
 
+    # E cell k is network neuron k, I cell k is network neuron NE + k
     S_E = Synapses(E, G, delay=D,
                    on_pre='v_post += J*int(not_refractory_post)')
-    S_E.connect(p=epsilon)
     S_I = Synapses(I, G, delay=D,
                    on_pre='v_post -= g*J*int(not_refractory_post)')
-    S_I.connect(p=epsilon)
+    if connectivity == 'bernoulli':
+        S_E.connect(p=epsilon)
+        S_I.connect(p=epsilon)
+    else:
+        rng = np.random.default_rng(n_seed)
+        pre, post = fixed_indegree(NE, N, CE, 0, rng)
+        S_E.connect(i=pre, j=post)
+        pre, post = fixed_indegree(NI, N, CI, NE, rng)
+        S_I.connect(i=pre, j=post)
 
     # Threshold external rate for delta-like voltage jumps.
     # For the canonical Brunel parameterization, each neuron
@@ -115,6 +167,7 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     result = dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
                   NE=NE, NI=NI, CE=CE, CI=CI, g=g, eta=eta, nu_ext=nu_ext,
                   S_E=S_E, S_I=S_I, J=J, D=D, synapse='delta',
+                  connectivity=connectivity,
                   tau_m=tau_m, tau_ref=tau_ref)
     if record_v:
         result.update(vE=vE, vI=vI)

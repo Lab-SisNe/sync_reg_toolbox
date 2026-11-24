@@ -80,10 +80,17 @@ print(rate_E, np.nanmean(cv_E), np.nanmean(plv_i))
 ## The network
 
 `run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
-J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False, v_fraction=0.02)`
+J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False, v_fraction=0.02,
+connectivity='bernoulli')`
 simulates N = N_E + N_I leaky integrate-and-fire neurons (80% excitatory)
 with Bernoulli random connectivity (probability epsilon), transmission
 delay D, inhibition g, and external Poisson drive eta = nu_ext / nu_thr.
+
+- Connectivity: by default each pair is connected with probability epsilon,
+  so the number of inputs varies from neuron to neuron.
+  `connectivity='fixed_indegree'` gives every neuron exactly C_E = εN_E
+  excitatory and C_I = εN_I inhibitory inputs, with no autapses, as in
+  Brunel (2000).
 
 - Delta synapses, Brunel's original model: each input spike makes the
   membrane potential jump by J (or −gJ).
