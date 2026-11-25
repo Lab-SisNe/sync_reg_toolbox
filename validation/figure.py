@@ -23,7 +23,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-from cases import N, NU
+from cases import F0, N, NU
 from comparisons import (BIN_RATE, N_SINGLE, PLV_BAND, coherence_check,
                          psd_welch, signals)
 from expected import AnyMultiple, welch_segments
@@ -187,6 +187,12 @@ def make_matrix_figure(cases, cells, path):
 # The curves: PSD, spike phases, coherence
 # =============================================================================
 
+def dot_bins(f, start):
+    """Bins where the reference is drawn: every 6th bin from start, plus
+    the bin of the 140 Hz rhythm."""
+    return np.union1d(np.arange(start, len(f), 6), [np.argmin(abs(f - F0))])
+
+
 def make_curves_figure(cases, path):
     by_key = {case.key: case for case in cases}
     shown = (('poisson', GREY, 'independent Poisson'),
@@ -201,8 +207,10 @@ def make_curves_figure(cases, path):
         ours, ref = psd_welch(by_key[key])
         f = np.arange(len(ours)) / (BIN_RATE * 2 * (len(ours) - 1))
         ax.semilogy(f[1:], ours[1:], color=color, lw=0.7, label=label)
-        ax.semilogy(f[1::6], ref[1::6], '.', color=INK, ms=1.2)
-    ax.semilogy([], [], '.', color=INK, ms=3, label='Elephant (every 6th bin)')
+        dots = dot_bins(f, 1)
+        ax.semilogy(f[dots], ref[dots], '.', color=INK, ms=1.2)
+    ax.semilogy([], [], '.', color=INK, ms=3,
+                label='Elephant (every 6th bin\nand the 140 Hz bin)')
     ax.axhline(2 * NU / N, color=INK, ls='--', lw=0.7,
                label=r'$2\nu/N$ (shot noise)')
     ax.set_xlim(0, 500)
@@ -239,8 +247,10 @@ def make_curves_figure(cases, path):
         ours, ref = coherence_check(by_key[key])
         f = np.arange(len(ours)) / (BIN_RATE * 2 * (len(ours) - 1))
         ax.plot(f, ours, color=color, lw=0.6, label=label)
-        ax.plot(f[::6], ref[::6], '.', color=INK, ms=1.2)
-    ax.plot([], [], '.', color=INK, ms=3, label='Elephant (every 6th bin)')
+        dots = dot_bins(f, 0)
+        ax.plot(f[dots], ref[dots], '.', color=INK, ms=1.2)
+    ax.plot([], [], '.', color=INK, ms=3,
+            label='Elephant (every 6th bin\nand the 140 Hz bin)')
     _, K_eff = welch_segments()
     ax.axhline(1 / K_eff, color=INK, ls='--', lw=0.7,
                label=rf'bias $1/K_\mathrm{{eff}}$ = {1 / K_eff:.3f}')
