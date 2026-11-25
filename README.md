@@ -216,6 +216,8 @@ of the D = 2 ms grid (`regime_run`):
 | `fig4_isi_measures.py` | distributions of CV, CV₂ and L_V across neurons in the four regimes |
 | `fig5_correlations.py` | mean Pearson ρ and STTC of neuron pairs against the time scale Δt (0.1–5 ms) |
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
+| `fig_ppc.py` | spike-to-population phase locking in SR (control), AI and SI: PSD and band around f_peak, spike-phase histograms, PPC per neuron, PPC against ISI CV |
+| `fig_ppc_pairs.py` | spike-spike PPC_ij between pairs of neurons in SR, AI and SI: its distribution, against sqrt(PPC_i PPC_j), and the neurons' preferred phases |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
 | `fig_chi_voltage.py` | synchrony index χ of the membrane potentials of E and I cells against the number N of recorded cells, in AI and SI, and its extrapolation to N → ∞ (χ² is linear in 1/N) |
 | `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
@@ -292,13 +294,14 @@ spike times.
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
 | | Spike-to-population PLV | `PLV.py` | `plv`, `plv_monitor` |
+| | Spike-to-population pairwise phase consistency (PPC, own spikes left out of r(t)) | `PPC.py` | `ppc`, `ppc_monitor`, `network_spike_phases`, `ppc_pairs`, `ppc_pairs_monitor` |
 | (v) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
 
 The single-neuron, pairwise and time-resolved functions taking `result`
-return separate values for the E and I populations; the PLV functions treat
-the network as a single population.
+return separate values for the E and I populations; the PLV and PPC
+functions treat the network as a single population.
 
 ## Tests
 
