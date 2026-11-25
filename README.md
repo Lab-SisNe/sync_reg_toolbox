@@ -217,11 +217,13 @@ of the D = 2 ms grid (`regime_run`):
 | `fig5_correlations.py` | mean Pearson ρ and STTC of neuron pairs against the time scale Δt (0.1–5 ms) |
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
+| `fig_chi_voltage.py` | synchrony index χ of the membrane potentials of E and I cells against the number N of recorded cells, in AI and SI, and its extrapolation to N → ∞ (χ² is linear in 1/N) |
 | `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
 
 The perturbation and STTC-pair figures simulate AI and SI again (2.2 s),
-in 2 to 5 minutes each;
-`fig5_correlations.py` takes about 10 minutes, the others seconds.
+in 2 to 5 minutes each; `fig_chi_voltage.py` simulates them again (2 s)
+with the membrane potentials of 10% of the cells recorded, in about a
+minute; `fig5_correlations.py` takes about 10 minutes, the others seconds.
 
 ## Measures
 
