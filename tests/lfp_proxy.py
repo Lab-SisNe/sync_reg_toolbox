@@ -18,7 +18,6 @@ import numpy as np
 from brian2 import Hz, second
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
 
 from measures.LFP import phenomenological_lfp
 from measures.PSD import psd

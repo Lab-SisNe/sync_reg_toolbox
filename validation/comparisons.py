@@ -22,8 +22,6 @@ At the end, CHECKS lists all of them with the number shown in the matrix
 """
 
 import logging
-import os
-import sys
 import warnings
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -34,9 +32,6 @@ import numpy as np
 import quantities as pq
 from brian2 import Hz, mV, second
 from scipy.signal import welch
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
 
 from cases import DT, N, NU, T
 

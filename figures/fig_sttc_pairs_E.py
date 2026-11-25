@@ -18,7 +18,6 @@
 # Writes figures/output/Fig_sttc_pairs_E.pdf and .png.
 
 import os
-import sys
 
 import matplotlib
 matplotlib.use('Agg')
@@ -29,7 +28,6 @@ from matplotlib.ticker import FuncFormatter, NullLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel import run_brunel, REGIMES
 from measures.STTC import sttc_pair

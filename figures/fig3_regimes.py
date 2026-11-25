@@ -14,7 +14,6 @@
 # Writes figures/output/Fig3_regimes.pdf and .png.
 
 import os
-import sys
 from types import SimpleNamespace
 
 import matplotlib
@@ -27,7 +26,6 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator, \
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
 
 from network.grid import regime_run
 from network.run_brunel import REGIMES

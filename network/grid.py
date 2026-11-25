@@ -41,7 +41,6 @@ import glob
 import inspect
 import multiprocessing
 import os
-import sys
 import time
 from types import SimpleNamespace
 
@@ -49,7 +48,6 @@ import numpy as np
 from brian2 import Hz, mV, ms, second
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
 
 G_VALUES = np.round(0.4*np.arange(1, 21), 1)        # 0.4, 0.8, ..., 8.0
 ETA_VALUES = np.round(0.2*np.arange(1, 21), 1)      # 0.2, 0.4, ..., 4.0

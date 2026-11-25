@@ -15,7 +15,6 @@
 # Writes figures/output/Fig4_isi_measures.pdf and .png.
 
 import os
-import sys
 
 import matplotlib
 matplotlib.use('Agg')
@@ -24,7 +23,6 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
 
 from measures.CV2 import cv2
 from measures.ISI_CV import isi_cv

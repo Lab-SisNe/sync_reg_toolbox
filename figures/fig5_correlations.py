@@ -16,7 +16,6 @@
 # Writes figures/output/Fig5_correlations.pdf and .png.
 
 import os
-import sys
 
 import matplotlib
 matplotlib.use('Agg')
@@ -26,7 +25,6 @@ from brian2 import second
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
 
 from measures.STTC import sttc
 from measures.pearson import pearson

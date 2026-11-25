@@ -25,15 +25,27 @@ from the repository root:
 micromamba create -p ./.micromamba -c conda-forge python=3.12 brian2 numpy scipy matplotlib ipykernel cxx-compiler
 ```
 
+Then install the repository into the environment in editable mode, so that
+`measures`, `network` and `time_grid` can be imported from any script or
+notebook, wherever it is (changes to the code take effect without
+reinstalling):
+
+```bash
+micromamba run -p ./.micromamba pip install -e .
+```
+
+Import the measures through the package (`from measures.STTC import sttc`).
+
 Run scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
 micromamba run -p ./.micromamba python tests/run_all.py
 ```
 
-or activate it first with `micromamba activate ./.micromamba`. Run all
-scripts **from the repository root**, so that `network` and `measures` can
-be imported.
+or activate it first with `micromamba activate ./.micromamba`. Run
+`figures/grid_regimes.py` and `figures/grid_gradient.py` **from the
+repository root**, since they read the grid from `data/grid/` by a relative
+path.
 
 For Jupyter, register the environment as a kernel:
 
@@ -48,6 +60,7 @@ network/run_brunel.py       Brunel network in Brian 2, and REGIMES, the four anc
                             regimes (SR, AR, AI, SI)
 network/grid.py             20 x 20 (g, eta) grid of runs, stored in data/grid/
 measures/                   one module per measure (or family of measures), each with a user guide
+pyproject.toml              package metadata for pip install -e .
 time_grid.py                helpers for spike times on the simulation grid (windows and
                             bins in whole steps), used by measures/
 tests/                      one test per module on synthetic data with known answers;

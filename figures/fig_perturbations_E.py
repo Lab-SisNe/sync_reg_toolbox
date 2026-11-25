@@ -22,7 +22,6 @@
 # Writes figures/output/Fig_perturbations_E.pdf and .png.
 
 import os
-import sys
 from types import SimpleNamespace
 
 import matplotlib
@@ -34,7 +33,6 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator, NullLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
 
 from network.run_brunel import run_brunel, REGIMES
 from measures.LV import lv_monitor

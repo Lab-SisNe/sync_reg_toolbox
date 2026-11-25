@@ -4,7 +4,6 @@
 # simulating the network), and the plot style of the figures in figures/.
 
 import os
-import sys
 from types import SimpleNamespace
 
 import matplotlib
@@ -15,7 +14,6 @@ from matplotlib.ticker import NullFormatter
 from brian2 import Hz, mV, second
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
 OUTPUT = os.path.join(ROOT, 'tests', 'output')
 
 DT = 1e-4                                   # s, time step of run_brunel

@@ -66,7 +66,6 @@
 
 import argparse
 import os
-import sys
 
 import matplotlib
 matplotlib.use('Agg')
@@ -82,8 +81,6 @@ from scipy.ndimage import (binary_dilation, distance_transform_edt,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
 
 import grid_regimes as gr
 from fig2_brunel_network import panel_labels, style

@@ -24,14 +24,12 @@ Run from the repository root (2 to 4 minutes):
 
 import csv
 import os
-import sys
 import time
 from dataclasses import dataclass
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 
 from cases import make_cases
 from comparisons import CHECKS

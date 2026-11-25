@@ -33,16 +33,12 @@ import argparse
 import csv
 import glob
 import os
-import sys
 from functools import partial
 from multiprocessing import Pool
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import distance_transform_edt
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
 
 GRID_DIR = 'data/grid'
 FIELDS = ['g', 'eta', 'rate', 'cv', 'cv2', 'lv', 'f_peak', 'plv', 'plv_raw',
