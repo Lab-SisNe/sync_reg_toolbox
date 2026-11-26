@@ -5,7 +5,8 @@ For each measure there is one function, compute(case) -> (ours, reference),
 that applies our code and the reference to exactly the same input (the
 same spike trains, pairs or signal) and returns two arrays of the same
 shape. The references are Elephant and PySpike and, for measures these
-toolkits do not provide, statsmodels, antropy and specparam. The synchrony
+toolkits do not provide, statsmodels, antropy, specparam, neurolib
+(Kuramoto order parameter) and Spynal (PPC). The synchrony
 index chi and the synaptic-current LFP proxy have no reference
 implementation: their compute returns None as reference.
 
@@ -44,12 +45,14 @@ from measures.FF import fano_factor_monitor
 from measures.FR import neuron_rates_monitor
 from measures.ISI_CV import isi_cv_monitor
 from measures.ISI_hist import isi_histogram_monitor
+from measures.kuramoto import kuramoto_profile_monitor
 from measures.LFP import lfp_proxy, lfp_rate_proxy, phenomenological_lfp
 from measures.LV import lv_monitor
 from measures.pearson import binned_counts, pearson_pair
 from measures.PLV import plv_monitor, plv_signal_pair
 from measures.pop_rate import binned_rate_monitor
 from measures.pop_rate_kernel import kernel_rate_monitor
+from measures.PPC import ppc_monitor, ppc_pairs_monitor
 from measures.PSD import multitaper_psd, peak_frequency, psd
 from measures.spectral_entropy import spectral_entropy
 from measures.spike_distances import isi_distance_pair, spike_distance_pair
@@ -70,7 +73,9 @@ from elephant import spectral as spec
 from elephant import spike_train_correlation as corr
 from elephant import spike_train_dissimilarity as dis
 from elephant import statistics as st
+from neurolib.utils.functions import kuramoto as neurolib_kuramoto
 from specparam import SpectralModel
+from spynal.sync.phasesync import spike_field_ppc
 from statsmodels.tsa.stattools import acovf
 
 logging.getLogger('elephant').setLevel(logging.ERROR)
@@ -97,7 +102,9 @@ MT_W = 1.0              # Hz, multitaper half-bandwidth
 MAX_LAG = 0.1           # s, autocovariance
 MIN_HEIGHT = 0.1        # smallest autocorrelation peak taken as a rhythm
 F_RANGE = (5.0, 495.0)  # Hz, range searched for f_peak
-PLV_BAND = (120.0, 160.0)       # Hz, band-pass before the Hilbert transform
+PLV_BAND = (120.0, 160.0)       # Hz, band-pass before the Hilbert transform (PLV, PPC)
+PPC_EDGE = 0.1          # s, spikes this close to either end are left out of the PPC
+T_KURAMOTO = 0.5        # s, the Kuramoto window starts and ends this far from the ends
 TAU_E, TAU_I, W_E, W_I = 5e-3, 10e-3, 1.0, 0.5   # phenomenological LFP proxy
 NE = 4 * N // 5         # the first 80% of the neurons are "excitatory" (LFP proxies)
 LFP_N, LFP_T = 100, 5.0         # neurons and duration (s) of the synaptic-current proxy
@@ -398,6 +405,39 @@ def synchrony_index_signals(case):
     return np.array([ours]), None
 
 
+def kuramoto_check(case):
+    """Kuramoto order parameter rho(t) of all N neurons, sampled every DT
+    in [T_KURAMOTO, T - T_KURAMOTO). Reference: neurolib
+    utils.functions.kuramoto, on one trace per neuron with a 1 at every
+    spike and 0 elsewhere.
+
+    neurolib finds the spikes as the peaks of each trace
+    (scipy.signal.find_peaks) and ramps the phase linearly from 0 to 2 pi
+    between consecutive peaks, as ours; the first and the last sample of a
+    trace count as peaks. To give it the same spikes and the same phases:
+    - the traces are sampled every DT/2, with the spike of step k at sample
+      2k: on the DT grid, two spikes of a neuron one step apart would form
+      a flat peak of two samples, which find_peaks counts once;
+    - distance=None and prominence=None, so that no peak is filtered out:
+      the defaults (10 samples, 5) drop spikes closer than 10 samples and
+      every peak of height 1;
+    - its output is read every second sample, at the times k DT of ours;
+    - the window starts and ends T_KURAMOTO from the ends of the trains,
+      where every neuron has fired before and fires after. Outside it the
+      two differ by definition: ours leaves a neuron out before its first
+      and from its last spike, neurolib ramps its phase from the first
+      sample of the trace and up to the last one."""
+    t_end = T - T_KURAMOTO
+    _, ours = kuramoto_profile_monitor(as_monitor(case.trains), DT,
+                                       T_KURAMOTO, t_end)
+    traces = np.zeros((N, 2 * int(round(T / DT))))
+    for j, train in enumerate(case.trains):
+        traces[j, 2 * np.round(train / DT).astype(int)] = 1.0
+    ref = neurolib_kuramoto(traces, distance=None, prominence=None)
+    k0, k1 = int(round(T_KURAMOTO / DT)), int(round(t_end / DT))
+    return ours, ref[2 * k0:2 * k1:2]
+
+
 def autocovariance_check(case):
     """Autocovariance of the population rate, lags 0 .. 100 ms. Reference:
     statsmodels acovf (adjusted=False: divided by n, mean removed)."""
@@ -474,12 +514,13 @@ def spectral_entropy_check(case):
     return np.array([ours]), np.array([ref])
 
 
-def elephant_phase(x):
-    """Phase of x (sampled every BIN_RATE) with Elephant: sig.butter
-    (4th order, zero-phase sosfiltfilt, as ours) and sig.hilbert without
-    padding (as ours; Elephant pads to the next power of 2 by default)."""
+def elephant_phase(x, sampling=BIN_RATE):
+    """Analytic signal of x (a rate sampled every `sampling` seconds) with
+    Elephant: sig.butter (4th order, zero-phase sosfiltfilt, as ours) and
+    sig.hilbert without padding (as ours; Elephant pads to the next power
+    of 2 by default)."""
     signal = neo.AnalogSignal(x[:, None], units='Hz',
-                              sampling_period=BIN_RATE * pq.s,
+                              sampling_period=sampling * pq.s,
                               t_start=0 * pq.s)
     filtered = sig.butter(signal, highpass_frequency=PLV_BAND[0] * pq.Hz,
                           lowpass_frequency=PLV_BAND[1] * pq.Hz, order=4,
@@ -506,6 +547,84 @@ def spike_plv(case):
     phases, _, _ = ph.spike_triggered_phase(
         hilbert, [as_neo(t) for t in trains], interpolate=False)
     ref = [ph.mean_phase_vector(np.asarray(p).ravel())[1] for p in phases]
+    return ours, np.array(ref)
+
+
+def rate_without(case, left_out):
+    """Analytic signal (elephant_phase, band 120-160 Hz) of the rate of all
+    neurons but those in left_out, in bins of one step DT."""
+    others = [t for k, t in enumerate(case.trains) if k not in left_out]
+    z = elephant_phase(population_rate(others, DT), DT)
+    return np.asarray(z.magnitude).ravel()
+
+
+def spynal_ppc(z, trains):
+    """Spynal's spike_field_ppc of the spikes of the given trains, pooled,
+    against the analytic signal z (sampled every DT), passed as spectral
+    data. The spikes are a boolean array on the samples of z (the spike
+    at step k at sample k), one trial per train so that two spikes at the
+    same step are both kept, and are pooled in one window over the whole
+    recording. Spikes closer than PPC_EDGE to either end are left out, as
+    in ours. Returns (PPC, number of spikes)."""
+    n_steps = len(z)
+    edge = int(round(PPC_EDGE / DT))
+    spikes = np.zeros((1, n_steps, len(trains)), dtype=bool)
+    for k, train in enumerate(trains):
+        steps = np.round(train / DT).astype(int)
+        spikes[0, steps[(steps >= edge) & (steps < n_steps - edge)], k] = True
+    analytic = np.repeat(z[None, :, None], len(trains), axis=2)
+    value, _, _, n = spike_field_ppc(spikes, analytic, axis=2, time_axis=1,
+                                     timepts=np.arange(n_steps) * DT,
+                                     timewins=np.array([[0.0, T]]),
+                                     data_type='spectral')
+    return np.ravel(value)[0], np.ravel(n)[0]
+
+
+def spike_ppc(case):
+    """PPC of each of the first N_SINGLE neurons to the phase of the rate of
+    the other N - 1 neurons, in bins of DT, band 120-160 Hz, without the
+    spikes closer than PPC_EDGE to either end (ppc_monitor's defaults).
+
+    Ours bins all the spikes once and removes the neuron's own ones from
+    the analytic signal through the impulse response of band-pass +
+    Hilbert transform (see PPC.py). Reference: for every neuron, the rate
+    of the other neurons is built anew and band-passed and
+    Hilbert-transformed with Elephant (rate_without), and Spynal's
+    spike_field_ppc takes that analytic signal and the neuron's spikes
+    (spynal_ppc)."""
+    ours = ppc_monitor(as_monitor(case.trains), N, DT, 0.0, T, PLV_BAND,
+                       edge=PPC_EDGE)[:N_SINGLE]
+    ref = [spynal_ppc(rate_without(case, {i}), [case.trains[i]])[0]
+           for i in range(N_SINGLE)]
+    return ours, np.array(ref)
+
+
+def pair_ppc(case):
+    """Spike-spike PPC_ij of the pairs (0, 1), (2, 3), ..., against the
+    rate of the other N - 2 neurons (ppc_pairs_monitor's defaults; band,
+    bins and PPC_EDGE as in spike_ppc).
+
+    Reference: the analytic signal of the rate of the other neurons with
+    Elephant (rate_without), and three spike_field_ppc of Spynal on it: of
+    the spikes of i, of j, and of both pooled (spynal_ppc). Spynal has no
+    spike-spike PPC, so PPC_ij is obtained from these three by an exact
+    conversion. With S = sum_k exp(i theta_k) over M spikes,
+    |S|^2 = M (M - 1) PPC + M, and
+    |S_i + S_j|^2 = |S_i|^2 + |S_j|^2 + 2 Re(S_i conj(S_j)), so
+        PPC_ij = Re(S_i conj(S_j)) / (M_i M_j)
+               = [M (M - 1) PPC_ij,pooled - M_i (M_i - 1) PPC_i
+                  - M_j (M_j - 1) PPC_j] / (2 M_i M_j),   M = M_i + M_j."""
+    pair_list = np.array([(2 * k, 2 * k + 1) for k in range(N_PAIRS)])
+    ours = ppc_pairs_monitor(as_monitor(case.trains), N, DT, 0.0, T, PLV_BAND,
+                             pair_list, edge=PPC_EDGE)
+    ref = []
+    for i, j in pair_list:
+        z = rate_without(case, {i, j})
+        both, M = spynal_ppc(z, [case.trains[i], case.trains[j]])
+        p_i, M_i = spynal_ppc(z, [case.trains[i]])
+        p_j, M_j = spynal_ppc(z, [case.trains[j]])
+        ref.append((M * (M - 1) * both - M_i * (M_i - 1) * p_i
+                    - M_j * (M_j - 1) * p_j) / (2 * M_i * M_j))
     return ours, np.array(ref)
 
 
@@ -760,6 +879,8 @@ CHECKS = [
           synchrony_index, single, 'no reference'),
     Check('chi_signals', r'$\chi$ (signals, as $V_m$)', 'Population',
           synchrony_index_signals, single, 'no reference'),
+    Check('kuramoto', r'Kuramoto order parameter $R$', 'Population',
+          kuramoto_check, mean, 'neurolib kuramoto'),
     Check('autocov', r'Autocovariance: period (ms)', 'Population',
           autocovariance_check, rhythm_period, 'statsmodels acovf'),
     Check('psd_welch', r'PSD Welch: 200–400 Hz / $(2\nu/N)$', 'Population',
@@ -778,6 +899,10 @@ CHECKS = [
           'antropy.spectral_entropy'),
     Check('spike_plv', r'Spike–population PLV', 'Population', spike_plv,
           mean, 'ph.spike_triggered_phase'),
+    Check('ppc', r'Spike–population PPC', 'Population', spike_ppc, mean,
+          'Spynal spike_field_ppc'),
+    Check('ppc_pairs', r'Spike–spike PPC$_{ij}$', 'Population', pair_ppc,
+          mean, 'Spynal spike_field_ppc (i, j, both)'),
     # continuous signals
     Check('lfp_phenomenological', r'LFP proxy (filtered spikes): Var',
           'Continuous signals', lfp_phenomenological, lfp_variance,

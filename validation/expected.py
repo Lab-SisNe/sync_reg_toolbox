@@ -18,13 +18,13 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.signal import butter, sosfreqz
-from scipy.special import erfc
+from scipy.special import erfc, i0e, i1e
 from scipy.stats import norm
 
 from cases import DEPTH, DT, F0, JITTER_COPIES, N, NU, PERIOD, T
 from comparisons import (BIN_FANO, BIN_PEARSON, BIN_RATE, CCG_WINDOW,
                          DELTA_STTC, H, N_SINGLE, NE, PLV_BAND, SEGMENT,
-                         TAU_E, TAU_I, TAU_VR, W_E, W_I)
+                         T_KURAMOTO, TAU_E, TAU_I, TAU_VR, W_E, W_I)
 
 
 @dataclass
@@ -61,25 +61,72 @@ def same_bin_correlation(width, s):
     return 2 * (first - second) / width
 
 
-def filter_gain():
-    """|H(f)|^4 of the band-pass of PLV.instantaneous_phase (4th-order
-    Butterworth applied forward and backward), on a fine frequency grid."""
-    fs = 1 / BIN_RATE
+def filter_gain(bin_size=BIN_RATE):
+    """|H(f)|^4 of the band-pass of PLV.instantaneous_phase and of PPC
+    (4th-order Butterworth applied forward and backward) for a signal in
+    bins of bin_size, on a fine frequency grid."""
+    fs = 1 / bin_size
     sos = butter(4, [PLV_BAND[0] / (fs / 2), PLV_BAND[1] / (fs / 2)],
                  btype='band', output='sos')
     f, h = sosfreqz(sos, worN=20000, fs=fs)
     return f, np.abs(h) ** 4
 
 
-def phase_noise(n_neurons):
+def phase_noise(n_neurons, bin_size=BIN_RATE):
     """Variance of the phase error of the band-passed rate of n_neurons
-    Poisson neurons sharing the 140 Hz rhythm: noise / (2 signal), with the
-    one-sided shot-noise density 2 nu / n_neurons integrated over the
-    filter, and the rhythm of variance (nu m sinc(f0 dt))^2 / 2."""
-    f, gain = filter_gain()
+    Poisson neurons sharing the 140 Hz rhythm, in bins of bin_size:
+    noise / (2 signal), with the one-sided shot-noise density
+    2 nu / n_neurons integrated over the filter, and the rhythm of
+    variance (nu m sinc(f0 bin_size))^2 / 2."""
+    f, gain = filter_gain(bin_size)
     noise = 2 * NU / n_neurons * np.trapezoid(gain, f)
-    signal = (NU * DEPTH * sinc(F0 * BIN_RATE)) ** 2 / 2 * np.interp(F0, f, gain)
+    signal = (NU * DEPTH * sinc(F0 * bin_size)) ** 2 / 2 \
+        * np.interp(F0, f, gain)
     return noise / (2 * signal)
+
+
+def rhythm_plv(n_neurons, bin_size):
+    """PLV of a neuron of the rhythmic case to the phase of the band-passed
+    rate of n_neurons other neurons in bins of bin_size, the phase taken at
+    the bin of each spike: spike phase density (1 + m cos phi) / 2 pi gives
+    m / 2, times sinc(f0 bin_size) for the position of the spike in its bin
+    and exp(-sigma_phi^2 / 2) for the noise of the rate (phase_noise)."""
+    return DEPTH / 2 * sinc(F0 * bin_size) \
+        * np.exp(-phase_noise(n_neurons, bin_size) / 2)
+
+
+def mean_resultant(c, n):
+    """E|1/n sum_j exp(i psi_j)| for n independent phases whose arrows have
+    mean c: the sum is c plus an error of variance (1 - |c|^2) / n, taken
+    as complex Gaussian, so its length has a Rice distribution, of mean
+    s sqrt(pi/2) L_1/2(-|c|^2 / (2 s^2)), s^2 = (1 - |c|^2) / (2 n). For
+    uniform phases (c = 0), sqrt(pi / (4 n))."""
+    c = np.abs(c)
+    s2 = (1 - c ** 2) / (2 * n)
+    x = c ** 2 / (4 * s2)
+    return np.sqrt(s2 * np.pi / 2) * ((1 + 2 * x) * i0e(x) + 2 * x * i1e(x))
+
+
+def rhythm_mean_arrow(t, n_s=2000, n_x=801, s_max=0.8):
+    """Mean arrow c(t) = E[exp(2 pi i A / (A + B))] of the spike phase
+    (kuramoto.py) of a neuron of the rhythmic case at time t, with A the
+    time since its last spike and B the time to its next one. For a
+    Poisson process A and B are independent, with densities
+        p_A(a) = lam(t - a) exp(-Lam(t - a, t)),
+        p_B(b) = lam(t + b) exp(-Lam(t, t + b)),
+    lam the rate and Lam(t1, t2) its integral from t1 to t2. Integrated in
+    s = a + b and x = a / s (da db = s ds dx), up to s_max
+    (exp(-nu s_max) ~ 1e-7). For a constant rate, x is uniform and c = 0."""
+    w = 2 * np.pi * F0
+    lam = lambda u: NU * (1 + DEPTH * np.cos(w * u))
+    Lam = lambda t1, t2: NU * (t2 - t1) + NU * DEPTH / w \
+        * (np.sin(w * t2) - np.sin(w * t1))
+    s = (np.arange(n_s) + 0.5) * s_max / n_s
+    x = np.linspace(0, 1, n_x)
+    a, b = x[None, :] * s[:, None], (1 - x[None, :]) * s[:, None]
+    p = lam(t - a) * np.exp(-Lam(t - a, t)) * lam(t + b) * np.exp(-Lam(t, t + b))
+    inner = np.trapezoid(p * np.exp(2j * np.pi * x[None, :]), x, axis=1)
+    return np.sum(s * inner) * s_max / n_s
 
 
 def welch_segments():
@@ -306,6 +353,43 @@ def chi_signals(case):
     return {'poisson': 1 / np.sqrt(N), 'identical': 1.0}
 
 
+def kuramoto(case):
+    """Time average of rho(t) over [T_KURAMOTO, T - T_KURAMOTO), where every
+    neuron has a phase. Independent neurons whose arrows have mean c(t)
+    give E[rho(t)] = mean_resultant(c(t), N).
+    - Poisson: the fraction A / (A + B) of the interval elapsed at t (A, B
+      independent exponentials) is uniform, so c = 0.
+    - Identical: all phases equal, 1. Antiphase: two equal groups at phases
+      psi and psi + pi, 0.
+    - Rhythm: c(t) from rhythm_mean_arrow over one cycle of 140 Hz (|c| is
+      below 0.01: the phase counts each neuron's own spikes, which skip
+      most cycles).
+    - Jittered copies: copy j has spikes t_m + e_jm, e ~ N(0, sigma^2). At
+      time t, a fraction u into the master's interval of length I, its
+      phase error is, to first order in sigma / I,
+          delta = -2 pi ((1 - u) e_m + u e_(m+1)) / I,
+      Gaussian of variance (2 pi sigma / I)^2 ((1 - u)^2 + u^2), so
+      c = exp(-var / 2), averaged over the master's own intervals. The
+      first order fails for intervals of a few sigma, where the spikes of a
+      copy can swap order."""
+    out = {'poisson': mean_resultant(0.0, N), 'identical': 1.0,
+           'antiphase': 0.0}
+    if case.key == 'rhythmic':
+        t = np.arange(16) / 16 / F0
+        out['rhythmic'] = np.mean([mean_resultant(rhythm_mean_arrow(u), N)
+                                   for u in t])
+    if case.key == 'jittered':
+        master = case.known['master']
+        t = np.arange(int(round(T_KURAMOTO / DT)),
+                      int(round((T - T_KURAMOTO) / DT))) * DT
+        m = np.searchsorted(master, t, side='right') - 1
+        I = master[m + 1] - master[m]
+        u = (t - master[m]) / I
+        var = (2 * np.pi * SIGMA_C / I) ** 2 * ((1 - u) ** 2 + u ** 2)
+        out['jittered'] = np.mean(mean_resultant(np.exp(-var / 2), N))
+    return out
+
+
 def autocov(case):
     # period of the population rhythm (ms)
     return {'poisson': NO_RHYTHM, 'identical': NO_RHYTHM,
@@ -356,8 +440,28 @@ def spike_plv(case):
     return {'poisson': np.mean(np.sqrt(np.pi / (4 * counts))),
             # a neuron fires at the same point of a periodic signal
             'antiphase': 1.0,
-            'rhythmic': DEPTH / 2 * sinc(F0 * BIN_RATE)
-            * np.exp(-phase_noise(N // 2) / 2)}
+            'rhythmic': rhythm_plv(N // 2, BIN_RATE)}
+
+
+def ppc(case):
+    # The PPC estimates PLV^2 without bias, whatever the number of spikes.
+    # Poisson: the rate of the other neurons is independent of the
+    # neuron's spikes, so 0. Antiphase: that rate is periodic and the
+    # neuron fires once per period, always at the same point, so all its
+    # spike phases are equal: 1. Rhythm: the PLV against the rate of the
+    # other N - 1 neurons in bins of DT.
+    return {'poisson': 0.0, 'antiphase': 1.0,
+            'rhythmic': rhythm_plv(N - 1, DT) ** 2}
+
+
+def ppc_pairs(case):
+    # E[PPC_ij] = PLV_i PLV_j cos(phi_i - phi_j), phi the preferred phases.
+    # Antiphase pairs: without i and j the rate of the others has two equal
+    # volleys per period, so its band-passed phase is the same at both
+    # volleys: i and j are locked at the same phase, 1. Rhythm: as ppc,
+    # against the rate of the other N - 2 neurons.
+    return {'poisson': 0.0, 'antiphase': 1.0,
+            'rhythmic': rhythm_plv(N - 2, DT) ** 2}
 
 
 def lfp_phenomenological(case):
@@ -421,9 +525,10 @@ EXPECTATIONS = {
     'sttc': sttc, 'vp': vp,
     'vr': vr, 'isi_distance': isi_distance, 'spike_distance': spike_distance,
     'binned_rate': binned_rate, 'kernel_rate': kernel_rate, 'chi': chi,
-    'chi_signals': chi_signals, 'autocov': autocov, 'psd_welch': psd_floor,
-    'psd_multitaper': psd_floor, 'f_peak': f_peak,
+    'chi_signals': chi_signals, 'kuramoto': kuramoto, 'autocov': autocov,
+    'psd_welch': psd_floor, 'psd_multitaper': psd_floor, 'f_peak': f_peak,
     'spectral_entropy': spectral_entropy, 'spike_plv': spike_plv,
+    'ppc': ppc, 'ppc_pairs': ppc_pairs,
     'lfp_phenomenological': lfp_phenomenological,
     'lfp_synaptic': lfp_synaptic, 'lfp_rate': kernel_rate,
     'coherence': coherence, 'continuous_plv': continuous_plv,

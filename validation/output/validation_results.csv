@@ -84,6 +84,11 @@ chi_signals,Population,identical,B,1,nan,no reference,nan,1
 chi_signals,Population,jittered,C,0.897425,nan,no reference,nan,
 chi_signals,Population,antiphase,D,0.555295,nan,no reference,nan,
 chi_signals,Population,rhythmic,E,0.0596819,nan,no reference,nan,
+kuramoto,Population,poisson,A,0.0394167,0.0394167,neurolib kuramoto,9.67e-13,0.0396333
+kuramoto,Population,identical,B,1,1,neurolib kuramoto,2.76e-14,1
+kuramoto,Population,jittered,C,0.960451,0.960451,neurolib kuramoto,1.62e-12,0.96078
+kuramoto,Population,antiphase,D,3.15598e-14,1.35392e-16,neurolib kuramoto,226,0
+kuramoto,Population,rhythmic,E,0.0400243,0.0400243,neurolib kuramoto,8.43e-13,0.0400729
 autocov,Population,poisson,A,nan,nan,statsmodels acovf,1.78e-16,no rhythm
 autocov,Population,identical,B,nan,nan,statsmodels acovf,1.18e-17,no rhythm
 autocov,Population,jittered,C,nan,nan,statsmodels acovf,1.53e-16,no rhythm
@@ -114,6 +119,16 @@ spike_plv,Population,identical,B,0.870236,0.870236,ph.spike_triggered_phase,0,
 spike_plv,Population,jittered,C,0.194442,0.194462,ph.spike_triggered_phase,0.00769,
 spike_plv,Population,antiphase,D,0.999974,0.999974,ph.spike_triggered_phase,0,1
 spike_plv,Population,rhythmic,E,0.381081,0.381125,ph.spike_triggered_phase,0.00504,0.382615
+ppc,Population,poisson,A,-5.62874e-05,-5.62827e-05,Spynal spike_field_ppc,2.89e-05,0
+ppc,Population,identical,B,0.739963,0.739963,Spynal spike_field_ppc,1.54e-11,
+ppc,Population,jittered,C,0.0403553,0.0403553,Spynal spike_field_ppc,2.11e-07,
+ppc,Population,antiphase,D,1,1,Spynal spike_field_ppc,1.18e-09,1
+ppc,Population,rhythmic,E,0.155181,0.155181,Spynal spike_field_ppc,6.63e-07,0.158108
+ppc_pairs,Population,poisson,A,0.000199037,0.000199025,"Spynal spike_field_ppc (i, j, both)",6.73e-05,0
+ppc_pairs,Population,identical,B,0.740635,0.740635,"Spynal spike_field_ppc (i, j, both)",3.08e-11,
+ppc_pairs,Population,jittered,C,0.040329,0.040329,"Spynal spike_field_ppc (i, j, both)",2.77e-07,
+ppc_pairs,Population,antiphase,D,1,1,"Spynal spike_field_ppc (i, j, both)",1.59e-09,1
+ppc_pairs,Population,rhythmic,E,0.155117,0.155117,"Spynal spike_field_ppc (i, j, both)",8.38e-07,0.158104
 lfp_phenomenological,Continuous signals,poisson,A,0.991053,0.991399,st.instantaneous_rate (exp. kernel),0.00702,1
 lfp_phenomenological,Continuous signals,identical,B,464.934,465.007,st.instantaneous_rate (exp. kernel),0.00539,478.144
 lfp_phenomenological,Continuous signals,jittered,C,353.451,353.369,st.instantaneous_rate (exp. kernel),0.00501,

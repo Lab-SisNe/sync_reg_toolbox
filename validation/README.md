@@ -10,10 +10,11 @@ trains whose answer is known, in a single pipeline. It is separate from
   analytical value.
 
 ```bash
-micromamba run -p ./.micromamba python validation/run_validation.py   # 2-4 min
+micromamba run -p ./.micromamba python validation/run_validation.py   # 3-5 min
 ```
 
-Run it from the repository root. It writes to `validation/output/`:
+Run it from the repository root; it needs about 4 GB of memory (the
+traces given to neurolib, see below). It writes to `validation/output/`:
 
 - `validation_matrix.pdf` and `.png`: the matrix of results, with a
   raster of each case below its name;
@@ -89,6 +90,13 @@ Inputs used by each kind of measure:
   the population. For the spike–population PLV, the phase comes from the
   rate of the *other* half, so a neuron's own spikes are never in the
   signal.
+- **Kuramoto order parameter:** all neurons; ρ(t) is sampled every 0.1 ms
+  in [0.5, 19.5) s, and the phases are built from all the spikes.
+- **PPC:** the spike–population PPC of the first 100 neurons, and the
+  spike–spike PPC_ij of the 50 pairs (0,1), (2,3), …, against the rate of
+  all the *other* neurons in bins of 0.1 ms, band-passed at 120–160 Hz.
+  Spikes within 0.1 s of either end are left out (the defaults of
+  `PPC.py`).
 
 ## The measures (`comparisons.py`)
 
@@ -113,12 +121,15 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | Kernel population rate | `pop_rate_kernel.kernel_rate_monitor` | `st.instantaneous_rate` (Gaussian) | Var(r_h) relative to Poisson |
 | χ (spikes) | `synchrony_index.synchrony_index_monitor` | none | χ |
 | χ (signals) | `synchrony_index.synchrony_index_voltage_monitor` | none | χ |
+| Kuramoto order parameter | `kuramoto.kuramoto_profile_monitor` | neurolib `utils.functions.kuramoto` | R, the time average of ρ(t) |
 | Autocovariance | `autocovariance.autocovariance` (+ `oscillation_period`) | statsmodels `acovf` | rhythm period (ms) |
 | PSD, Welch | `PSD.psd` | `spec.welch_psd` | PSD over 200–400 Hz / (2ν/N) |
 | PSD, multitaper | `PSD.multitaper_psd` | `spec.multitaper_psd` | same |
 | f_peak | `PSD.peak_frequency` | specparam `SpectralModel` | f_peak (Hz) |
 | Spectral entropy | `spectral_entropy.spectral_entropy` | antropy `spectral_entropy` | H_S over 0–500 Hz |
 | Spike–population PLV | `PLV.plv_monitor` | `sig.butter`, `sig.hilbert`, `ph.spike_triggered_phase`, `ph.mean_phase_vector` | mean PLV |
+| Spike–population PPC | `PPC.ppc_monitor` | `sig.butter` + `sig.hilbert` for the phase, Spynal `spike_field_ppc` | mean PPC |
+| Spike–spike PPC_ij | `PPC.ppc_pairs_monitor` | `sig.butter` + `sig.hilbert`, three Spynal `spike_field_ppc` converted exactly | mean PPC_ij |
 | LFP proxy, filtered spikes | `LFP.phenomenological_lfp` | `st.instantaneous_rate` with a causal `ExponentialKernel`, default cutoff | Var(L) relative to Poisson |
 | LFP proxy, synaptic currents | `LFP.lfp_proxy` | none | events delivered / events sent |
 | LFP proxy, smoothed rate | `LFP.lfp_rate_proxy` | `st.instantaneous_rate` (Gaussian), defaults | as the kernel rate |
@@ -131,11 +142,13 @@ reference implementation: they are compared with theory only.
 ## Differences from the references
 
 Every measure gives the same output as its reference to rounding error
-(≤ 1e-13), except these:
+(≤ 1e-13; ≤ 2e-12 for the Kuramoto order parameter, see §7), except
+these:
 
 | Measure | Largest difference | Cause | Where |
 |---|---|---|---|
 | **STTC** | 1e-2 on a pair | Elephant's window grows with time | **Elephant** |
+| **Spike–population PPC, spike–spike PPC_ij** | 8e-7 relative (7e-5 in case A, where the PPC values are near 0) | ours removes a neuron's own spikes through a fixed kernel | ours, by design (§6) |
 | **Spike–population PLV** | 2e-3 on a neuron | Elephant gives some spikes on a sample time the previous sample | **Elephant** |
 | **LFP proxy, filtered spikes** | 7e-3 relative | Elephant cuts the exponential kernel at 5τ | Elephant's default |
 | **LFP proxy, smoothed rate** | 3e-4 relative | the Gaussian kernel: cut at 4σ and rescaled (ours), cut at 5σ (Elephant) | defaults of each |
@@ -230,13 +243,53 @@ is not centred; Elephant centres kernels on their median by default.
   between grid points, where rounding cannot move an ISI across them; the
   two then agree exactly.
 - **Hilbert transform.** Elephant pads to the next power of 2 by default,
-  so it is called with `padding='none'`, as ours, for the continuous PLV
-  and the spike–population PLV.
+  so it is called with `padding='none'`, as ours, for the continuous PLV,
+  the spike–population PLV and the PPC.
 - **f_peak.** specparam is compared only on case E, the only case with a
   single spectral peak to find: A–C have flat spectra. specparam cannot
   fit the antiphase spectrum (D), because its power is exactly 0 between
   the harmonics and specparam takes log10.
-  
+- **Kuramoto order parameter (neurolib).** neurolib's `kuramoto` takes
+  one trace per neuron, finds the spikes as the peaks of the trace
+  (`scipy.signal.find_peaks`) and ramps the phase linearly from 0 to 2π
+  between consecutive peaks, as ours. It is given traces with a 1 at
+  every spike and 0 elsewhere, and:
+  - the traces are sampled every half step (0.05 ms), with the spike of
+    step k at sample 2k. On the 0.1 ms grid, two spikes of a neuron one
+    step apart (one interval in 500 at 20 Hz) would form a flat peak of
+    two samples, which `find_peaks` counts once. Its output is read every
+    second sample, at the times k·0.1 ms of ours. The traces
+    (500 × 400 000 samples) take 1.6 GB, and neurolib makes a copy of the
+    same size for the phases;
+  - `distance=None` and `prominence=None`, so that no peak is filtered
+    out: with the defaults (10 samples and 5) it would drop spikes closer
+    than 10 samples, and every peak of height 1, i.e. all of them.
+    Computing prominences would also take about a minute per case;
+  - the comparison window is [0.5, 19.5) s, where every neuron has fired
+    before and fires after. neurolib takes the first and the last sample
+    of each trace as spikes: it ramps the phase of a neuron from the start
+    of the trace to its first spike, and from its last spike to the end of
+    the trace. Ours leaves the neuron out there (no phase is defined).
+    Inside the window the two definitions coincide.
+- **PPC (Spynal).** Spynal's `spike_field_ppc` takes a boolean spike
+  array and a signal on the same samples. It is given, as spectral data
+  (`data_type='spectral'`), the analytic signal of the rate of the other
+  neurons, computed with Elephant (`sig.butter`, `sig.hilbert`, as for the
+  PLV), and the spikes at their own samples (the spike of step k at
+  sample k, an integer index, so a spike on a sample time is never moved
+  to the previous one as by `ph.spike_triggered_phase`, §2). The spikes
+  within 0.1 s of either end are left out of the array, as in ours, and a
+  single window covers the whole recording (`timewins=[[0, T]]`), so that
+  all the spikes are pooled. Each neuron's spikes are one trial, so that
+  spikes of i and j at the same step are both kept. Spynal computes
+  (n PLV² − 1)/(n − 1), the same estimator as ours.
+- **Spike–spike PPC_ij.** Spynal has no spike–spike PPC. With
+  S = Σ_k exp(iθ_k) over a set of M spikes, |S|² = M(M − 1)·PPC + M, so
+  PPC_ij = Re(S_i S_j*)/(M_i M_j) follows from Spynal's PPC of the spikes
+  of i, of j and of both pooled:
+  PPC_ij = [M(M − 1)·PPC_both − M_i(M_i − 1)·PPC_i − M_j(M_j − 1)·PPC_j]
+  / (2 M_i M_j), with M = M_i + M_j, an exact conversion.
+
 ### 5. f_peak in the antiphase case
 
 The rate of the antiphase case repeats every 25 ms. Every volley falls in
@@ -246,6 +299,37 @@ equal to 4e-16). f_peak can therefore be any multiple of 40 Hz: the matrix
 shows "k × 40" as the analytical value, and which harmonic `peak_frequency`
 returns is decided by rounding (80 Hz here).
 
+### 6. PPC: removing a neuron's own spikes
+
+Ours bins all the spikes once, computes the analytic signal of the
+population rate, and removes from it, at each spike of neuron i, the
+response of band-pass + Hilbert transform to i's own spikes, through a
+fixed kernel (see `PPC.py`). The reference builds the rate of the other
+neurons anew for every neuron (or pair) and filters it from scratch. The
+two are the same linear operation except where filtering is not a fixed
+kernel: near the ends of the signal, where `sosfiltfilt` pads it, and over
+its whole length, because the Hilbert transform is computed with a
+circular FFT. On 20 neurons of case A the PPC differs by up to 6e-8 with
+the default edge of 0.1 s, and 2e-8 with the spikes kept 1 s from the
+ends; cutting the kernel at 1e-12 of its peak instead of 1e-6 changes
+nothing. Relative to the PPC values, which are near 0 in case A, this is
+3e-5 (PPC) and 7e-5 (PPC_ij); in the other cases at most 8e-7.
+
+### 7. Kuramoto order parameter
+
+- **Rounding.** Ours computes the fraction of the interval elapsed in
+  seconds, (t − t_m)/(t_m+1 − t_m); neurolib in samples,
+  (k − k_m)/(k_m+1 − k_m). ρ(t) differs by up to 2e-12 relative.
+- **Case D.** Two equal groups half a cycle apart give ρ(t) = 0 exactly,
+  and both outputs are rounding error (mean 3e-14 for ours, 1e-16 for
+  neurolib). The relative difference in the CSV (226) is the ratio of the
+  two, not a difference.
+- **The ends of the recording.** Within a few mean interspike intervals
+  of either end of a recording, ρ(t) is inflated, in both codes (see the
+  notes of `kuramoto.py`). The window, 0.5 s (10 mean intervals) from
+  each end, is far enough that the values in the matrix match the theory.
+
+## Not covered
 
 - **The `*_monitor` wrappers of the pairwise measures** draw random
   pairs, so the validation calls the `*_pair` functions on fixed pairs.
@@ -257,10 +341,13 @@ returns is decided by rounding (80 Hz here).
   in its docstring.
 - **The exponential-synapse branch of `LFP.synaptic_currents`:**
   `run_brunel` only uses delta synapses.
+- **`kuramoto_order_monitor`** only averages the ρ(t) of
+  `kuramoto_profile_monitor`, as the matrix does.
 - **The functions taking the `run_brunel` dict** (`firing_rate`,
-  `isi_cv`, `plv`, …). They only split E and I, or build the network
-  rate, before calling the functions validated here. `LFP` is the
-  exception: its dict functions are validated directly.
+  `isi_cv`, `plv`, `ppc`, `ppc_pairs`, `kuramoto_order`, …). They only
+  split E and I, build the network rate or draw random pairs, before
+  calling the functions validated here. `LFP` is the exception: its dict
+  functions are validated directly.
 
 ## Files
 
@@ -283,8 +370,15 @@ To add a measure:
 
 Python 3.15, NumPy 2.5.4, SciPy 1.18.1, Brian 2 2.10.1, Elephant 1.2.1,
 Neo 0.14.5, PySpike 0.9.0, specparam 2.0.0rc7, statsmodels 0.15.0,
-antropy 0.2.3. Besides the packages of the main README:
+antropy 0.2.3, neurolib 0.6.2, Spynal 0.1.5, Numba 0.68.1. Besides the
+packages of the main README:
 
 ```bash
 micromamba run -p ./.micromamba python -m pip install elephant pyspike specparam statsmodels antropy
+micromamba run -p ./.micromamba python -m pip install --no-deps neurolib spynal
 ```
+
+neurolib and Spynal are installed without their dependencies: the two
+functions used here need only NumPy, SciPy and, for neurolib, Numba
+(installed with antropy). Their full lists of dependencies (pypet,
+jitcdde, h5py, …) are for other parts of the packages.

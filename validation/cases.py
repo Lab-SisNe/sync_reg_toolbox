@@ -87,7 +87,7 @@ def make_cases():
               for _ in range(N)]
     cases.append(Case('jittered', 'C', 'Jittered copies\n(σ = 2 ms)',
                       copies, dict(rate=NU, n_master=len(master),
-                                   sigma=JITTER_COPIES)))
+                                   master=master, sigma=JITTER_COPIES)))
 
     # D. Periodic trains (period P, first spike at P/4); odd neurons are
     #    shifted by P/2, so the pairs (0, 1), (2, 3), ... are in antiphase

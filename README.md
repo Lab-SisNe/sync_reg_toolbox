@@ -258,6 +258,9 @@ edges computed by arithmetic, a spike exactly on a window edge can fall on
 the wrong side of a float comparison (see `time_grid.py`); `dt` avoids it.
 `pop_rate_kernel`, `synchrony_index`, `PLV` and `LFP` place spikes on the
 samples of the signals they compute, so they work in steps already.
+`kuramoto` uses every spike, inside the window or not (a phase needs a
+spike on each side), and only samples its order parameter at the steps
+of the window, so no spike is ever on a window edge.
 
 Pass `dt` only when the spike times lie on the grid: the output of a
 simulation, as recorded. Leave it out for spike times that are not on a
@@ -285,6 +288,7 @@ spike times.
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate`, `binned_rate_monitor` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
 | | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals`, `synchrony_index_voltage`, `synchrony_index_voltage_monitor` |
+| | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_order_monitor`, `kuramoto_profile_monitor`, `spike_phase` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
@@ -336,6 +340,7 @@ micromamba run -p ./.micromamba python tests/test_synchrony_index.py
 | `test_pop_rate` | exact counts; a window of exactly n bins keeps all n; spikes on a bin edge (0.1 ms grid) in the upper bin; Poisson population: Var(r) = ν/(NΔt) |
 | `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
 | `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters; membrane potentials: identical, independent, shared + private, time window |
+| `test_kuramoto` | phases and ρ(t) by hand; identical: 1; antiphase groups: 0; independent: √(π/4N); jittered periodic copies; sparse synchrony R(p) (exact series); ρ(t) inflated near the ends of a recording |
 | `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
 | `test_PSD` | white-noise level 2σ²dt; AR(1) spectrum; f_peak; multitaper scatter 1/√K |
 | `test_spectral_entropy` | flat: 1; one bin: 0; decreases as an oscillation grows |
@@ -357,14 +362,16 @@ anchor regimes of the network and plots the LFP proxy of each.
 on five synthetic populations with known answers (independent Poisson,
 identical copies, jittered copies, antiphase clocks and a 140 Hz rhythm).
 For each measure, our value is shown next to the value of a reference
-implementation on the same input (Elephant, PySpike, statsmodels, antropy
-or specparam) and next to its analytical value. The synchrony index χ and
-the synaptic-current LFP proxy have no reference implementation.
+implementation on the same input (Elephant, PySpike, statsmodels, antropy,
+specparam, neurolib or Spynal) and next to its analytical value. The
+synchrony index χ and the synaptic-current LFP proxy have no reference
+implementation.
 
 It writes the validation matrix, a figure of example curves (PSD, spike
 phases, coherence) and a CSV to `validation/output/`, in
-2 to 4 minutes. It needs Elephant, PySpike, specparam, statsmodels and
-antropy. `validation/README.md` explains the method and lists the
+3 to 5 minutes. It needs Elephant, PySpike, specparam, statsmodels,
+antropy, neurolib and Spynal (the last two installed with `--no-deps`,
+see `validation/README.md`), which explains the method and lists the
 differences found.
 
 ```bash
