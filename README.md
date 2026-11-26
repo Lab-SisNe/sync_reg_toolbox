@@ -219,13 +219,9 @@ of the D = 2 ms grid (`regime_run`):
 | `fig_ppc.py` | spike-to-population phase locking in SR (control), AI and SI: PSD and band around f_peak, spike-phase histograms, PPC per neuron, PPC against ISI CV |
 | `fig_ppc_pairs.py` | spike-spike PPC_ij between pairs of neurons in SR, AI and SI: its distribution, against sqrt(PPC_i PPC_j), and the neurons' preferred phases |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
-| `fig_chi_voltage.py` | synchrony index χ of the membrane potentials of E and I cells against the number N of recorded cells, in AI and SI, and its extrapolation to N → ∞ (χ² is linear in 1/N) |
+| `fig_chi_voltage.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ (χ² is linear in 1/N) |
 | `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
 
-The perturbation and STTC-pair figures simulate AI and SI again (2.2 s),
-in 2 to 5 minutes each; `fig_chi_voltage.py` simulates them again (2 s)
-with the membrane potentials of 10% of the cells recorded, in about a
-minute; `fig5_correlations.py` takes about 10 minutes, the others seconds.
 
 ## Measures
 
