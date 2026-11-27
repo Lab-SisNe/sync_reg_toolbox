@@ -1,219 +1,147 @@
 # Figure: sensitivity of three measures to controlled perturbations of the
 # recorded data, in the AI and SI anchor regimes of the Brunel network
-# (REGIMES of network/run_brunel.py, D = 2 ms):
-#   mean pairwise STTC, median L_V and normalized spectral entropy H_S of
-#   the population rate, each relative to its value on the unperturbed data
+# (REGIMES of network/run_brunel.py, D = 2 ms), for the excitatory neurons:
+#   mean pairwise STTC (window STTC_DELTA), median L_V and spectral entropy
+#   H_S of the population rate, each relative to its value on the
+#   unperturbed data
 #   A  random deletion of a fraction p of the spikes
 #   B  independent Gaussian jitter of every spike time (s.d. sigma_jitter)
 #   C  random subsampling of N_obs recorded neurons
-#   D  duration T of the observation window
+#   D  duration T of the observation window, starting at T_START
 #
-# The network is simulated once per regime (network/run_brunel.py) and
-# only the spikes of its excitatory neurons are analysed; only the recorded
-# data or the analysis are modified. Each perturbation is repeated with
-# N_SEEDS seeds of the perturbation (which spikes are deleted, the jitter,
-# the neurons sampled): points are the mean over seeds, whiskers +-1 s.d.
-# (none in D, where the window always starts at T_START). The STTC pairs
-# are drawn with a fixed seed, PAIR_SEED. Same figure as
-# fig_perturbations_I.py, which analyses the inhibitory neurons.
+# Only the recorded spikes or the analysis are modified. Each perturbation
+# is repeated with N_SEEDS seeds (which spikes are deleted, the jitter, the
+# neurons sampled): points are the mean over seeds, whiskers +-1 s.d. (none
+# in D, which has no randomness). The STTC pairs are drawn with SEED, the
+# same for every perturbation. Spike times on the simulation grid are
+# compared in whole steps (dt); jittered ones are not on the grid.
+# fig_perturbations_I.py makes the same figure for the inhibitory neurons.
 #
 # Run from the repository root:
 #   python figures/fig_perturbations_E.py
-# Writes figures/output/Fig_perturbations_E.pdf and .png.
+# Writes figures/output/Fig_perturbations_E.svg and .pdf.
 
-import os
-from types import SimpleNamespace
-
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-from brian2 import second
 from matplotlib.ticker import FuncFormatter, MultipleLocator, NullLocator
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-
-from network.run_brunel import run_brunel, REGIMES
-from measures.LV import lv_monitor
+from helpers.trains import draw_pairs, window
+from measures.LV import lv_population
 from measures.PSD import psd
-from measures.STTC import sttc_pair
-from measures.pop_rate import binned_rate_monitor
+from measures.STTC import sttc
+from measures.pop_rate import binned_rate
 from measures.spectral_entropy import spectral_entropy
+from settings import (COLORS, ENTROPY_RANGE, N_PAIRS, SEED, SEGMENT, SIMTIME,
+                      STTC_DELTA, T_START, panel_labels, save, simulate,
+                      style)
 
-FONTSIZE = 8
-LABELSIZE = 10             # axis labels
-TITLESIZE = 10             # panel titles
-plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': LABELSIZE,
-                     'xtick.labelsize': FONTSIZE, 'ytick.labelsize': FONTSIZE})
-
-DT = 1e-4                  # s, time step of the simulation and rate bins
-T_START = 0.2              # s, initial transient left out of the analysis
-T_END = 2.2                # s, end of the simulation
-DELTA = 0.5               # s, STTC coincidence tolerance
-N_PAIRS = 500              # random pairs in the mean STTC (500 for the
-                           # final figure)
-SEGMENT = 0.1              # s, Welch segment of the PSD (10 Hz resolution),
-                           # short enough for the shortest window in D
-F_RANGE = (10, 500)        # Hz, frequency range of H_S
-N_SEEDS = 10                # repetitions of each perturbation (10 for the
-                           # final figure)
-PAIR_SEED = 0              # seed of the STTC pairs, fixed across the seeds
-                           # of the perturbations
-
-# regime: label and one color per measure (cool for AI, warm for SI)
-REGIME_STYLE = {'AI': dict(label='AI', colors=dict(sttc='#000000',
-                                                   lv='#0072B2',
-                                                   hs='#56B4E9')),
-                'SI': dict(label='SI', colors=dict(sttc='#D55E00',
-                                                   lv='#E69F00',
-                                                   hs='#CC79A7'))}
+REGIMES_SHOWN = ('AI', 'SI')
+N_SEEDS = 10               # repetitions of each perturbation, seeds 0 .. 9
 # measure: label, line style and marker
 MEASURES = {'sttc': dict(label='STTC', ls='-', marker='o'),
             'lv': dict(label='$L_V$', ls='--', marker='s'),
             'hs': dict(label='$H_S$', ls=':', marker='^')}
-
 P_DELETE = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
 SIGMA_JITTER = np.array([0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]) * 1e-3   # s
-N_OBS = np.array([10, 30, 100, 300, 1000, 3000, 10000])   # up to all NE
-T_OBS = np.arange(0.25, T_END - T_START + 1e-9, 0.25)                  # s
-YLIM = {'A': (0.5, 2.5), 'B': (0.5, 5.0),     # relative value, per panel
-        'C': (0.5, 2.0), 'D': (0.5, 2.0)}
+N_OBS = np.array([10, 30, 100, 300, 1000, 3000])  # and the whole population
+T_OBS = np.arange(0.3, SIMTIME - T_START + 1e-9, 0.3)                  # s
+YLIM = {'A': (0.5, 2.5), 'B': (0.5, 5.0), 'C': (0.5, 2.0), 'D': (0.5, 2.0)}
 
 
-def style(ax):
-    for spine in ('right', 'top'):
-        ax.spines[spine].set_visible(False)
-    ax.tick_params(axis='both', which='major', labelsize=FONTSIZE)
-
-
-def panel_labels(fig, axes, pad=0.01):
-    """Letters A, B, ... at the top left of each panel (including its tick
-    and axis labels)."""
-    renderer = fig.canvas.get_renderer()
-    to_fig = fig.transFigure.inverted()
-    for letter, ax in zip('ABCD', axes):
-        box = to_fig.transform(ax.get_tightbbox(renderer))
-        fig.text(box[0, 0] - pad, box[1, 1], letter, fontsize=10,
-                 fontweight='bold', va='top', ha='right')
-
-
-def simulate(name):
-    """Spikes (neuron index, time in s) of the excitatory neurons in one
-    regime, within the analysis window [T_START, T_END)."""
-    result = run_brunel(**REGIMES[name], simtime=T_END * second)
-    spikes = result['spE']
-    i, t = np.asarray(spikes.i), np.asarray(spikes.t / second)
-    keep = t >= T_START
-    return dict(i=i[keep], t=t[keep], N=result['NE'])
-
-
-def random_pairs(neurons):
-    """All pairs of the neurons if there are at most N_PAIRS of them,
-    otherwise N_PAIRS random pairs of distinct neurons, drawn with the fixed
-    PAIR_SEED (the same pairs for every seed of the perturbations)."""
+def pairs_of(neurons):
+    """All pairs of the neurons if there are at most N_PAIRS of them, else
+    N_PAIRS random pairs of distinct neurons drawn with SEED."""
     n = len(neurons)
     if n * (n - 1) // 2 <= N_PAIRS:
-        a, b = np.triu_indices(n, k=1)
-    else:
-        rng = np.random.default_rng(PAIR_SEED)
-        a = rng.integers(n, size=N_PAIRS)
-        b = (a + rng.integers(1, n, size=N_PAIRS)) % n      # b != a
-    return np.column_stack([neurons[a], neurons[b]])
+        return np.column_stack([neurons[a] for a in np.triu_indices(n, k=1)])
+    return np.array([neurons[pair] for pair in draw_pairs(n, N_PAIRS, SEED)])
 
 
-def measures(i, t, N, neurons, pairs, t0, t1):
-    """Mean STTC of the pairs, median L_V of the neurons and H_S of the
-    population rate of the neurons, from the spikes (i, t) in [t0, t1) of
-    a network of N neurons."""
-    keep = (t >= t0) & (t < t1)
-    i, t = i[keep], t[keep]
-    order = np.lexsort((t, i))            # sort by neuron, then time
-    i, t = i[order], t[order]
-
-    # spike train of neuron k: t[first[k]:first[k + 1]]; pairs with a
-    # silent neuron are left out
-    first = np.searchsorted(i, np.arange(N + 1)) 
-    trains = [t[first[a]:first[a + 1]] for a in range(N)] #first[k] is the position where neuron k's spikes begin
-    values = [sttc_pair(trains[a], trains[b], DELTA, t0, t1)
-              for a, b in pairs if len(trains[a]) and len(trains[b])]
+def measures(trains, neurons, pairs, t0, t1, step, on_grid=True):
+    """Mean STTC of the pairs, median L_V of the neurons and H_S of their
+    population rate in bins of step (the simulation step), from the spikes
+    in [t0, t1). With on_grid, the spike times lie on the grid of step and
+    are compared in whole steps."""
+    dt = step if on_grid else None
+    windowed = {k: window(trains[k], t0, t1, dt) for k in np.unique(pairs)}
+    values = [sttc(windowed[a], windowed[b], STTC_DELTA, t0, t1, dt)
+              for a, b in pairs if len(windowed[a]) and len(windowed[b])]
     sttc_mean = np.mean(values) if values else np.nan
 
-    spikes = SimpleNamespace(i=i, t=t * second)
-    lv_median = np.nanmedian(lv_monitor(spikes, N, t0, t1)[neurons])
+    observed = [trains[k] for k in neurons]
+    lv_median = np.nanmedian(lv_population(observed, t0, t1, dt))
 
-    # the rate of a 100 ms window can have one bin less than SEGMENT
-    # because of float rounding
-    _, r = binned_rate_monitor(spikes, len(neurons), DT, t0, t1)
-    f, S = psd(r, DT, min(SEGMENT, len(r) * DT))
-    hs = spectral_entropy(f, S, *F_RANGE)
+    _, r = binned_rate(observed, step, t0, t1, dt)
+    f, S = psd(r, step, min(SEGMENT, len(r) * step))
+    hs = spectral_entropy(f, S, *ENTROPY_RANGE)
     return np.array([sttc_mean, lv_median, hs])
 
 
-def perturbations(sim, seed):
+def perturbations(trains, step, t_end, seed):
     """Measures (one row per x value, columns as in MEASURES) of the four
     perturbations with one seed, relative to the unperturbed data."""
     rng = np.random.default_rng(seed)
-    i, t, N = sim['i'], sim['t'], sim['N']
+    N = len(trains)
     everyone = np.arange(N)
-    pairs = random_pairs(everyone)
-    reference = measures(i, t, N, everyone, pairs, T_START, T_END)
+    pairs = pairs_of(everyone)
+    reference = measures(trains, everyone, pairs, T_START, t_end, step)
     out = {}
 
     # A: delete each spike independently with probability p
-    out['A'] = [measures(i[keep], t[keep], N, everyone, pairs, T_START,
-                         T_END)
-                for p in P_DELETE
-                for keep in [rng.random(len(t)) >= p]]
+    out['A'] = [measures([ts[rng.random(len(ts)) >= p] for ts in trains],
+                         everyone, pairs, T_START, t_end, step)
+                for p in P_DELETE]
 
-    # B: Gaussian jitter; spikes jittered out of the window are dropped
-    # (measures sorts the spike times of each neuron again)
-    out['B'] = [measures(i, t + rng.normal(0, sigma, len(t)), N, everyone,
-                         pairs, T_START, T_END)
+    # B: Gaussian jitter (spikes jittered out of the window are dropped);
+    # the times are no longer on the grid
+    out['B'] = [measures([np.sort(ts + rng.normal(0, sigma, len(ts)))
+                          for ts in trains], everyone, pairs, T_START, t_end,
+                         step, on_grid=False)
                 for sigma in SIGMA_JITTER]
 
     # C: N_obs random neurons; STTC on pairs of observed neurons only
     out['C'] = []
-    for n_obs in N_OBS:
+    for n_obs in np.append(N_OBS[N_OBS < N], N):
         neurons = np.sort(rng.choice(N, n_obs, replace=False))
-        keep = np.isin(i, neurons)
-        out['C'].append(measures(i[keep], t[keep], N, neurons,
-                                 random_pairs(neurons), T_START, T_END))
+        out['C'].append(measures(trains, neurons, pairs_of(neurons), T_START,
+                                 t_end, step))
 
-    # D: window of duration T starting right after the transient
-    out['D'] = [measures(i, t, N, everyone, pairs, T_START, T_START + T)
+    # D: window of duration T starting at T_START
+    out['D'] = [measures(trains, everyone, pairs, T_START, T_START + T, step)
                 for T in T_OBS]
 
     return {key: np.array(rows) / reference for key, rows in out.items()}
 
 
-def run(sims):
+def run(population):
     """Relative measures, {regime: {panel: array (seed, x, measure)}}."""
     data = {}
-    for name, sim in sims.items():
-        runs = [perturbations(sim, seed) for seed in range(N_SEEDS)]
+    for name in REGIMES_SHOWN:
+        run_data = simulate(name)
+        trains = run_data['trains_' + population]
+        runs = [perturbations(trains, run_data['dt'], run_data['t_end'], seed)
+                for seed in range(N_SEEDS)]
         data[name] = {key: np.array([r[key] for r in runs])
                       for key in 'ABCD'}
-        print(name, 'done')
+        print(name, 'done', flush=True)
     return data
 
 
-def plot(data):
+def plot(data, n_neurons):
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.2))
     axes = axes.ravel()
-    # title, x values, x label, x scale and x ticks (None: automatic); four
-    # ticks in B, C and D
-    panels = [('Random spike deletion', P_DELETE,
-               '$p$', 'linear', None),
-              ('Temporal jitter', SIGMA_JITTER * 1e3,
+    n_obs = np.append(N_OBS[N_OBS < n_neurons], n_neurons)
+    # title, x values, x label, x scale and x ticks (None: automatic)
+    panels = [('random spike deletion', P_DELETE, '$p$', 'linear', None),
+              ('temporal jitter', SIGMA_JITTER * 1e3,
                r'$\sigma_{jitter}$ (ms)', 'log', [0.1, 0.5, 2, 10]),
-              ('Neuronal subsampling', N_OBS,
-               r'$N_{obs}$', 'log', [10, 100, 1000, 10000]),
-              ('Observation window duration', T_OBS * 1e3,
-               '$T$ (ms)', 'linear', [500, 1000, 1500, 2000])]
+              ('neuronal subsampling', n_obs, r'$N_{obs}$', 'log',
+               [10, 100, 1000, n_neurons]),
+              ('observation window duration', T_OBS * 1e3, '$T$ (ms)',
+               'linear', [300, 900, 1500])]
     for ax, key, (title, x, xlabel, xscale, xticks) in zip(axes, 'ABCD',
                                                            panels):
-        for name, rs in REGIME_STYLE.items():
+        for name in REGIMES_SHOWN:
             values = data[name][key]
             mean = np.nanmean(values, axis=0)
             sd = np.nanstd(values, axis=0)
@@ -221,10 +149,10 @@ def plot(data):
                 # no whiskers in D, where every seed gives the same values
                 ax.errorbar(x, mean[:, k],
                             yerr=None if key == 'D' else sd[:, k],
-                            color=rs['colors'][measure], ls=ms['ls'],
+                            color=COLORS[name], ls=ms['ls'],
                             marker=ms['marker'], markersize=3, lw=1,
                             elinewidth=0.6, capsize=2,
-                            label=f"{rs['label']} – {ms['label']}")
+                            label=f"{name}, {ms['label']}")
         ax.axhline(1, color='0.6', lw=0.6, zorder=0)
         ax.set_xscale(xscale)
         if xticks is not None:
@@ -235,31 +163,29 @@ def plot(data):
             if axis.get_scale() == 'log':
                 axis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'))
                 axis.set_minor_locator(NullLocator())
-        ax.set_title(title, fontsize=TITLESIZE, fontweight='bold')
+        ax.set_title(title)
         ax.set_xlabel(xlabel)
-        ax.set_ylabel('Relative value')
+        ax.set_ylabel('relative value')
         style(ax)
 
-    # one column per measure, one row per regime (the legend fills columns
-    # first)
+    # one column per measure, one row per regime
     handles, labels = axes[0].get_legend_handles_labels()
     n = len(MEASURES)
-    order = [r * n + k for k in range(n) for r in range(len(REGIME_STYLE))]
-    handles = [handles[j] for j in order]
-    labels = [labels[j] for j in order]
-    fig.legend(handles, labels, ncol=n, loc='upper center',
-               bbox_to_anchor=(0.5, 0.0), frameon=False, fontsize=FONTSIZE)
+    order = [r * n + k for k in range(n) for r in range(len(REGIMES_SHOWN))]
+    fig.legend([handles[j] for j in order], [labels[j] for j in order],
+               ncol=n, loc='upper center', bbox_to_anchor=(0.5, 0.0),
+               frameon=False)
     fig.tight_layout(h_pad=1.5, w_pad=1.5)
-    fig.canvas.draw()
-    panel_labels(fig, axes)
+    panel_labels(fig, axes, 'ABCD')
     return fig
 
 
+def make_figure(population):
+    """The figure for the E or I neurons, saved as Fig_perturbations_<E|I>."""
+    data = run(population)
+    n_neurons = len(simulate(REGIMES_SHOWN[0])['trains_' + population])
+    save(plot(data, n_neurons), f'Fig_perturbations_{population}')
+
+
 if __name__ == '__main__':
-    data = run({name: simulate(name) for name in REGIME_STYLE})
-    fig = plot(data)
-    for ext in ('pdf', 'png'):
-        os.makedirs(OUT_DIR, exist_ok=True)
-        path = os.path.join(OUT_DIR, f'Fig_perturbations_E.{ext}')
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        print('saved', path)
+    make_figure('E')

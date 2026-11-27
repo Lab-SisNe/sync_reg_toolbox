@@ -36,33 +36,50 @@ Notes
     correlations, STTC does not grow with the firing rates; sweep delta_t,
     since coordination can appear only at coarser time scales.
 
-    On a simulation grid of step dt, when delta_t is a multiple of dt many
-    pairs are exactly delta_t apart, and float rounding puts their
-    difference on either side of delta_t. Given dt, times are compared in
-    whole steps, which is exact; without it, delta_t is widened by the
-    margin of helpers/time_grid, 1e-8 delta_t. On grid data both give the
-    same result. Leave dt out for times off a grid: with dt they raise a
-    ValueError.
+    Spike times on a simulation grid of step dt (pass dt): time is then
+    counted in steps. A spike is coincident with the spikes within
+    K = floor(delta_t / dt) steps of it, so its tile in T covers those
+    2K + 1 steps, a width of 2 delta_t + dt. With tiles of 2 delta_t, as
+    for continuous times, P would exceed T by about nu dt and independent
+    trains would give an STTC of about nu dt instead of 0. Comparing whole
+    steps is also exact for pairs exactly delta_t apart, where float
+    rounding puts their difference on either side of delta_t. Without dt,
+    time is continuous, and delta_t is widened by the margin of
+    helpers/time_grid, 1e-8 delta_t. Leave dt out for times off a grid:
+    with dt they raise a ValueError.
 """
 
 import numpy as np
 
-from helpers.time_grid import EDGE_TOLERANCE, grid_steps
+from helpers.time_grid import EDGE_TOLERANCE, first_step, grid_steps
 from helpers.trains import active_trains, draw_pairs
 
 
-def tiling_fraction(ts, delta_t, t_start, t_end):
+def tiling_fraction(ts, delta_t, t_start, t_end, dt=None):
     """T_A: fraction of [t_start, t_end) within +-delta_t of the sorted
     spike times ts. Overlapping tiles count once, and tiles are cut at the
-    edges of the recording."""
-    covered = 2 * len(ts) * delta_t              # 2 delta_t per spike ...
-    diffs = np.diff(ts)
-    covered -= np.sum(2 * delta_t - diffs[diffs < 2 * delta_t])  # ... minus overlaps
-    if ts[0] - t_start < delta_t:                # ... minus what lies outside
-        covered -= t_start - (ts[0] - delta_t)
-    if t_end - ts[-1] < delta_t:
-        covered -= ts[-1] + delta_t - t_end
-    return covered / (t_end - t_start)
+    edges of the recording. With dt, in steps: each tile covers the 2K + 1
+    steps k_s - K .. k_s + K, K = floor(delta_t / dt)."""
+    if dt is None:
+        covered = 2 * len(ts) * delta_t          # 2 delta_t per spike ...
+        diffs = np.diff(ts)
+        covered -= np.sum(2 * delta_t - diffs[diffs < 2 * delta_t])  # ... minus overlaps
+        if ts[0] - t_start < delta_t:            # ... minus what lies outside
+            covered -= t_start - (ts[0] - delta_t)
+        if t_end - ts[-1] < delta_t:
+            covered -= ts[-1] + delta_t - t_end
+        return covered / (t_end - t_start)
+
+    k = grid_steps(ts, dt)
+    K = int(np.floor(delta_t / dt + EDGE_TOLERANCE))
+    k0, k1 = first_step(t_start, dt), first_step(t_end, dt)   # steps k0 .. k1-1
+    tile = 2 * K + 1
+    covered = len(k) * tile                      # 2K + 1 steps per spike ...
+    gaps = np.diff(k)
+    covered -= np.sum(tile - gaps[gaps < tile])  # ... minus overlaps
+    covered -= max(k0 - (k[0] - K), 0)           # ... minus what lies outside
+    covered -= max(k[-1] + K + 1 - k1, 0)
+    return covered / (k1 - k0)
 
 
 def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
@@ -88,8 +105,8 @@ def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
     """STTC of two sorted, non-empty spike trains in [t_start, t_end)."""
     P_A = coincidence_fraction(ts_a, ts_b, delta_t, dt)
     P_B = coincidence_fraction(ts_b, ts_a, delta_t, dt)
-    T_A = tiling_fraction(ts_a, delta_t, t_start, t_end)
-    T_B = tiling_fraction(ts_b, delta_t, t_start, t_end)
+    T_A = tiling_fraction(ts_a, delta_t, t_start, t_end, dt)
+    T_B = tiling_fraction(ts_b, delta_t, t_start, t_end, dt)
     # a denominator vanishes only when P = T = 1, where its numerator
     # vanishes too: that term is taken as 0
     den_a = 1 - P_A * T_B

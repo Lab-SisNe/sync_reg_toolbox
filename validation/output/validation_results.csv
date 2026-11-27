@@ -39,11 +39,11 @@ pearson,Pairwise,identical,B,1,1,corr.correlation_coefficient,1.11e-16,1
 pearson,Pairwise,jittered,C,0.563602,0.563602,corr.correlation_coefficient,6.59e-15,0.56612
 pearson,Pairwise,antiphase,D,-0.111111,-0.111111,corr.correlation_coefficient,1.25e-16,-0.111111
 pearson,Pairwise,rhythmic,E,0.00514528,0.00514528,corr.correlation_coefficient,3.94e-15,0.00431214
-sttc,Pairwise,poisson,A,-0.000875023,0.000524986,corr.spike_time_tiling_coefficient,0.227,0
+sttc,Pairwise,poisson,A,-0.00256819,0.000524986,corr.spike_time_tiling_coefficient,0.26,0
 sttc,Pairwise,identical,B,1,1,corr.spike_time_tiling_coefficient,0,1
-sttc,Pairwise,jittered,C,0.915607,0.918869,corr.spike_time_tiling_coefficient,0.0107,
-sttc,Pairwise,antiphase,D,-0.2,-0.2,corr.spike_time_tiling_coefficient,0,-0.2
-sttc,Pairwise,rhythmic,E,-0.00913163,-0.00760961,corr.spike_time_tiling_coefficient,0.187,-0.0116913
+sttc,Pairwise,jittered,C,0.915314,0.918869,corr.spike_time_tiling_coefficient,0.011,
+sttc,Pairwise,antiphase,D,-0.202,-0.2,corr.spike_time_tiling_coefficient,0.01,-0.202
+sttc,Pairwise,rhythmic,E,-0.0108149,-0.00760961,corr.spike_time_tiling_coefficient,0.223,-0.0118302
 vp,Pairwise,poisson,A,0.738423,0.738423,dis.victor_purpura_distance,2.13e-15,
 vp,Pairwise,identical,B,0,0,dis.victor_purpura_distance,0,0
 vp,Pairwise,jittered,C,0.110768,0.110768,dis.victor_purpura_distance,8.44e-15,

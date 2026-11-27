@@ -1,4 +1,4 @@
-# Figure: architecture of the Brunel network and its (g, eta) control grid.
+# Figure: the Brunel network and its (g, eta) plane.
 #   A  sparse recurrent E-I network with external Poisson drive: weights J
 #      and -gJ, connection probability epsilon, delay D
 #   B  what J, -gJ and D mean: the membrane-potential jump caused by one
@@ -8,13 +8,9 @@
 #      blending gradually across the borders between them
 #
 # Run from the repository root:
-#   python figures/fig2_brunel_network.py
-# Writes figures/output/Fig2_brunel_network.pdf and .png.
+#   python figures/fig_network.py
+# Writes figures/output/Fig_network.svg and .pdf.
 
-import os
-
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import patheffects
@@ -22,32 +18,10 @@ from matplotlib.colors import to_rgb
 from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
 from scipy.ndimage import uniform_filter
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
+from settings import COLORS, FONTSIZE, panel_labels, save, style
 
 E_COLOR, I_COLOR, EXT_COLOR = 'C0', 'C3', '0.35'
-FONTSIZE = 8
-plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,
-                     'xtick.labelsize': FONTSIZE, 'ytick.labelsize': FONTSIZE})
-
-
-def style(ax):
-    for spine in ('right', 'top'):
-        ax.spines[spine].set_visible(False)
-    ax.tick_params(axis='both', which='major', labelsize=FONTSIZE)
-
-
-def panel_labels(fig, axes_letters, pad=0.03):
-    """Panel letters at the same height, above the tallest panel, each at
-    the left edge of its panel (including its labels and annotations)."""
-    renderer = fig.canvas.get_renderer()
-    to_fig = fig.transFigure.inverted()
-    boxes = {letter: to_fig.transform(ax.get_tightbbox(renderer))
-             for ax, letter in axes_letters}
-    top = max(box[1, 1] for box in boxes.values()) + pad
-    for letter, box in boxes.items():
-        fig.text(box[0, 0], top, letter, fontsize=10, fontweight='bold',
-                 va='bottom', ha='left')
+LAYOUT_SEED = 3            # positions of the cells drawn in panel A
 
 
 # --- A: network diagram -----------------------------------------------------
@@ -214,9 +188,9 @@ SR_DASHED = np.array([(4.25, 0.88), (5.0, 0.84), (6.0, 0.80), (7.0, 0.77),
                       (8.0, 0.75)])       # continuation of the SR line
 ETA_DOTTED = 0.73                         # dotted line of the original figure
 G_AR_AI = 4.0                             # no sharp AR/AI line in the original
-REGION_COLORS = {'SR': ('k', 0.13), 'AR': ('#FFC107', 0.28),
-                 'AI': ('C0', 0.18), 'SI_fast': ('C3', 0.28),
-                 'SI_slow': ('C3', 0.13)}
+REGION_COLORS = {'SR': (COLORS['SR'], 0.13), 'AR': (COLORS['AR'], 0.28),
+                 'AI': (COLORS['AI'], 0.18), 'SI_fast': (COLORS['SI'], 0.28),
+                 'SI_slow': (COLORS['SI'], 0.13)}
 # the colors change gradually across every border between regions: the
 # region map is averaged over a box this wide in g (and as wide on the page
 # along eta), so that AR turns linearly into AI over g = 3.5 to 4.5
@@ -287,7 +261,7 @@ def grid_panel(ax):
     ax.annotate('SI slow', xy=(7.0, 0.95), xytext=(6.6, 0.42),
                 ha='center', va='center', color=REGION_COLORS['SI_slow'][0],
                 fontsize=FONTSIZE - 1, fontweight='bold', path_effects=outline,
-                arrowprops=dict(arrowstyle='-', color='C3', lw=0.8,
+                arrowprops=dict(arrowstyle='-', color=COLORS['SI'], lw=0.8,
                                 shrinkA=0, shrinkB=0))
     ax.text(0.15, 4.15, '$D$ = 2 ms', fontsize=FONTSIZE - 1, va='top',
             path_effects=outline)
@@ -309,14 +283,8 @@ if __name__ == '__main__':
     ax_i = fig.add_subplot(grid[1, 1], sharex=ax_e)
     ax_grid = fig.add_subplot(grid[:, 2])
 
-    network_panel(ax_net, np.random.default_rng(3))
+    network_panel(ax_net, np.random.default_rng(LAYOUT_SEED))
     psp_panel(ax_e, ax_i)
     grid_panel(ax_grid)
-    fig.canvas.draw()                         # positions after the layout
-    panel_labels(fig, [(ax_net, 'A'), (ax_e, 'B'), (ax_grid, 'C')])
-
-    for ext in ('pdf', 'png'):
-        os.makedirs(OUT_DIR, exist_ok=True)
-        path = os.path.join(OUT_DIR, f'Fig2_brunel_network.{ext}')
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        print(f"saved {path}")
+    panel_labels(fig, [ax_net, ax_e, ax_grid], 'ABC', same_height=True)
+    save(fig, 'Fig_network')

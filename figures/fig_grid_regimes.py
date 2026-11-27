@@ -1,8 +1,6 @@
-# Figures: the regimes of the (g, eta) grid (network/grid.py,
-# N = 12500) separated where the color maps of the measures change fastest,
-# without thresholds on the measures.
-#
-# Grid_gradient (left column regularity, right column synchrony)
+# Figure: the regimes of the (g, eta) grid (network/grid.py) separated
+# where the color maps of the measures change fastest, without thresholds
+# on the measures. Left column regularity, right column synchrony:
 #   A CV2   B PLV   C LV   D spectral entropy   (dashed: the borders of the
 #     axis of the panel, only those of median rate SHOW_RATE or more)
 #   E, F how fast the two maps of the axis change together (color change
@@ -13,8 +11,8 @@
 #     of network/run_brunel.py), on the map of their delay
 #
 # Borders, step by step:
-# 1. Each map (CV2, LV, PLV, spectral entropy of the 400 runs, from
-#    metrics.csv) is smoothed over SIGMA grid steps (Gaussian; quiescent
+# 1. Each map (CV2, LV, PLV, spectral entropy of the runs, from
+#    grid_metrics.py) is smoothed over SIGMA grid steps (Gaussian; quiescent
 #    runs take the value of the nearest run first) and interpolated
 #    (cubic spline), so that its derivatives along g and eta, per grid
 #    step, are defined everywhere.
@@ -38,7 +36,7 @@
 #    own values, not by the side of one border it lies on: a weak border
 #    inside a region (between two SR pieces, say) leaves both pieces in the
 #    same group. The regime is SR, AR, AI or SI by the two axes. Runs are
-#    quiescent (Q) below RATE_Q (grid_regimes.py); SI is not split by
+#    quiescent (Q) below RATE_Q (grid_metrics.py); SI is not split by
 #    frequency. A region smaller than MIN_AREA grid steps squared (a sliver
 #    where borders of the two axes nearly meet) joins the neighbouring
 #    regime it shares the longest border with.
@@ -48,43 +46,38 @@
 #
 # Anchor regimes: in each region, the run of the grid farthest from every
 # border of the region (and from the edges of the plane) is its most
-# representative example; the script prints these runs for the grid (all
-# of them when several are equally far). On the D = 2 ms grid they are the
-# four anchors of the manuscript, REGIMES of network/run_brunel.py (SI:
-# g = 6.4, 6.8 and 7.2 at eta = 3.6 tie, g = 6.8 is taken).
+# representative example; the script prints these runs (all of them when
+# several are equally far). The anchor regimes (REGIMES of
+# network/run_brunel.py) are marked on the map of their delay: on the
+# D = 2 ms grid, AI and SI are such runs, and SR and AR were chosen by
+# simulating points inside their regions.
 #
-# Uses the measures stored in metrics.csv by grid_regimes.py (computed
-# there first if missing).
+# Uses the measures of grid_metrics.py (metrics.csv, computed first if
+# missing).
 #
 # Run from the repository root:
-#   python figures/grid_gradient.py                            (D = 1.5 ms)
-#   python figures/grid_gradient.py --grid data/grid_D2        (D = 2 ms)
-#   python figures/grid_gradient.py --sigma 1.5                (other scale)
-#   python figures/grid_gradient.py --t-start 0.5              (transient)
-# Writes figures/output/Grid_gradient.pdf/.png (with the suffix _D2,
-# _sigma1.5, ... for other grids or scales).
+#   python figures/fig_grid_regimes.py                  (GRID_DIR, D = 2 ms)
+#   python figures/fig_grid_regimes.py --grid data/grid (D = 1.5 ms)
+#   python figures/fig_grid_regimes.py --sigma 1.5      (other scale)
+# Writes figures/output/Fig_grid_regimes.svg and .pdf (with a suffix for
+# another grid or scale, e.g. _sigma1.5).
 
 import argparse
-import os
 
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
+from brian2 import ms
 from contourpy import contour_generator
 from matplotlib import patheffects
-from brian2 import ms
 from matplotlib.colors import ListedColormap
 from scipy.interpolate import RectBivariateSpline
 from scipy.ndimage import (binary_dilation, distance_transform_edt,
                            gaussian_filter, label)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.join(HERE, 'output')      # the figures (PDF and PNG)
-
-import grid_regimes as gr
-from fig2_brunel_network import panel_labels, style
+import grid_metrics as gr
 from network.run_brunel import REGIMES as ANCHORS
+from settings import COLORS as REGIME_COLORS, FONTSIZE, panel_labels, save, \
+    style
 
 SIGMA = 2.0                # grid steps, smoothing before the derivatives
 MIN_RATE = 0.01            # color change per grid step, least for a border
@@ -94,18 +87,18 @@ MIN_AREA = 4.0             # grid steps squared, smallest region of a regime
                            # (smaller: taken by the neighbouring regime it
                            # shares the longest border with)
 SHOW_RATE = 0.05           # color change per grid step, least median along a
-                           # border for Grid_gradient to draw it (the weaker
-                           # ones, 0.01 .. 0.04 on data/grid_D2, are ripples
-                           # inside a region; they still cut the plane)
-AXES = {'regularity': ('cv2', 'lv'), 'synchrony': ('plv', 'se_5k')}
+                           # border for the figure to draw it (weaker ones
+                           # are ripples inside a region; they still cut the
+                           # plane)
+AXES = {'regularity': ('cv2', 'lv'), 'synchrony': ('plv', 'se')}
 REGIME_NAMES = ['Q', 'SR', 'AR', 'AI', 'SI']
-COLORS = {'Q': '0.88', 'SR': 'k', 'AR': 'C1', 'AI': 'C0', 'SI': 'C3'}
+COLORS = {'Q': '0.88', **REGIME_COLORS}
 AXIS_OF = {key: axis for axis, keys in AXES.items() for key in keys}
 NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': 'PLV',
-         'se_5k': 'spectral entropy'}
-PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'PLV', 'se_5k': 'entropy'}
-HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se_5k': -1}    # sign of the irregular
-                                                     # or synchronous side
+         'se': 'spectral entropy'}
+PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'PLV', 'se': 'entropy'}
+HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se': -1}    # sign of the irregular or
+                                                  # synchronous side
 OUTLINE = [patheffects.withStroke(linewidth=2.6, foreground='w')]
 LABEL_OUTLINE = [patheffects.withStroke(linewidth=2.2, foreground='w')]
 ANCHOR = dict(ls='', marker='o', ms=3.0, mfc='w', mec='k', mew=0.8,
@@ -113,9 +106,6 @@ ANCHOR = dict(ls='', marker='o', ms=3.0, mfc='w', mec='k', mew=0.8,
                                                    foreground='w')])
 
 FINE, G_LIM, ETA_LIM = gr.FINE, gr.G_LIM, gr.ETA_LIM
-FONTSIZE = 8
-plt.rcParams.update({'font.size': FONTSIZE, 'axes.labelsize': FONTSIZE,
-                     'xtick.labelsize': FONTSIZE, 'ytick.labelsize': FONTSIZE})
 
 
 # --- borders --------------------------------------------------------------
@@ -440,8 +430,7 @@ def plot(m, D, sigma, a):
     show_map(ax_cv2, fig, masked(fine['cv2']), 'Blues', '', vmin=0, vmax=1)
     show_map(ax_lv, fig, masked(fine['lv']), 'Blues', '', vmin=0, vmax=1)
     show_map(ax_plv, fig, masked(fine['plv']), 'Purples', '', vmin=0, vmax=1)
-    show_map(ax_se, fig, masked(fine['se_5k']), 'Purples_r', '', vmin=0,
-             vmax=1)
+    show_map(ax_se, fig, masked(fine['se']), 'Purples_r', '', vmin=0, vmax=1)
     for ax in (ax_cv2, ax_lv):
         draw_lines(ax, strong(found['regularity'], quiet), quiet)
     for ax in (ax_plv, ax_se):
@@ -481,8 +470,8 @@ def plot(m, D, sigma, a):
         fig.text((box.x0 + box.x1)/2, box.y1 + 0.035, name, ha='center',
                  va='bottom', fontsize=FONTSIZE + 1, fontweight='bold')
     for row, letters in zip(axes, ('AB', 'CD', 'EF')):
-        panel_labels(fig, list(zip(row, letters)), pad=-0.015)  # at the
-    panel_labels(fig, [(ax_reg, 'G')], pad=-0.015)              # titles
+        panel_labels(fig, row, letters, same_height=True)
+    panel_labels(fig, [ax_reg], 'G')
     return fig
 
 
@@ -495,17 +484,12 @@ if __name__ == '__main__':
                         help=f'folder of the grid, default {gr.GRID_DIR}')
     parser.add_argument('--sigma', type=float, default=SIGMA,
                         help=f'smoothing in grid steps, default {SIGMA:g}')
-    parser.add_argument('--t-start', type=float, default=gr.T_START,
-                        help='transient left out of the measures (s), '
-                             f'default {gr.T_START:g}')
     args = parser.parse_args()
-    if not os.path.exists(gr.metrics_path(args.grid, args.t_start)):
-        gr.compute_metrics(args.grid, t_start=args.t_start)
-    m = gr.read_metrics(args.grid, args.t_start)
+    m = gr.read_metrics(args.grid)
     D = gr.grid_delay(args.grid)
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
-    figures = {'Grid_gradient': plot(m, D, args.sigma, a)}
+    fig = plot(m, D, args.sigma, a)
 
     print('borders (values on them: median, 10-90%):')
     for axis, b in a['found'].items():
@@ -534,15 +518,7 @@ if __name__ == '__main__':
         print(f"  {name}: " + ', '.join(f"g {g:g} eta {eta:g}"
                                        for g, eta in runs)
               + f" ({depth:.2f}){mark}")
-    suffix = os.path.basename(os.path.normpath(args.grid)).replace(
-        'grid', '')                             # '' or e.g. '_D2'
+    suffix = gr.suffix(args.grid)
     if args.sigma != SIGMA:
         suffix += f'_sigma{args.sigma:g}'
-    if args.t_start != gr.T_START:
-        suffix += f'_t{args.t_start:g}'
-    for name, fig in figures.items():
-        for ext in ('pdf', 'png'):
-            os.makedirs(OUT_DIR, exist_ok=True)
-            path = os.path.join(OUT_DIR, f'{name}{suffix}.{ext}')
-            fig.savefig(path, dpi=300, bbox_inches='tight')
-            print('saved', path)
+    save(fig, f'Fig_grid_regimes{suffix}')

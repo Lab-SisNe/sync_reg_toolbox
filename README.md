@@ -1,6 +1,6 @@
 # sync_reg_measures
 
-sync_reg_measures brings together measures of regularity and synchrony of
+The toolbox sync_reg_measures brings together measures of regularity and synchrony of
 spiking neurons, with the aim of making them easy to learn and to use
 before moving on to larger toolboxes such as Elephant or PySpike. Each
 measure is implemented in a short NumPy module whose code follows the
@@ -40,9 +40,8 @@ micromamba run -p ./.micromamba python validation/run_validation.py
 ```
 
 or activate it first with `micromamba activate ./.micromamba`. Run
-`figures/grid_regimes.py` and `figures/grid_gradient.py` from the
-repository root, since they read the grid from `data/grid/` by a relative
-path. For Jupyter, register the environment as a kernel:
+the scripts in `figures/` from the repository root: the grid figures read
+the grid from `data/` by a relative path. For Jupyter, register the environment as a kernel:
 
 ```bash
 micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_reg_measures
@@ -62,8 +61,9 @@ network/brian_data.py       the Brian 2 output of run_brunel as plain arrays
 network/grid.py             a 20 x 20 grid of runs over (g, eta), stored in data/grid/
 validation/                 every measure compared with established packages and
                             with theory; see validation/README.md
-figures/                    the figure scripts (see Figures below); the figures go
-                            to figures/output/
+figures/                    one script per figure, and settings.py, the settings they
+                            share (see Figures below); the figures go to
+                            figures/output/
 pyproject.toml              package metadata for pip install -e .
 ```
 
@@ -155,34 +155,6 @@ return NaN, so summarize with `np.nanmean` or `np.nanmedian`.
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
 
-### Spikes on window and bin edges
-
-Spike times from a simulation lie on a grid of step dt (0.1 ms in
-`run_brunel`), so spikes often fall exactly on the edge of a window or a
-bin, pairs of spikes are often exactly Δ apart, and ISIs often equal a
-whole number of bins. The measures settle these cases by their definition:
-a spike on t_start is in the window and one on t_end is not, a spike (or
-an ISI) on a bin edge is in the bin that starts there, and STTC counts
-spikes exactly Δ apart as coincident.
-
-Float rounding puts a time on an edge slightly on either side of it
-(900 × 0.3 ms is stored as 0.26999999999999996, below 0.27). All measures
-handle this the same way (`helpers/time_grid.py`): a time less than 1e-8
-bins below an edge counts as on the edge, where the window counts as one
-bin and Δ as the bin of STTC. Rounding errors are about 1e-16 of the time,
-far inside this margin.
-
-The functions that select spikes in a window or bin them also take an
-optional `dt`, the step of the grid the spike times lie on. Given `dt`,
-they compare times in whole steps, which is exact; on grid data both ways
-give the same results. Pass `dt` only for spike times on a grid, such as
-the output of a simulation; with `dt`, times off the grid (generated,
-jittered or recorded spikes) raise a `ValueError`. The measures that build
-a signal from the spikes place each spike on one of its samples: the
-kernel rate, χ and the synaptic-current proxy on the nearest sample, PLV
-and PPC on the sample whose bin holds the spike, and the filtered-spikes
-LFP proxy on the first sample at or after it.
-
 ## The network
 
 `run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
@@ -191,37 +163,6 @@ connectivity='bernoulli')` simulates N leaky integrate-and-fire neurons
 (80% excitatory) with random connectivity (probability epsilon),
 transmission delay D, relative inhibition g, and external Poisson drive
 eta = nu_ext / nu_thr.
-
-- Connectivity: by default each pair is connected with probability
-  epsilon, so the number of inputs varies from neuron to neuron.
-  `connectivity='fixed_indegree'` gives every neuron exactly C_E = εN_E
-  excitatory and C_I = εN_I inhibitory inputs, with no autapses, as in
-  Brunel (2000).
-- Delta synapses: each input spike makes the membrane potential jump by J
-  (or −gJ).
-- During the refractory period of 2 ms, v is clamped at V_r and every
-  input is lost. Brian's refractory period is the half-open interval
-  [0, τ_ref) after a spike, so τ_ref = 2.1 ms (2 ms + dt) gives the closed
-  interval [0, 2 ms] of Brunel (2000).
-- The external drive is one Poisson source per neuron at rate C_E ν_ext.
-  Each source draws a Poisson number n of spikes per time step, and its
-  target jumps by nJ (a `PoissonGroup` emits at most one spike per step,
-  too few for η ≥ 1).
-- `REGIMES` holds (g, η, D) of the four anchor regimes, all with
-  D = 2 ms: `'SR'` (3.1, 0.8), `'AR'` (2.9, 2.5), `'AI'` (6.0, 1.8) and
-  `'SI'` (6.8, 3.6), each well inside its region of the regime map of
-  `figures/grid_gradient.py` (below). AI and SI are the runs of the
-  D = 2 ms grid farthest from the borders of their regions; SR and AR were
-  chosen by simulating points inside their regions.
-
-`run_brunel` returns a dict with the Brian monitors, synapses and
-parameters. `network/brian_data.py` turns it into plain arrays:
-`brunel_data(result)` returns the E and I spike trains (`trains_E`,
-`trains_I`), `dt` and `t_end`, the firing rate of the whole network
-(`rate`, sampled every dt), the parameters (`g`, `eta`, `J` in mV, `D` in
-s, `CE`, `CI`), the synapses as (pre, post) index arrays (`synapses_E`,
-`synapses_I`) and, with `record_v=True`, the membrane potentials of
-`v_fraction` of the cells (`t_v`, and `v_E` and `v_I` in mV).
 
 ### The (g, eta) grid
 
@@ -252,16 +193,19 @@ data = load_run('data/grid/g5.2_eta2.0.npz')
 data = regime_run('AI')
 ```
 
-`figures/grid_regimes.py` computes the measures of every run of a grid:
-CV2 and L_V for regularity, and the PLV of each neuron to the network
-rhythm (corrected for chance with the pairwise phase consistency) and the
-spectral entropy of the network rate for synchrony. They are computed once
-and cached in `metrics.csv` in the grid's folder
-(`--grid data/grid_D2` for D = 2 ms).
+`figures/grid_metrics.py` computes the measures of every run of a grid:
+the rate; CV_ISI, CV2 and L_V for regularity; the phase locking of the
+neurons to the network rhythm (the square root of their mean PPC) and the
+spectral entropy and the oscillatory power of the network rate for
+synchrony; and the mean STTC and Pearson correlation of pairs of
+excitatory neurons. They are computed once and cached in `metrics.csv` in
+the grid's folder. The grid scripts use the D = 2 ms grid,
+`data/grid_D2/` (`GRID_DIR` in `figures/settings.py`); `--grid data/grid`
+selects the D = 1.5 ms grid.
 
 ### Regimes from the maps, and the anchor regimes
 
-`figures/grid_gradient.py` finds the regimes empirically, without
+`figures/fig_grid_regimes.py` finds the regimes empirically, without
 thresholds on the measures: the borders between them are the lines where
 the maps of the measures change fastest. The two maps of each axis (CV2
 and L_V; PLV and spectral entropy) are smoothed over 2 grid steps and
@@ -280,7 +224,7 @@ The script prints the borders and the runs farthest from them. It reads
 the cached `metrics.csv`; `--sigma` changes the smoothing.
 
 ```bash
-micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid_D2
+micromamba run -p ./.micromamba python figures/fig_grid_regimes.py
 ```
 
 ## Validation
@@ -292,22 +236,33 @@ statsmodels, specparam, antropy, neurolib, Spynal) and against theory. See
 
 ## Figures
 
-Every script in `figures/` writes its figure as PDF and PNG to
-`figures/output/`.
-The figures of the four regimes use the anchor regimes (`regime_run`):
+Every script in `figures/` makes one figure and writes it as SVG and PDF
+to `figures/output/`. The figures share their settings through
+`figures/settings.py`: the simulation of the anchor regimes (duration,
+seed), the analysis (transient left out, Welch segment, frequency ranges,
+STTC window, number of pairs, seed of the random draws) and the plot
+style. Changing a value there changes it in every figure.
 
 | Script | Figure |
 |---|---|
-| `fig2_brunel_network.py` | the network, what J, −gJ and D mean, and the phase diagram of Brunel (2000), Fig. 2C |
-| `fig3_regimes.py` | the four anchor regimes: raster, population rate, ISI histogram and PSD |
-| `fig4_isi_measures.py` | distributions of CV, CV₂ and L_V across neurons in the four regimes |
-| `fig5_correlations.py` | mean Pearson ρ and STTC of neuron pairs against the time scale Δt (0.1–5 ms) |
-| `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI |
-| `fig_ppc.py` | spike-to-population phase locking in SR (control), AI and SI: PSD and band around f_peak, spike-phase histograms, PPC per neuron, PPC against ISI CV |
+| `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram of Brunel (2000), Fig. 2C |
+| `fig_regimes.py` | the four anchor regimes: raster, rate, ISI histogram and PSD of the excitatory neurons |
+| `fig_isi_measures.py` | distributions of CV, CV₂ and L_V across the excitatory neurons of the four regimes |
+| `fig_correlations.py` | mean Pearson ρ and STTC of pairs of excitatory neurons against the time scale Δ (0.1–20 ms) |
+| `fig_sr_si_volleys.py` | the volleys of SR and SI: raster and rate, volleys shaded |
+| `fig_lfp_proxy.py` | from spikes to a continuous signal in SI: raster, filtered E and I activity, LFP proxy and their PSDs |
+| `fig_chi_voltage.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ |
+| `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
+| `fig_ppc.py` | spike-to-population phase locking in SR, AI and SI: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV |
 | `fig_ppc_pairs.py` | spike-spike PPC_ij between pairs of neurons in SR, AI and SI: its distribution, against sqrt(PPC_i PPC_j), and the neurons' preferred phases |
-| `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI |
-| `fig_chi_voltage.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ (χ² is linear in 1/N) |
-| `grid_gradient.py` | the maps of the measures, their borders and the anchor regimes (above) |
+| `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI, for the E or the I neurons |
+| `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI, for the E or the I neurons |
+| `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (above) |
+| `fig_grid_sttc_entropy.py` | STTC against spectral entropy for every run of the grid, colored by regime |
+| `fig_grid_lv_sttc.py` | L_V against rate, CV and CV₂ for every run of the grid, colored by STTC |
+| `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power |
+
+The grid figures read the measures of `grid_metrics.py` (above).
 
 ## References
 
