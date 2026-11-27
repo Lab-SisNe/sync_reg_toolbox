@@ -5,7 +5,7 @@ Settings shared by the figures
 Every figure takes from here the simulation of the anchor regimes, the
 analysis parameters and the plot style: change a value here and every
 figure follows. A figure sets its own value only for a parameter that is
-the subject of the figure (e.g. the kernel width in fig_chi_voltage.py).
+the subject of the figure (e.g. the kernel width in fig_synchrony_index.py).
 
 Functions
     simulate(name, **options)

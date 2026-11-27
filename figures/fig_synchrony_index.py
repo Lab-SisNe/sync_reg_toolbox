@@ -20,12 +20,13 @@
 #        1/N = 0) is computed from all n cells, by solving
 #        chi^2(n) = chi^2_inf + (1 - chi^2_inf) / n:
 #            chi^2_inf = (n chi^2(n) - 1) / (n - 1).
+#        Dashed: the theory chi^2_inf + (1 - chi^2_inf) / N for every N.
 # The network has a fixed size, so chi^2_inf includes the fluctuations of
 # its activity due to that size.
 #
 # Run from the repository root:
-#   python figures/fig_chi_voltage.py
-# Writes figures/output/Fig_chi_voltage.svg and .pdf.
+#   python figures/fig_synchrony_index.py
+# Writes figures/output/Fig_synchrony_index.svg and .pdf.
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -80,6 +81,7 @@ def plot(data):
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.6), sharey='row')
     y_min = 0.5 * min(min(d['chi2'].min(), d['chi2_inf'])
                       for regime in data.values() for d in regime.values())
+    x_theory = np.linspace(0, 1, 200)      # 1/N
     for col, (signal, title) in enumerate(SIGNALS.items()):
         axN, axX = axes[0, col], axes[1, col]
         values = []                        # chi^2_inf of each regime, as text
@@ -91,6 +93,9 @@ def plot(data):
                      markersize=3.5, lw=1, clip_on=False)
             axX.plot(0, d['chi2_inf'], color=color, marker='*', markersize=9,
                      clip_on=False, zorder=5)
+            c = d['chi2_inf']               # theory: c + (1 - c) / N
+            axX.plot(x_theory, c + (1 - c) * x_theory, color=color, lw=0.8,
+                     ls='--', zorder=0)
             values.append(rf"{name}: $\chi^2_\infty$ = {d['chi2_inf']:.3f}, "
                           rf"$\chi_\infty$ = {np.sqrt(d['chi2_inf']):.2f}")
         axX.text(0.97, 0.04, '\n'.join(values), transform=axX.transAxes,
@@ -128,8 +133,10 @@ def plot(data):
                       markersize=3.5, lw=1, label=name)
                for name, marker in REGIMES_SHOWN.items()]
     handles.append(Line2D([], [], color='0.4', marker='*', markersize=9,
-                          ls='none', label='$\\chi^2_\\infty$ (C, D)'))
-    fig.legend(handles=handles, frameon=False, ncol=3, loc='lower center',
+                          ls='none', label='$\\chi^2_\\infty$'))
+    handles.append(Line2D([], [], color='0.4', lw=0.8, ls='--',
+                          label='theoretical curve'))
+    fig.legend(handles=handles, frameon=False, ncol=4, loc='lower center',
                bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(h_pad=2.0, rect=(0, 0.04, 1, 1))
     panel_labels(fig, axes.ravel(), 'ABCD')
@@ -142,4 +149,4 @@ if __name__ == '__main__':
         data[name] = analyse(name)
         for signal, d in data[name].items():
             print(f"  {SIGNALS[signal]}: chi^2_inf = {d['chi2_inf']:.4f}")
-    save(plot(data), 'Fig_chi_voltage')
+    save(plot(data), 'Fig_synchrony_index')
