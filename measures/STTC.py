@@ -39,18 +39,16 @@ Notes
     On a simulation grid of step dt, when delta_t is a multiple of dt many
     pairs are exactly delta_t apart, and float rounding puts their
     difference on either side of delta_t. Given dt, times are compared in
-    whole steps, which is exact. Without dt, delta_t is widened by
-    ROUNDING_MARGIN = 1 ns, far below any simulation step; on grid data
-    both give the same result. Leave dt out for times off a grid: with dt
-    they raise a ValueError.
+    whole steps, which is exact; without it, delta_t is widened by the
+    margin of helpers/time_grid, 1e-8 delta_t. On grid data both give the
+    same result. Leave dt out for times off a grid: with dt they raise a
+    ValueError.
 """
 
 import numpy as np
 
-from helpers.time_grid import grid_steps
+from helpers.time_grid import EDGE_TOLERANCE, grid_steps
 from helpers.trains import active_trains, draw_pairs
-
-ROUNDING_MARGIN = 1e-9      # s, added to delta_t when no grid is given
 
 
 def tiling_fraction(ts, delta_t, t_start, t_end):
@@ -71,14 +69,14 @@ def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
     """P_A: fraction of the spikes in ts_a with a spike of ts_b at most
     delta_t away. With dt the times are compared in whole steps,
     |k_a - k_b| <= floor(delta_t / dt); without it the window is
-    delta_t + ROUNDING_MARGIN (see the module notes)."""
+    delta_t (1 + EDGE_TOLERANCE) (see the module notes)."""
     if dt is None:
         a = np.asarray(ts_a, dtype=float)
         b = np.asarray(ts_b, dtype=float)
-        window = delta_t + ROUNDING_MARGIN
+        window = delta_t * (1 + EDGE_TOLERANCE)
     else:
         a, b = grid_steps(ts_a, dt), grid_steps(ts_b, dt)
-        window = int(np.floor(delta_t / dt + 1e-6))   # whole steps in delta_t
+        window = int(np.floor(delta_t / dt + EDGE_TOLERANCE))  # whole steps
     count = 0
     for spike in a:
         if np.any(np.abs(b - spike) <= window):

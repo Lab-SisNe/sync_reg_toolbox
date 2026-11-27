@@ -51,6 +51,7 @@ Notes
 import numpy as np
 
 from helpers.signals import analytic_signal
+from helpers.time_grid import bins
 from helpers.trains import draw_pairs
 
 
@@ -66,11 +67,9 @@ def instantaneous_phase(y, dt, freq_band=None, order=4):
 
 def phase_at_spikes(ts, phase, dt, t0=0.0):
     """phi_pop(t_ik): the sample of phase (step dt, first sample at t0) in
-    whose bin each spike time of ts falls."""
-    # rounded before the floor, so that a spike on a sample time keeps its
-    # own sample despite float error
-    k = np.floor(np.round((np.asarray(ts) - t0) / dt, 6)).astype(int)
-    return phase[k]
+    whose bin [t0 + k dt, t0 + (k + 1) dt) each spike time of ts falls; a
+    spike on a sample time keeps its own sample (see helpers/time_grid)."""
+    return phase[bins(ts, t0, dt)]
 
 
 def plv_spikes(phases):
@@ -92,14 +91,13 @@ def plv_population(trains, signal, dt, t_start, t_end, freq_band, order=4):
     k1 = min(int(round(t_end / dt)), len(signal))
     phase = instantaneous_phase(np.asarray(signal)[k0:k1], dt, freq_band,
                                 order)
-    t0, t1 = k0 * dt, k1 * dt
 
     plv = np.full(len(trains), np.nan)
     for i, ts in enumerate(trains):
-        ts = np.asarray(ts, dtype=float)
-        ts = ts[(ts >= t0) & (ts < t1)]
-        if len(ts):
-            plv[i] = plv_spikes(phase_at_spikes(ts, phase, dt, t0))
+        k = bins(ts, k0 * dt, dt)            # sample of each spike
+        k = k[(k >= 0) & (k < len(phase))]
+        if len(k):
+            plv[i] = plv_spikes(phase[k])
     return plv
 
 

@@ -168,7 +168,7 @@ two things decide which spike pairs that rule includes:
   0.005 s, so a plain `<= Δ` would miss some of them. Given the step of
   the grid (`dt`), ours compares the times in whole steps, which is
   exact; the validation passes `dt=DT`. Without `dt`, ours widens Δ by
-  1 ns, which counts the same pairs on grid data. Both count all of
+  1e-8 Δ, which counts the same pairs on grid data. Both count all of
   them, as Elephant does.
 - **Elephant's window widens over the recording.** Elephant tests
   coincidences with `np.isclose(t_a, t_b, atol=Δ)`. Its default
@@ -186,8 +186,8 @@ Elephant to 1e-16. The difference has no fix on our side.
 
 Elephant's `ph.spike_triggered_phase` takes the sample `int((t − t0)/dt)`,
 so a spike exactly on a sample time can get the previous sample: 18 of the
-40 083 spikes in case A. Ours rounds before taking the floor and keeps such
-a spike in its own sample. Elephant is given the spike times as they are,
+40 083 spikes in case A. Ours adds a margin of 1e-8 samples before taking
+the floor and keeps such a spike in its own sample. Elephant is given the spike times as they are,
 so the PLV of a neuron differs by up to 2e-3, and the mean PLV in the
 matrix by 5e-5. With the spikes moved a quarter step off the sample
 times, the two agree exactly.

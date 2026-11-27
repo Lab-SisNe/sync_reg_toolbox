@@ -29,7 +29,7 @@ Notes
 
 import numpy as np
 
-from helpers.time_grid import grid_bins
+from helpers.time_grid import bins, n_bins
 from helpers.trains import flatten
 
 
@@ -39,18 +39,13 @@ def binned_rate(trains, bin_size, t_start, t_end, dt=None):
     (t_m, r)."""
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    # rounded before the floor: e.g. 0.5 / 1e-4 = 4999.999999999999 is 5000
-    n_bins = int(np.floor(np.round((t_end - t_start) / bin_size, 6)))
-    if n_bins < 1:
+    n = n_bins(t_start, t_end, bin_size)
+    if n < 1:
         raise ValueError("bin_size is larger than [t_start, t_end)")
-    t_m = t_start + np.arange(n_bins) * bin_size
+    t_m = t_start + np.arange(n) * bin_size
 
-    # bin m of every spike; rounded before the floor, so that a spike on a
-    # bin edge is in the bin that starts there despite float error
+    # bin of every spike; a spike on a bin edge is in the bin that starts there
     _, t = flatten(trains)
-    if dt is None:
-        m = np.floor(np.round((t - t_start) / bin_size, 6)).astype(int)
-    else:
-        m = grid_bins(t, t_start, bin_size, dt)
-    counts = np.bincount(m[(m >= 0) & (m < n_bins)], minlength=n_bins)
+    m = bins(t, t_start, bin_size, dt)
+    counts = np.bincount(m[(m >= 0) & (m < n)], minlength=n)
     return t_m, counts / (len(trains) * bin_size)

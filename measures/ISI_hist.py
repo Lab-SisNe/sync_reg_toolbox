@@ -36,16 +36,16 @@ Notes
     Bins are [m bin_size, (m + 1) bin_size). On a simulation grid of step
     dt every ISI is a whole number of steps, so when bin_size is a multiple
     of dt many ISIs lie exactly on a bin edge, and float rounding puts
-    them on either side. Given dt, the ISIs are binned in whole steps,
-    which is exact (and the window is selected in whole steps, see
-    helpers/time_grid). Without dt, an ISI within 1e-8 bins below an edge
-    is put in the upper bin; on grid data both give the same counts. Leave
-    dt out for times off a grid: with dt they raise a ValueError.
+    them on either side. Given dt, the ISIs (and the window) are handled
+    in whole steps, which is exact; without it, an ISI less than 1e-8 bins
+    below an edge is put in the bin above (see helpers/time_grid). On grid
+    data both give the same counts. Leave dt out for times off a grid: with
+    dt they raise a ValueError.
 """
 
 import numpy as np
 
-from helpers.time_grid import grid_bins
+from helpers.time_grid import EDGE_TOLERANCE, bins
 from helpers.trains import window
 
 
@@ -66,10 +66,7 @@ def pooled_isis(trains, t_start=0.0, t_end=None, dt=None):
 def isi_bins(isi, bin_size, dt=None):
     """Bin index m of every ISI, for bins [m bin_size, (m + 1) bin_size). An
     ISI on an edge is in the upper bin (see the module notes)."""
-    isi = np.asarray(isi, dtype=float)
-    if dt is None:
-        return np.floor(isi / bin_size + 1e-8).astype(int)
-    return grid_bins(isi, 0.0, bin_size, dt)
+    return bins(isi, 0.0, bin_size, dt)
 
 
 def isi_histogram(trains, bin_size, t_start=0.0, t_end=None, max_isi=None,
@@ -82,7 +79,7 @@ def isi_histogram(trains, bin_size, t_start=0.0, t_end=None, max_isi=None,
     if max_isi is None:
         n_bins = int(m.max()) + 1 if m.size else 1
     else:
-        n_bins = max(int(np.ceil(max_isi / bin_size - 1e-8)), 1)
+        n_bins = max(int(np.ceil(max_isi / bin_size - EDGE_TOLERANCE)), 1)
     edges = np.arange(n_bins + 1) * bin_size
     counts = np.bincount(m[m < n_bins], minlength=n_bins)
     return edges, counts

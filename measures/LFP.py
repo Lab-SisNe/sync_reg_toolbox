@@ -60,6 +60,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import lfilter
 
+from helpers.time_grid import EDGE_TOLERANCE
 from helpers.trains import flatten
 
 
@@ -70,9 +71,9 @@ def filtered_population_activity(trains, tau, dt, t_end):
     exp(-(t - t_s)/tau) / tau to every sample t >= t_s."""
     n_steps = int(round(t_end / dt))
     _, t = flatten(trains)
-    # first sample at or after each spike (rounded, so that a spike on a
-    # sample keeps it despite float error)
-    k = np.ceil(np.round(t / dt, 6)).astype(int)
+    # first sample at or after each spike; with the margin of
+    # helpers/time_grid, a spike on a sample keeps it despite float error
+    k = np.ceil(t / dt - EDGE_TOLERANCE).astype(int)
     keep = k < n_steps
     weight = np.exp(-(k[keep] * dt - t[keep]) / tau)
     jumps = np.bincount(k[keep], weights=weight, minlength=n_steps)

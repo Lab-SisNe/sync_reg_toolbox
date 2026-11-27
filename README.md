@@ -260,24 +260,28 @@ them by their definition:
 
 - a spike exactly on t_start is in the window, one exactly on t_end is
   not;
-- binned measures put a spike on a bin edge in the bin that starts there
-  (they round (time / bin width) before taking its floor, or add a margin
-  of 1e-8 bins);
+- binned measures put a spike on a bin edge in the bin that starts there;
 - STTC counts spikes exactly Δ apart as coincident;
 - the ISI histogram puts an ISI on an edge in the bin that starts there.
+
+Float rounding puts a time on an edge slightly on either side of it
+(900 × 0.3 ms is stored as 0.26999999999999996, below 0.27). All measures
+use the same margin for this (`helpers/time_grid.py`): a time less than
+1e-8 bins below an edge counts as on the edge, where the window
+[t_start, t_end) counts as one bin and Δ as the bin of STTC. Rounding
+errors are about 1e-16 of the time, far inside the margin.
 
 Every function that selects spikes in [t_start, t_end) or bins spike
 times also takes an optional `dt`, the step of the grid: `FR`, `ISI_hist`,
 `ISI_CV`, `CV2`, `LV`, `FF`, `cross_correlation`, `pearson`, `STTC`,
 `victor_purpura`, `van_rossum`, `spike_distances` and `pop_rate`. Given
-`dt`, they compare times in whole steps (`helpers/time_grid.py`), which
-is exact. Without it, they compare floats (with the margins above). For
-dt = 0.1 ms both give the same results on grid data. With other steps, or
-edges computed by arithmetic, a spike exactly on a window edge can fall on
-the wrong side of a float comparison (see `helpers/time_grid.py`); `dt`
-avoids it.
-`pop_rate_kernel`, `synchrony_index`, `PLV` and `LFP` place spikes on the
-samples of the signals they compute, so they work in steps already.
+`dt`, they compare times in whole steps instead, which is exact. On grid
+data both give the same results.
+`pop_rate_kernel`, `synchrony_index`, `PLV`, `PPC` and `LFP` place spikes
+on the samples of the signals they compute: the kernel rate, χ and the
+synaptic-current proxy on the nearest sample, PLV and PPC on the sample
+whose bin holds the spike, the filtered-spikes LFP proxy on the first
+sample at or after it.
 `kuramoto` uses every spike, inside the window or not (a phase needs a
 spike on each side), and only samples its order parameter at the steps
 of the window, so no spike is ever on a window edge.

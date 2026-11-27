@@ -35,6 +35,7 @@ Notes
 
 import numpy as np
 
+from helpers.time_grid import n_bins
 from helpers.trains import active_trains, binned_counts, draw_pairs
 
 
@@ -56,18 +57,15 @@ def pearson_pairs(trains, bin_size, t_start, t_end, n_pairs=500, seed=None,
     than two neurons spike."""
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    # bins that fit in [t_start, t_end); the 1e-8 margin keeps e.g.
-    # 0.3 / 0.1 = 2.9999999999999996 at 3
-    n_bins = int(np.floor((t_end - t_start) / bin_size + 1e-8))
-    if n_bins < 2:
+    n = n_bins(t_start, t_end, bin_size)
+    if n < 2:
         raise ValueError("need at least two bins in [t_start, t_end)")
-    t_stop = t_start + n_bins * bin_size
-    trains = active_trains(trains, t_start, t_stop, dt)
+    trains = active_trains(trains, t_start, t_start + n * bin_size, dt)
     if len(trains) < 2:
         return np.full(n_pairs, np.nan)
 
-    return np.array([pearson(binned_counts(trains[a], bin_size, t_start,
-                                           n_bins, dt),
-                             binned_counts(trains[b], bin_size, t_start,
-                                           n_bins, dt))
+    return np.array([pearson(binned_counts(trains[a], bin_size, t_start, n,
+                                           dt),
+                             binned_counts(trains[b], bin_size, t_start, n,
+                                           dt))
                      for a, b in draw_pairs(len(trains), n_pairs, seed)])

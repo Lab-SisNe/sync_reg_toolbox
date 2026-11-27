@@ -37,6 +37,7 @@ Notes
 
 import numpy as np
 
+from helpers.time_grid import n_bins
 from helpers.trains import binned_counts
 
 
@@ -46,9 +47,7 @@ def fano_factor(ts, bin_size, t_start, t_end, dt=None):
     [t_start, t_end). NaN if it has no spike in them."""
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    # windows that fit in [t_start, t_end); the 1e-8 margin keeps e.g.
-    # 0.3 / 0.1 = 2.9999999999999996 at 3
-    n_windows = int(np.floor((t_end - t_start) / bin_size + 1e-8))
+    n_windows = n_bins(t_start, t_end, bin_size)
     if n_windows < 2:
         raise ValueError("need at least two windows in [t_start, t_end)")
     n = binned_counts(ts, bin_size, t_start, n_windows, dt)

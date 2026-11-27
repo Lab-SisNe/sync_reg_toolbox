@@ -84,6 +84,7 @@ Notes
 import numpy as np
 
 from helpers.signals import analytic_signal
+from helpers.time_grid import bins
 from helpers.trains import flatten
 
 
@@ -172,8 +173,7 @@ def _prepare(trains, dt, t_start, t_end, freq_band, exclude_self, edge,
     keep of the spikes farther than edge from both ends."""
     k0, n_steps, e = _steps(dt, t_start, t_end, edge)
     idx, t = flatten(trains)
-    # rounded before the floor, so that a spike on a sample keeps it
-    n = np.floor(np.round(t / dt, 6)).astype(int) - k0
+    n = bins(t, 0.0, dt) - k0                # sample of each spike from t_start
     inside = (n >= 0) & (n < n_steps)
     idx, n = idx[inside], n[inside]
     order_ = np.lexsort((n, idx))
@@ -220,8 +220,7 @@ def ppc_population_exact(trains, dt, t_start, t_end, freq_band, edge=0.1,
     k0, n_steps, e = _steps(dt, t_start, t_end, edge)
     steps = []                               # sample of each spike, per neuron
     for ts in trains:
-        n = np.floor(np.round(np.asarray(ts, dtype=float) / dt, 6))
-        n = n.astype(int) - k0
+        n = bins(ts, 0.0, dt) - k0
         steps.append(n[(n >= 0) & (n < n_steps)])
     counts = np.zeros(n_steps)               # spikes of all neurons per sample
     for n in steps:

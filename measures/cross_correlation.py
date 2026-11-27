@@ -46,7 +46,7 @@ Notes
 
 import numpy as np
 
-from helpers.time_grid import grid_steps, whole_steps
+from helpers.time_grid import EDGE_TOLERANCE, grid_steps, whole_steps
 from helpers.trains import active_trains, draw_pairs, window
 
 
@@ -71,9 +71,9 @@ def cross_correlogram(ts_i, ts_j, bin_size, max_lag, t_start, t_end,
         a, b = ts_i, ts_j
 
         def lag_bin(d):
-            # rounding keeps lags on a bin edge (spike times on a simulation
-            # grid) in the upper bin despite float error
-            return np.floor(np.round(d / bin_size + 0.5, 6)).astype(int)
+            # floor with the margin of time_grid: a lag on a bin edge is in
+            # the upper bin despite float error
+            return np.floor(d / bin_size + 0.5 + EDGE_TOLERANCE).astype(int)
     else:
         # lags d in whole steps, bins of n steps:
         # (k - 1/2) n <= d < (k + 1/2) n  <=>  k = floor((2 d + n) / (2 n))

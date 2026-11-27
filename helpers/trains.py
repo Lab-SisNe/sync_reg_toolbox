@@ -20,12 +20,13 @@ Functions
 
 Notes
     dt (optional) is the step of the grid the spike times lie on; given,
-    windows and bins are computed in whole steps (see time_grid).
+    windows and bins are computed in whole steps, otherwise with a margin
+    of 1e-8 bins (see time_grid).
 """
 
 import numpy as np
 
-from helpers.time_grid import grid_bins, in_window
+from helpers.time_grid import bins, in_window
 
 
 def window(ts, t_start=0.0, t_end=None, dt=None):
@@ -61,16 +62,7 @@ def flatten(trains):
 
 def binned_counts(ts, bin_size, t_start, n_bins, dt=None):
     """Number of spikes of the train ts in each of n_bins consecutive bins
-    [t_start + m bin_size, t_start + (m + 1) bin_size). A spike on a bin
-    edge is in the bin that starts there: with dt the bins are computed in
-    whole steps; without it, a value within 1e-8 bins below an integer is
-    put in the next bin (as Elephant's BinnedSpikeTrain), so that float
-    rounding (e.g. 0.595 / 0.005 = 118.99999999999999) cannot move it down.
-    """
-    ts = np.asarray(ts, dtype=float)
-    if dt is None:
-        bins = np.floor((ts - t_start) / bin_size + 1e-8).astype(int)
-    else:
-        bins = grid_bins(ts, t_start, bin_size, dt)
-    bins = bins[(bins >= 0) & (bins < n_bins)]
-    return np.bincount(bins, minlength=n_bins)
+    [t_start + m bin_size, t_start + (m + 1) bin_size); a spike on a bin
+    edge is in the bin that starts there (see time_grid.bins)."""
+    m = bins(ts, t_start, bin_size, dt)
+    return np.bincount(m[(m >= 0) & (m < n_bins)], minlength=n_bins)
