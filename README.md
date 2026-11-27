@@ -270,3 +270,9 @@ The grid figures read the measures of `grid_metrics.py` (above).
   and inhibitory spiking neurons. *J. Comput. Neurosci.* 8, 183–208.
 - Stimberg, M., Brette, R., Goodman, D. F. M. (2019). Brian 2, an intuitive
   and efficient neural simulator. *eLife* 8, e47314.
+
+## Licensing
+
+The source code in this repository is licensed under the MIT License (see [LICENSE](LICENSE)).
+
+Figures, documentation, and other non-code materials in this repository are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated. For details, see https://creativecommons.org/licenses/by/4.0/.
