@@ -5,8 +5,8 @@ matrix.
 Each case is a population of N neurons whose regularity and synchrony are
 known by construction, so the value of every measure can be predicted
 before computing it (see expected.py). The random spike trains are drawn
-with Elephant's generators, not with the helpers of tests/, so the data
-do not come from the code under test.
+with Elephant's generators, not with code from this repository, so the
+data do not come from the code under test.
 
 All spike times are put on the 0.1 ms grid of a Brian 2 simulation and a
 neuron fires at most once per step, as in the network: the measures are

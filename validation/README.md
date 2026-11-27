@@ -1,13 +1,9 @@
 # Validation of the measures
 
 `validation/` checks every measure in `measures/` on synthetic spike
-trains whose answer is known, in a single pipeline. It is separate from
-`tests/`:
-
-- `tests/` holds one unit test per module (hand-made examples and limits);
-- `validation/` applies the same procedure to every measure and puts our
-  value next to that of an independent implementation and next to its
-  analytical value.
+trains whose answer is known, in a single pipeline. It applies the same
+procedure to every measure and puts our value next to that of an
+independent implementation and next to its analytical value.
 
 ```bash
 micromamba run -p ./.micromamba python validation/run_validation.py   # 3-5 min
@@ -53,7 +49,7 @@ number shown. The largest relative difference is written to the CSV
 
 - **The data do not come from the code under test.** The random spike
   trains are drawn with Elephant's generators (`StationaryPoissonProcess`,
-  `NonStationaryPoissonProcess`), not with `tests/helpers.py`. The
+  `NonStationaryPoissonProcess`), not with code from this repository. The
   population signals are built by plain integer binning, and the same
   signal goes to both implementations.
 - **The data have the format of simulated data.** Every spike time is on

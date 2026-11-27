@@ -39,7 +39,7 @@ Import the measures through the package (`from measures.STTC import sttc`).
 Run scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
-micromamba run -p ./.micromamba python tests/run_all.py
+micromamba run -p ./.micromamba python validation/run_validation.py
 ```
 
 or activate it first with `micromamba activate ./.micromamba`. Run
@@ -63,8 +63,6 @@ measures/                   one module per measure (or family of measures), each
 pyproject.toml              package metadata for pip install -e .
 time_grid.py                helpers for spike times on the simulation grid (windows and
                             bins in whole steps), used by measures/
-tests/                      one test per module on synthetic data with known answers;
-                            figures go to tests/output/
 validation/                 one pipeline comparing every measure with Elephant,
                             PySpike and other references, and with theory
                             (validation matrix); see validation/README.md
@@ -302,59 +300,6 @@ spike times.
 The single-neuron, pairwise and time-resolved functions taking `result`
 return separate values for the E and I populations; the PLV and PPC
 functions treat the network as a single population.
-
-## Tests
-
-`tests/test_<module>.py` tests the module `measures/<module>.py` on
-synthetic spike trains and signals with **known answers**, without
-simulating the network, checks the results with `assert`, and saves a
-figure (in the style of the scripts in `figures/`) to
-`tests/output/test_<module>.png`. `tests/test_time_grid.py` tests
-`time_grid.py` and saves no figure: its checks are all exact. Run them all
-(about a minute):
-
-```bash
-micromamba run -p ./.micromamba python tests/run_all.py
-```
-
-or one of them:
-
-```bash
-micromamba run -p ./.micromamba python tests/test_synchrony_index.py
-```
-
-| Test | Known answers checked |
-|---|---|
-| `test_FR` | exact counts; Poisson estimates scatter by √(ν/T) |
-| `test_ISI_hist` | gamma processes: histogram = gamma density, mean ISI = 1/ν; ISIs exactly on a bin edge on the 0.1 ms grid are in the upper bin |
-| `test_ISI_CV` | gamma order k: CV = 1/√k; inflated by a rate step (exact value) |
-| `test_CV2` | gamma: exact E[CV₂]; robust to a rate step |
-| `test_LV` | gamma: L_V = 3/(2k+1); robust to a rate step |
-| `test_FF` | hand example; spikes on a window edge (0.1 ms grid) in the window that starts there; Poisson: F = 1 at any w; gamma order k: F → 1/k |
-| `test_pearson` | shared spike fraction c: ρ = c; with jitter, exact ρ vs bin width; a window of exactly n bins keeps all n; spikes on a bin edge (0.1 ms grid) in the upper bin |
-| `test_STTC` | identical trains: 1; independent: 0 at any rate; antiphase clocks: −(T_A+T_B)/2; spikes exactly Δ apart on the 0.1 ms grid coincide, one step more apart do not |
-| `test_cross_correlation` | brute-force pair counts; lags on a bin edge (0.1 ms grid) in the upper bin; independent: ν_iν_j; delay and common-input peaks; rhythm: 1 + (m²/2) cos 2πfτ |
-| `test_victor_purpura` | hand examples; q → 0 and q → ∞ limits; full dynamic-programming table |
-| `test_van_rossum` | one spike: √½; two spikes: √(1 − e^(−δ/τ)); grid integral; τ limits |
-| `test_spike_distances` | hand examples and PySpike values; shifted clocks: ISI 0, SPIKE = shift/period |
-| `test_pop_rate` | exact counts; a window of exactly n bins keeps all n; spikes on a bin edge (0.1 ms grid) in the upper bin; Poisson population: Var(r) = ν/(NΔt) |
-| `test_pop_rate_kernel` | unit-area kernel; rhythm damped by e^(−(2πfh)²/2) |
-| `test_synchrony_index` | identical: 1; independent: 1/√N; shared events: χ² = p + (1−p)/N; one cluster, sparse and antiphase clusters; membrane potentials: identical, independent, shared + private, time window |
-| `test_kuramoto` | phases and ρ(t) by hand; identical: 1; antiphase groups: 0; independent: √(π/4N); jittered periodic copies; sparse synchrony R(p) (exact series); ρ(t) inflated near the ends of a recording |
-| `test_autocovariance` | direct sum; Wiener–Khinchin; sine, AR(1) and AR(2) autocorrelations |
-| `test_PSD` | white-noise level 2σ²dt; AR(1) spectrum; f_peak; multitaper scatter 1/√K |
-| `test_spectral_entropy` | flat: 1; one bin: 0; decreases as an oscillation grows |
-| `test_PLV` | arrow sums; jitter: e^(−(2πfσ)²/2); chance √(π/4M); frequency mismatch: \|sinc(ΔfT)\| |
-| `test_LFP` | single-spike kernel; unit area; low-pass 1/√(1+(2πfτ)²); exact synaptic currents of a toy network |
-| `test_coherence` | SciPy; shared signal: 1/4; delayed copy: 1 and phase −2πfd; bias 1/K; coherence vs PLV with independent amplitudes |
-| `test_time_grid` | whole steps; spikes exactly on t_start kept and on t_end left out, on grids of 0.1 and 0.3 ms (where the float comparison fails); bins in whole steps |
-
-`tests/helpers.py` holds the synthetic data generators, objects that mimic
-the Brian monitors and the `run_brunel` result, and the plot style.
-`test_spike_distances.py` also compares with
-[PySpike](https://github.com/mariomulansky/PySpike) when it is installed
-(optional). `tests/lfp_proxy.py` is not a test: it simulates the four
-anchor regimes of the network and plots the LFP proxy of each.
 
 ## Validation
 
