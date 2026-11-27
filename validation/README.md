@@ -93,13 +93,11 @@ add its expected values to `expected.py`.
 
 ## Installing the reference packages
 
-Besides the packages of the main README:
-
-```bash
-micromamba run -p ./.micromamba python -m pip install elephant pyspike specparam statsmodels antropy
-micromamba run -p ./.micromamba python -m pip install --no-deps neurolib spynal
-```
+The environment of the main README (`environment.yml` and the `pip
+install --no-deps` command after it) includes every reference package,
+at the versions that produced `validation_results.csv`.
 
 neurolib and Spynal are installed without their dependencies: the
 functions used here need only NumPy, SciPy and, for neurolib, Numba
-(installed with antropy).
+(installed with antropy). Spynal lists PyTorch among its dependencies but
+does not need it for phase consistency.

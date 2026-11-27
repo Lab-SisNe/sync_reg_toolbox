@@ -1,0 +1,23 @@
+name: default
+channels:
+  - conda-forge
+dependencies:
+  - python=3.14.10
+  - numpy=2.5.4
+  - scipy=1.18.1
+  - matplotlib=3.11.2
+  - brian2=2.10.1
+  - cython=3.1.3
+  - cxx-compiler
+  - ipykernel=7.4.0
+  - pip
+  # validation references; spynal and neurolib are installed separately
+  # with pip --no-deps (see README)
+  - pyspike=0.9.0
+  - pip:
+      - elephant==1.2.1
+      - neo==0.14.5
+      - quantities==0.16.4
+      - statsmodels==0.15.0
+      - specparam==2.0.0rc7
+      - antropy==0.2.3

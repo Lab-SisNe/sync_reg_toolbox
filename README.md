@@ -19,20 +19,28 @@ example. To read the guide of a measure, open its module or run
 
 ## Setup
 
-The code needs Python 3.12 with Brian 2, NumPy, SciPy and Matplotlib. A C++
-compiler is optional: without one, Brian 2 generates NumPy code instead of
-C++.
+The code needs Python with Brian 2, NumPy, SciPy and Matplotlib.
+`environment.yml` lists them with the versions the code was run and
+validated with (Python 3.14), together with a C++ compiler for Brian 2 and
+the packages the validation compares against.
 
 With [micromamba](https://mamba.readthedocs.io), from the repository root:
 
 ```bash
-micromamba create -p ./.micromamba -c conda-forge python=3.12 brian2 numpy scipy matplotlib ipykernel cxx-compiler
+micromamba create -p ./.micromamba -f environment.yml
+micromamba run -p ./.micromamba pip install --no-deps spynal==0.1.5 neurolib==0.6.2
 micromamba run -p ./.micromamba pip install -e .
 ```
 
-The second command installs the repository in editable mode, so that
-`measures`, `helpers` and `network` can be imported from any script or
-notebook, and changes to the code take effect without reinstalling. Run
+The second command adds two validation references, Spynal and neurolib,
+without their dependencies, which the functions used here do not need
+(see `validation/README.md`). The third installs the repository in
+editable mode, so that `measures`, `helpers` and `network` can be imported
+from any script or notebook, and changes to the code take effect without
+reinstalling. Without micromamba, `pip install -e .` in any Python 3.10+
+environment installs the repository with Brian 2, NumPy, SciPy and
+Matplotlib, at their latest versions and without the validation packages.
+Without a C++ compiler, Brian 2 generates NumPy code instead of C++. Run
 scripts inside the environment, so that Brian 2 finds the compiler:
 
 ```bash
@@ -64,6 +72,7 @@ validation/                 every measure compared with established packages and
 figures/                    one script per figure, and settings.py, the settings they
                             share (see Figures below); the figures go to
                             figures/output/
+environment.yml             the environment, with the version of every package
 pyproject.toml              package metadata for pip install -e .
 ```
 

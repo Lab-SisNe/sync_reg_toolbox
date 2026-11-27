@@ -1,5 +1,4 @@
 .micromamba/
-environment.yml
 tgt/ 
 nest-simulator/
 build_dir/
