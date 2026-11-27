@@ -43,53 +43,45 @@ Functions
         PPC of one neuron from its spike phases (NaN if fewer than 2)
     ppc_values(idx, phases, n_neurons)
         PPC_i of every neuron from all spikes' neuron indices and phases
-    spike_phases_monitor(spike_monitor, n_neurons, dt, t_start, t_end,
-                         freq_band, exclude_self=True, edge=0.1)
+    spike_phases_population(trains, dt, t_start, t_end, freq_band,
+                            exclude_self=True, edge=0.1)
         (idx, theta): neuron and phase of every spike in the window, against
-        the rate of the neurons of the monitor (the others, by default)
-    ppc_monitor(spike_monitor, n_neurons, dt, t_start, t_end, freq_band,
-                exclude_self=True, edge=0.1)
-        PPC_i of every neuron of a SpikeMonitor
-    ppc(result, freq_band, t_start=0.0, t_end=None, exclude_self=True,
-        edge=0.1)
-        PPC_i of every neuron of the network (E then I) against the rate of
-        the rest of the network, from run_brunel's dict
-    network_spike_phases(result, freq_band, ...)
-        (idx, theta) for the whole network, e.g. for phase histograms
+        the rate of the population (of the other neurons, by default)
+    ppc_population(trains, dt, t_start, t_end, freq_band,
+                   exclude_self=True, edge=0.1)
+        PPC_i of every neuron of a population
     ppc_pair(phases_i, phases_j)
         spike-spike PPC_ij of two neurons from their spike phases
-    ppc_pairs_monitor(spike_monitor, n_neurons, dt, t_start, t_end,
-                      freq_band, pairs, exclude_pair=True, edge=0.1)
-        PPC_ij of given pairs, both neurons left out of the rate
-    ppc_pairs(result, freq_band, pairs=None, n_pairs=1000, seed=None, ...)
-        (pairs, PPC_ij) for pairs of the network (random by default)
+    ppc_pairs(trains, dt, t_start, t_end, freq_band, pairs=None,
+              n_pairs=1000, seed=None, exclude_pair=True, edge=0.1)
+        (pairs, PPC_ij) for given pairs (random by default), both neurons
+        left out of the rate
     random_pairs(n_neurons, n_pairs, seed=None)
         distinct random pairs i < j
 
 Example
     from measures.PSD import psd, peak_frequency
-    from measures.PPC import ppc
+    from measures.PPC import ppc_population
     f, S = psd(rate, dt=1e-4, segment_length=0.4)
     f_peak = peak_frequency(f, S, 20, 300)
-    ppc_i = ppc(result, freq_band=(f_peak - 10, f_peak + 10), t_start=0.2)
+    ppc_i = ppc_population(trains, dt=1e-4, t_start=0.2, t_end=2.0,
+                           freq_band=(f_peak - 10, f_peak + 10))
 
 Notes
-    Times in seconds, frequencies in Hz. Choose a narrow freq_band around
-    f_peak of the population rate: the Hilbert phase of a broadband signal
-    is mostly noise. Spikes closer than edge to either end of [t_start,
-    t_end) are not used (filter edge effects); they still count in r(t).
-    The population signal is built from the spikes, binned at dt (the
-    simulation step), so every neuron's own contribution can be removed
-    exactly. The PPC is unbiased but not less noisy with few spikes: its
-    standard error grows as M_i falls. Values of PPC are squared-PLV-like:
-    PPC = 0.1 is a PLV of about 0.3.
+    trains is a list of spike-time arrays, one per neuron. Times in
+    seconds, frequencies in Hz. Choose a narrow freq_band around f_peak of
+    the population rate: the Hilbert phase of a broadband signal is mostly
+    noise. Spikes closer than edge to either end of [t_start, t_end) are
+    not used (filter edge effects); they still count in r(t). The
+    population signal is built from the spikes of trains, binned at dt
+    (the simulation step), so every neuron's own contribution can be
+    removed exactly. The PPC is unbiased but not less noisy with few
+    spikes: its standard error grows as M_i falls. Values of PPC are
+    squared-PLV-like: PPC = 0.1 is a PLV of about 0.3.
 """
 
 import numpy as np
-from brian2 import second
 from scipy.signal import butter, hilbert, sosfiltfilt
-
-from measures.PLV import network_spikes
 
 
 # --- PPC from phases -------------------------------------------------------
@@ -170,33 +162,8 @@ def _self_contribution(idx, n, h):
     return z
 
 
-def spike_phases_monitor(spike_monitor, n_neurons, dt, t_start, t_end,
-                         freq_band, exclude_self=True, edge=0.1, order=4):
-    """Neuron index and phase theta of every spike of a SpikeMonitor in
-    [t_start + edge, t_end - edge) (seconds), against the population rate
-    of its n_neurons neurons, binned at dt and band-passed in freq_band (Hz).
-
-    With exclude_self, the phase of neuron i's spikes is that of the rate
-    of the other neurons, r_{-i}(t) (see the module notes); without it, of
-    the rate of all of them. Phases are in (-pi, pi], 0 = peak of the
-    filtered rate. Returns (idx, theta), sorted by neuron, then time.
-    """
-    idx, z = _spike_analytic(spike_monitor, dt, t_start, t_end, freq_band,
-                             exclude_self, edge, order)
-    return idx, np.angle(z)
-
-
-def _spike_analytic(spike_monitor, dt, t_start, t_end, freq_band,
-                    exclude_self, edge, order):
-    """(idx, z): analytic signal of the (other neurons') spike counts at
-    every spike, as in spike_phases_monitor."""
-    idx, n, z, _, keep = _prepare(spike_monitor, dt, t_start, t_end,
-                                  freq_band, exclude_self, edge, order)
-    return idx[keep], z[keep]
-
-
-def _prepare(spike_monitor, dt, t_start, t_end, freq_band, exclude_self,
-             edge, order):
+def _prepare(trains, dt, t_start, t_end, freq_band, exclude_self, edge,
+             order):
     """Every spike in [t_start, t_end), sorted by neuron, then time: neuron
     idx, time step n from t_start, analytic signal z of the spike counts at
     the spike (minus the neuron's own contribution if exclude_self), the
@@ -209,8 +176,10 @@ def _prepare(spike_monitor, dt, t_start, t_end, freq_band, exclude_self,
     if t_end - t_start <= 2 * edge:
         raise ValueError("[t_start, t_end) is shorter than 2 * edge")
 
-    idx = np.asarray(spike_monitor.i, dtype=int)
-    t = np.asarray(spike_monitor.t / second)
+    idx = np.concatenate([np.full(len(ts), k) for k, ts in enumerate(trains)]
+                         + [np.zeros(0, dtype=int)]).astype(int)
+    t = np.concatenate([np.asarray(ts, dtype=float) for ts in trains]
+                       + [np.zeros(0)])
     # time step of every spike from t_start; rounding guards grid spikes
     n = np.floor(np.round(t / dt, 6)).astype(int) - k0
     inside = (n >= 0) & (n < n_steps)
@@ -230,16 +199,33 @@ def _prepare(spike_monitor, dt, t_start, t_end, freq_band, exclude_self,
     return idx, n, z, h, keep
 
 
-def ppc_monitor(spike_monitor, n_neurons, dt, t_start, t_end, freq_band,
-                exclude_self=True, edge=0.1, order=4):
-    """PPC_i of every neuron recorded by a SpikeMonitor, against the phase
-    of the rate of the other neurons of the monitor (see
-    spike_phases_monitor). NaN for neurons with fewer than 2 spikes.
+def spike_phases_population(trains, dt, t_start, t_end, freq_band,
+                            exclude_self=True, edge=0.1, order=4):
+    """Neuron index and phase theta of every spike of a population in
+    [t_start + edge, t_end - edge) (seconds), against the population rate
+    of its neurons, binned at dt and band-passed in freq_band (Hz).
+
+    With exclude_self, the phase of neuron i's spikes is that of the rate
+    of the other neurons, r_{-i}(t) (see the module notes); without it, of
+    the rate of all of them. Phases are in (-pi, pi], 0 = peak of the
+    filtered rate. Neurons are indexed as in trains. Returns (idx, theta),
+    sorted by neuron, then time.
     """
-    idx, theta = spike_phases_monitor(spike_monitor, n_neurons, dt, t_start,
-                                      t_end, freq_band, exclude_self, edge,
-                                      order)
-    return ppc_values(idx, theta, n_neurons)
+    idx, _, z, _, keep = _prepare(trains, dt, t_start, t_end, freq_band,
+                                  exclude_self, edge, order)
+    return idx[keep], np.angle(z[keep])
+
+
+def ppc_population(trains, dt, t_start, t_end, freq_band, exclude_self=True,
+                   edge=0.1, order=4):
+    """PPC_i of every neuron of a population, against the phase of the
+    rate of the other neurons of the population (see
+    spike_phases_population). One value per train; NaN for neurons with
+    fewer than 2 spikes.
+    """
+    idx, theta = spike_phases_population(trains, dt, t_start, t_end,
+                                         freq_band, exclude_self, edge, order)
+    return ppc_values(idx, theta, len(trains))
 
 
 # --- spike-spike: pairs of neurons ------------------------------------------
@@ -266,37 +252,6 @@ def _cross_contribution(n_target, n_source, h):
     return np.where(near, h[K + np.clip(lag, -K, K)], 0).sum(axis=1)
 
 
-def ppc_pairs_monitor(spike_monitor, n_neurons, dt, t_start, t_end,
-                      freq_band, pairs, exclude_pair=True, edge=0.1,
-                      order=4):
-    """Spike-spike PPC_ij (ppc_pair) of every pair (i, j) in pairs (array
-    of shape (n_pairs, 2), i != j), from the phases of their spikes in the
-    population rate of the n_neurons neurons of a SpikeMonitor (as in
-    spike_phases_monitor). With exclude_pair, both phases are those of the
-    rate of the other neurons, r_{-i,-j}(t). NaN if i or j has no spike in
-    [t_start + edge, t_end - edge).
-    """
-    pairs = np.atleast_2d(np.asarray(pairs, dtype=int))
-    if np.any(pairs[:, 0] == pairs[:, 1]):
-        raise ValueError("the two neurons of a pair must differ")
-    idx, n, z, h, keep = _prepare(spike_monitor, dt, t_start, t_end,
-                                  freq_band, exclude_pair, edge, order)
-    starts = np.searchsorted(idx, np.arange(n_neurons + 1))
-
-    values = np.full(len(pairs), np.nan)
-    for p, (i, j) in enumerate(pairs):
-        si, sj = slice(starts[i], starts[i + 1]), slice(starts[j], starts[j + 1])
-        ki, kj = keep[si], keep[sj]
-        if not ki.any() or not kj.any():
-            continue
-        zi, zj = z[si], z[sj]
-        if exclude_pair:
-            zi = zi - _cross_contribution(n[si], n[sj], h)
-            zj = zj - _cross_contribution(n[sj], n[si], h)
-        values[p] = ppc_pair(np.angle(zi[ki]), np.angle(zj[kj]))
-    return values
-
-
 def random_pairs(n_neurons, n_pairs, seed=None):
     """n_pairs distinct random pairs (i, j), i < j, of 0 .. n_neurons-1."""
     rng = np.random.default_rng(seed)
@@ -310,52 +265,37 @@ def random_pairs(n_neurons, n_pairs, seed=None):
     return np.array(sorted(found), dtype=int).reshape(-1, 2)
 
 
-# --- from the dict returned by run_brunel -----------------------------------
+def ppc_pairs(trains, dt, t_start, t_end, freq_band, pairs=None, n_pairs=1000,
+              seed=None, exclude_pair=True, edge=0.1, order=4):
+    """Spike-spike PPC_ij (ppc_pair) of pairs of neurons (i, j) of a
+    population, indexed as in trains, from the phases of their spikes in
+    the population rate (as in spike_phases_population).
 
-def _window(result, t_end):
-    dt = float(result['rateE'].clock.dt / second)
-    if t_end is None:
-        t_end = len(result['rateE'].rate) * dt
-    return dt, t_end
+    pairs : array of shape (n_pairs, 2), i != j; None draws n_pairs random
+            pairs (random_pairs, with seed)
 
-
-def network_spike_phases(result, freq_band, t_start=0.0, t_end=None,
-                         exclude_self=True, edge=0.1, order=4):
-    """(idx, theta) of every spike of the network against the whole-network
-    rate (minus the neuron itself, by default); neurons indexed as in
-    PLV.network_spikes (E cells 0 .. NE-1, then I cells).
+    With exclude_pair, both phases are those of the rate of the other
+    neurons, r_{-i,-j}(t). Returns (pairs, values), values NaN where i or j
+    has no spike in [t_start + edge, t_end - edge).
     """
-    dt, t_end = _window(result, t_end)
-    return spike_phases_monitor(network_spikes(result),
-                                result['NE'] + result['NI'], dt, t_start,
-                                t_end, freq_band, exclude_self, edge, order)
-
-
-def ppc(result, freq_band, t_start=0.0, t_end=None, exclude_self=True,
-        edge=0.1, order=4):
-    """PPC_i of every neuron of the network to the phase of the rate of the
-    rest of the network, from the dict returned by run_brunel.
-
-    As PLV.plv, E and I cells are one population. t_end defaults to the end
-    of the simulation. Returns one value per neuron, indexed as in
-    PLV.network_spikes (NaN with fewer than 2 spikes).
-    """
-    idx, theta = network_spike_phases(result, freq_band, t_start, t_end,
-                                      exclude_self, edge, order)
-    return ppc_values(idx, theta, result['NE'] + result['NI'])
-
-
-def ppc_pairs(result, freq_band, pairs=None, n_pairs=1000, seed=None,
-              t_start=0.0, t_end=None, exclude_pair=True, edge=0.1, order=4):
-    """Spike-spike PPC_ij of pairs of neurons of the network (indexed as in
-    PLV.network_spikes), against the rate of the rest of the network, from
-    the dict returned by run_brunel. pairs=None draws n_pairs random pairs
-    (random_pairs, with seed). Returns (pairs, values).
-    """
-    N = result['NE'] + result['NI']
     if pairs is None:
-        pairs = random_pairs(N, n_pairs, seed)
-    dt, t_end = _window(result, t_end)
-    values = ppc_pairs_monitor(network_spikes(result), N, dt, t_start, t_end,
-                               freq_band, pairs, exclude_pair, edge, order)
+        pairs = random_pairs(len(trains), n_pairs, seed)
+    pairs = np.atleast_2d(np.asarray(pairs, dtype=int))
+    if np.any(pairs[:, 0] == pairs[:, 1]):
+        raise ValueError("the two neurons of a pair must differ")
+    idx, n, z, h, keep = _prepare(trains, dt, t_start, t_end, freq_band,
+                                  exclude_pair, edge, order)
+    starts = np.searchsorted(idx, np.arange(len(trains) + 1))
+
+    values = np.full(len(pairs), np.nan)
+    for p, (i, j) in enumerate(pairs):
+        si, sj = slice(starts[i], starts[i + 1]), slice(starts[j], starts[j + 1])
+        ki, kj = keep[si], keep[sj]
+        if not ki.any() or not kj.any():
+            continue
+        zi, zj = z[si], z[sj]
+        if exclude_pair:
+            zi = zi - _cross_contribution(n[si], n[sj], h)
+            zj = zj - _cross_contribution(n[sj], n[si], h)
+        values[p] = ppc_pair(np.angle(zi[ki]), np.angle(zj[kj]))
     return pairs, values

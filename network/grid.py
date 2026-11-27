@@ -28,12 +28,13 @@
 #   python network/grid.py --jobs 4       (4 runs in parallel)
 #   python network/grid.py --help         (simulation time, seed, ...)
 #
-# load_run returns a dict like run_brunel's, so the functions in measures/
-# work on stored runs:
+# load_run returns a stored run as the plain data of
+# network.brian_data.brunel_data, which the functions in measures/ take:
 #   from network.grid import load_run
-#   result = load_run('data/grid/g5.2_eta2.0.npz')
+#   data = load_run('data/grid/g5.2_eta2.0.npz')
 # regime_run(name) is the run of an anchor regime (REGIMES of
-# run_brunel.py): the stored grid run, or the same simulation again.
+# run_brunel.py), in the same form: the stored grid run, or the same
+# simulation again.
 
 import argparse
 import csv
@@ -42,10 +43,9 @@ import inspect
 import multiprocessing
 import os
 import time
-from types import SimpleNamespace
 
 import numpy as np
-from brian2 import Hz, mV, ms, second
+from brian2 import mV, ms, second
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -65,9 +65,11 @@ def run_path(out_dir, g, eta):
 
 
 def regime_run(name):
-    """The run of an anchor regime (network.run_brunel.REGIMES): the stored
-    grid run if there is one with the seed and length of run_brunel's
-    defaults (the same simulation), else simulated again."""
+    """The run of an anchor regime (network.run_brunel.REGIMES), as the
+    plain data of network.brian_data.brunel_data: the stored grid run if
+    there is one with the seed and length of run_brunel's defaults (the
+    same simulation), else simulated again."""
+    from network.brian_data import brunel_data
     from network.run_brunel import REGIMES, run_brunel
     params = REGIMES[name]
     path = os.path.join(ROOT, run_path(grid_dir(float(params['D']/ms)),
@@ -80,7 +82,7 @@ def regime_run(name):
                                    float(defaults['simtime'].default/second)))
         if same:
             return load_run(path)
-    return run_brunel(**params)
+    return brunel_data(run_brunel(**params))
 
 
 def min_isi_steps(result, dt):
@@ -134,10 +136,12 @@ def save_run(path, result, simtime, n_seed, wall_time, shortest):
 
 
 def load_run(path):
-    """A stored run as a dict like the one returned by run_brunel (spE,
-    spI, rateE, rateI with the interface of the Brian monitors, NE, NI, g,
-    eta, J, D, ...). The synapses are not stored, so there are no S_E and
-    S_I (measures.LFP.lfp_proxy needs a simulated run)."""
+    """A stored run as the plain data of network.brian_data.brunel_data
+    (trains_E, trains_I, dt, t_end, rate, g, eta, J in mV, D in s, CE, CI),
+    plus n_seed and simulator. The synapses are not stored, so there are no
+    synapses_E and synapses_I (measures.LFP.lfp_proxy needs a simulated
+    run)."""
+    from network.brian_data import network_rate
     with np.load(path) as f:
         data = {key: f[key] for key in f.files}
     dt = float(data['dt'])
@@ -147,25 +151,24 @@ def load_run(path):
     k = np.repeat(np.arange(n_steps), counts)
     i = data['i'].astype(np.int32)
 
-    def monitors(cells, offset, n):
-        spikes = SimpleNamespace(i=i[cells] - offset, t=k[cells]*dt*second,
-                                 clock=SimpleNamespace(dt=dt*second),
-                                 source=SimpleNamespace(N=n))
-        rate = SimpleNamespace(t=np.arange(n_steps)*dt*second,
-                               rate=np.bincount(k[cells], minlength=n_steps)
-                               / (n*dt)*Hz,
-                               clock=SimpleNamespace(dt=dt*second))
-        return spikes, rate
+    def population(cells, offset, n):
+        """Spike trains (s) and rate (Hz) of the n neurons in cells."""
+        order = np.lexsort((k[cells], i[cells]))     # by neuron, then time
+        cell, step = i[cells][order] - offset, k[cells][order]
+        trains = np.split(step*dt, np.searchsorted(cell, np.arange(1, n)))
+        rate = np.bincount(k[cells], minlength=n_steps)/(n*dt)
+        return trains, rate
 
-    spE, rateE = monitors(i < NE, 0, NE)
-    spI, rateI = monitors(i >= NE, NE, N - NE)
-    return dict(spE=spE, spI=spI, rateE=rateE, rateI=rateI,
-                NE=NE, NI=N - NE, CE=int(data['CE']), CI=int(data['CI']),
+    trains_E, rate_E = population(i < NE, 0, NE)
+    trains_I, rate_I = population(i >= NE, NE, N - NE)
+    return dict(trains_E=trains_E, trains_I=trains_I, dt=dt,
+                t_end=float(np.arange(n_steps)[-1]*dt) + dt,
+                rate=network_rate(rate_E, rate_I, NE, N - NE),
                 g=float(data['g']), eta=float(data['eta']),
-                J=float(data['J_mV'])*mV, D=float(data['D_ms'])*ms,
-                synapse=str(data['synapse']), tau_m=20*ms,
-                simulator=str(data.get('simulator', 'nest')),
-                n_seed=int(data['n_seed']))
+                J=float(data['J_mV']), D=float(data['D_ms'])*1e-3,
+                CE=int(data['CE']), CI=int(data['CI']),
+                n_seed=int(data['n_seed']),
+                simulator=str(data.get('simulator', 'nest')))
 
 
 def run_one(args):

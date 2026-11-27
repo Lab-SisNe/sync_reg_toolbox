@@ -25,42 +25,44 @@ At the end, CHECKS lists all of them with the number shown in the matrix
 import logging
 import warnings
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Callable
 
 import neo
 import numpy as np
 import quantities as pq
-from brian2 import Hz, mV, second
 from scipy.signal import welch
 
 from cases import DT, N, NU, T
 
 # --- our implementations (the code under test) ---------------------------
+# Several take the name of the check that uses them below, so they are
+# imported as our_<name>.
 from measures.autocovariance import autocovariance, oscillation_period
 from measures.coherence import coherence as our_coherence
-from measures.CV2 import cv2_monitor
-from measures.cross_correlation import cross_correlogram_pair
-from measures.FF import fano_factor_monitor
-from measures.FR import neuron_rates_monitor
-from measures.ISI_CV import isi_cv_monitor
-from measures.ISI_hist import isi_histogram_monitor
-from measures.kuramoto import kuramoto_profile_monitor
+from measures.CV2 import cv2_population
+from measures.cross_correlation import cross_correlogram as our_cross_correlogram
+from measures.FF import fano_factor_population
+from measures.FR import firing_rate_population
+from measures.ISI_CV import isi_cv_population
+from measures.ISI_hist import isi_histogram as our_isi_histogram
+from measures.kuramoto import kuramoto_profile
 from measures.LFP import lfp_proxy, lfp_rate_proxy, phenomenological_lfp
-from measures.LV import lv_monitor
-from measures.pearson import binned_counts, pearson_pair
-from measures.PLV import plv_monitor, plv_signal_pair
-from measures.pop_rate import binned_rate_monitor
-from measures.pop_rate_kernel import kernel_rate_monitor
-from measures.PPC import ppc_monitor, ppc_pairs_monitor
+from measures.LV import lv_population
+from measures.pearson import binned_counts, pearson as our_pearson
+from measures.PLV import plv_population, plv_signal_pair
+from measures.pop_rate import binned_rate as our_binned_rate
+from measures.pop_rate_kernel import kernel_rate as our_kernel_rate
+from measures.PPC import ppc_pairs, ppc_population
 from measures.PSD import multitaper_psd, peak_frequency, psd
 from measures.spectral_entropy import spectral_entropy
-from measures.spike_distances import isi_distance_pair, spike_distance_pair
-from measures.STTC import sttc_pair
-from measures.synchrony_index import (synchrony_index_monitor,
-                                      synchrony_index_voltage_monitor)
-from measures.van_rossum import van_rossum_pair
-from measures.victor_purpura import victor_purpura_pair
+from measures.spike_distances import (isi_distance as our_isi_distance,
+                                      spike_distance as our_spike_distance)
+from measures.STTC import sttc as our_sttc
+from measures.synchrony_index import (synchrony_index as our_synchrony_index,
+                                      synchrony_index_voltage)
+from measures.van_rossum import van_rossum as our_van_rossum
+from measures.victor_purpura import victor_purpura as our_victor_purpura
+from network.brian_data import network_rate
 
 # --- reference implementations --------------------------------------------
 import antropy
@@ -112,14 +114,7 @@ LFP_P, LFP_J, LFP_G, LFP_D = 0.1, 0.1, 5.0, 2e-3  # connection prob., J (mV), g,
 
 
 # --- adapters: the same spike trains in the format each code expects -------
-
-def as_monitor(trains, dt=DT):
-    """Object like a Brian 2 SpikeMonitor (.i, .t, .clock.dt), what our
-    *_monitor functions take."""
-    i = np.concatenate([np.full(len(t), k) for k, t in enumerate(trains)])
-    return SimpleNamespace(i=i.astype(int), t=np.concatenate(trains) * second,
-                           clock=SimpleNamespace(dt=dt * second))
-
+# (ours takes the list of spike-time arrays of the case as it is)
 
 def as_neo(train, shift=0.0):
     """neo.SpikeTrain on [0, T], what Elephant takes."""
@@ -157,21 +152,21 @@ def signals(case):
             population_rate(case.trains[half:]))
 
 
-def rate_monitor(trains, dt=DT):
-    """Object like a Brian 2 PopulationRateMonitor (.t, .rate, .clock.dt)."""
+def step_rate(trains, dt=DT):
+    """Rate of a population in bins of one step dt: spikes per step /
+    (number of neurons * dt), in Hz, as a Brian PopulationRateMonitor
+    records it."""
     n_steps = int(round(T / dt))
     steps = np.round(np.concatenate(trains) / dt).astype(int)
-    rate = np.bincount(steps, minlength=n_steps) / (len(trains) * dt)
-    return SimpleNamespace(t=np.arange(n_steps) * dt * second, rate=rate * Hz,
-                           clock=SimpleNamespace(dt=dt * second))
+    return np.bincount(steps, minlength=n_steps) / (len(trains) * dt)
 
 
-def network_result(case):
-    """Dict like the one returned by run_brunel: the first NE neurons as the
-    E population, the others as the I population."""
+def case_network_rate(case):
+    """Rate of the whole population in bins of DT, built as for the Brunel
+    network (network.brian_data): from the rates of the first NE neurons
+    (the E population) and of the others (the I population)."""
     E, I = case.trains[:NE], case.trains[NE:]
-    return dict(spE=as_monitor(E), spI=as_monitor(I), NE=len(E), NI=len(I),
-                rateE=rate_monitor(E), rateI=rate_monitor(I))
+    return network_rate(step_rate(E), step_rate(I), len(E), len(I))
 
 
 def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
@@ -192,7 +187,7 @@ def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
 def firing_rate(case):
     """nu_i = n_i / T. Reference: Elephant st.mean_firing_rate."""
     trains = case.trains[:N_SINGLE]
-    ours = neuron_rates_monitor(as_monitor(trains), N_SINGLE, 0.0, T, dt=DT)
+    ours = firing_rate_population(trains, 0.0, T, dt=DT)
     ref = [st.mean_firing_rate(as_neo(t)).rescale('Hz').magnitude.item()
            for t in trains]
     return ours, np.array(ref)
@@ -205,8 +200,7 @@ def isi_histogram(case):
     step down, between grid points, where float rounding cannot move an
     ISI across an edge."""
     trains = case.trains[:N_SINGLE]
-    edges, ours = isi_histogram_monitor(as_monitor(trains), ISI_BIN,
-                                        max_isi=ISI_MAX, dt=DT)
+    edges, ours = our_isi_histogram(trains, ISI_BIN, max_isi=ISI_MAX, dt=DT)
     isis = np.concatenate([st.isi(as_neo(t)).rescale('s').magnitude
                            for t in trains])
     ref, _ = np.histogram(isis, bins=edges - DT / 2)
@@ -217,7 +211,7 @@ def cv_isi(case):
     """CV of the ISIs. Reference: Elephant st.cv(st.isi(train), ddof=1).
     Elephant's default (ddof=0) divides the variance by n, ours by n - 1."""
     trains = case.trains[:N_SINGLE]
-    ours = isi_cv_monitor(as_monitor(trains), N_SINGLE, dt=DT)
+    ours = isi_cv_population(trains, dt=DT)
     ref = [st.cv(st.isi(as_neo(t)).magnitude, ddof=1) for t in trains]
     return ours, np.array(ref)
 
@@ -225,7 +219,7 @@ def cv_isi(case):
 def cv2(case):
     """CV2. Reference: Elephant st.cv2(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = cv2_monitor(as_monitor(trains), N_SINGLE, dt=DT)
+    ours = cv2_population(trains, dt=DT)
     ref = [st.cv2(st.isi(as_neo(t)).magnitude) for t in trains]
     return ours, np.array(ref)
 
@@ -233,7 +227,7 @@ def cv2(case):
 def lv(case):
     """L_V. Reference: Elephant st.lv(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = lv_monitor(as_monitor(trains), N_SINGLE, dt=DT)
+    ours = lv_population(trains, dt=DT)
     ref = [st.lv(st.isi(as_neo(t)).magnitude) for t in trains]
     return ours, np.array(ref)
 
@@ -247,8 +241,7 @@ def fano_factor(case):
     st.fanofactor divides the variance by n, ours by n - 1 (as CV_ISI):
     its values are multiplied by n / (n - 1), an exact conversion."""
     trains = case.trains[:N_SINGLE]
-    ours = fano_factor_monitor(as_monitor(trains), N_SINGLE, BIN_FANO, 0.0, T,
-                               dt=DT)
+    ours = fano_factor_population(trains, BIN_FANO, 0.0, T, dt=DT)
     n = int(round(T / BIN_FANO))
     starts = np.arange(n) * BIN_FANO - DT / 2
     ref = []
@@ -276,8 +269,8 @@ def cross_correlogram(case):
     lags = np.arange(-K, K + 1) * DT
     ours, ref = [], []
     for a, b in pairs(case):
-        ours.append(cross_correlogram_pair(a, b, DT, CCG_MAX_LAG, 0.0, T,
-                                           normalize=True, dt=DT)[1])
+        ours.append(our_cross_correlogram(a, b, DT, CCG_MAX_LAG, 0.0, T,
+                                          normalize=True, dt=DT)[1])
         binned = [conv.BinnedSpikeTrain(as_neo(x), bin_size=DT * pq.s,
                                         t_start=0 * pq.s, t_stop=T * pq.s)
                   for x in (a, b)]
@@ -293,7 +286,7 @@ def pearson(case):
     n_bins = int(round(T / BIN_PEARSON))
     ours, ref = [], []
     for a, b in pairs(case):
-        ours.append(pearson_pair(
+        ours.append(our_pearson(
             binned_counts(a, BIN_PEARSON, 0.0, n_bins, dt=DT),
             binned_counts(b, BIN_PEARSON, 0.0, n_bins, dt=DT)))
         binned = conv.BinnedSpikeTrain([as_neo(a), as_neo(b)],
@@ -307,7 +300,7 @@ def sttc(case):
     """STTC (Delta = 5 ms). Reference: Elephant
     corr.spike_time_tiling_coefficient. The spike times are on the DT grid,
     so ours compares them in whole steps (dt=DT)."""
-    ours = [sttc_pair(a, b, DELTA_STTC, 0.0, T, dt=DT) for a, b in pairs(case)]
+    ours = [our_sttc(a, b, DELTA_STTC, 0.0, T, dt=DT) for a, b in pairs(case)]
     ref = [corr.spike_time_tiling_coefficient(as_neo(a), as_neo(b),
                                               dt=DELTA_STTC * pq.s)
            for a, b in pairs(case)]
@@ -317,7 +310,7 @@ def sttc(case):
 def victor_purpura(case):
     """Victor-Purpura distance (q = 100/s). Reference: Elephant
     dis.victor_purpura_distance."""
-    ours = [victor_purpura_pair(a, b, Q_VP) for a, b in pairs(case)]
+    ours = [our_victor_purpura(a, b, Q_VP) for a, b in pairs(case)]
     ref = [dis.victor_purpura_distance([as_neo(a), as_neo(b)],
                                        cost_factor=Q_VP * pq.Hz)[0, 1]
            for a, b in pairs(case)]
@@ -329,7 +322,7 @@ def van_rossum(case):
     dis.van_rossum_distance, which integrates to infinity (ours is called
     with t_end=np.inf) and normalizes by 2/tau instead of 1/tau (van Rossum
     2001): its values are divided by sqrt(2), an exact conversion."""
-    ours = [van_rossum_pair(a, b, TAU_VR, np.inf) for a, b in pairs(case)]
+    ours = [our_van_rossum(a, b, TAU_VR, np.inf) for a, b in pairs(case)]
     ref = [dis.van_rossum_distance([as_neo(a), as_neo(b)],
                                    time_constant=TAU_VR * pq.s)[0, 1]
            / np.sqrt(2) for a, b in pairs(case)]
@@ -338,7 +331,7 @@ def van_rossum(case):
 
 def isi_distance(case):
     """ISI-distance on [0, T]. Reference: PySpike isi_distance."""
-    ours = [isi_distance_pair(a, b, 0.0, T) for a, b in pairs(case)]
+    ours = [our_isi_distance(a, b, 0.0, T) for a, b in pairs(case)]
     ref = [pyspike.isi_distance(as_pyspike(a), as_pyspike(b))
            for a, b in pairs(case)]
     return np.array(ours), np.array(ref)
@@ -346,7 +339,7 @@ def isi_distance(case):
 
 def spike_distance(case):
     """SPIKE-distance on [0, T]. Reference: PySpike spike_distance."""
-    ours = [spike_distance_pair(a, b, 0.0, T) for a, b in pairs(case)]
+    ours = [our_spike_distance(a, b, 0.0, T) for a, b in pairs(case)]
     ref = [pyspike.spike_distance(as_pyspike(a), as_pyspike(b))
            for a, b in pairs(case)]
     return np.array(ours), np.array(ref)
@@ -359,8 +352,7 @@ def spike_distance(case):
 def binned_rate(case):
     """Population rate in 1 ms bins. Reference: Elephant st.time_histogram
     (output='rate')."""
-    _, ours = binned_rate_monitor(as_monitor(case.trains), N, BIN_RATE, 0.0, T,
-                                  dt=DT)
+    _, ours = our_binned_rate(case.trains, BIN_RATE, 0.0, T, dt=DT)
     ref = st.time_histogram([as_neo(t) for t in case.trains],
                             bin_size=BIN_RATE * pq.s, t_start=0 * pq.s,
                             t_stop=T * pq.s, output='rate')
@@ -371,7 +363,7 @@ def kernel_rate(case):
     """Population rate smoothed by a Gaussian kernel (h = 2 ms, cut at
     4h). Reference: Elephant st.instantaneous_rate (GaussianKernel,
     cutoff=4), averaged over the neurons."""
-    _, ours = kernel_rate_monitor(as_monitor(case.trains), N, H, 0.0, T)
+    _, ours = our_kernel_rate(case.trains, H, DT, 0.0, T)
     ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s),
                         cutoff=4.0)
     return ours, ref
@@ -380,7 +372,7 @@ def kernel_rate(case):
 def synchrony_index(case):
     """Synchrony index chi of the spike trains filtered by a Gaussian
     kernel (h = 2 ms). No reference implementation."""
-    ours = synchrony_index_monitor(as_monitor(case.trains), N, H, 0.0, T)
+    ours = our_synchrony_index(case.trains, H, DT, 0.0, T)
     return np.array([ours]), None
 
 
@@ -396,12 +388,11 @@ def filtered_signals(case):
 
 def synchrony_index_signals(case):
     """chi of continuous signals, through the membrane-potential function
-    (synchrony_index_voltage_monitor), on filtered_signals from t = 0.2 s
-    (after the filter onset). No reference implementation."""
+    (synchrony_index_voltage), on filtered_signals from t = 0.2 s (after
+    the filter onset). No reference implementation."""
     u = filtered_signals(case)
-    monitor = SimpleNamespace(t=np.arange(u.shape[1]) * DT_SIGNAL * second,
-                              v=u * mV, record=np.arange(N))
-    ours = synchrony_index_voltage_monitor(monitor, t_start=T_SKIP)
+    t = np.arange(u.shape[1]) * DT_SIGNAL
+    ours = synchrony_index_voltage(t, u, t_start=T_SKIP)
     return np.array([ours]), None
 
 
@@ -428,8 +419,7 @@ def kuramoto_check(case):
       and from its last spike, neurolib ramps its phase from the first
       sample of the trace and up to the last one."""
     t_end = T - T_KURAMOTO
-    _, ours = kuramoto_profile_monitor(as_monitor(case.trains), DT,
-                                       T_KURAMOTO, t_end)
+    _, ours = kuramoto_profile(case.trains, DT, T_KURAMOTO, t_end)
     traces = np.zeros((N, 2 * int(round(T / DT))))
     for j, train in enumerate(case.trains):
         traces[j, 2 * np.round(train / DT).astype(int)] = 1.0
@@ -541,8 +531,7 @@ def spike_plv(case):
     differ for those spikes."""
     _, _, second_half = signals(case)
     trains = case.trains[:N_SINGLE]
-    ours = plv_monitor(as_monitor(trains), N_SINGLE, second_half, BIN_RATE,
-                       0.0, T, PLV_BAND)
+    ours = plv_population(trains, second_half, BIN_RATE, 0.0, T, PLV_BAND)
     hilbert = elephant_phase(second_half)
     phases, _, _ = ph.spike_triggered_phase(
         hilbert, [as_neo(t) for t in trains], interpolate=False)
@@ -583,7 +572,7 @@ def spynal_ppc(z, trains):
 def spike_ppc(case):
     """PPC of each of the first N_SINGLE neurons to the phase of the rate of
     the other N - 1 neurons, in bins of DT, band 120-160 Hz, without the
-    spikes closer than PPC_EDGE to either end (ppc_monitor's defaults).
+    spikes closer than PPC_EDGE to either end (ppc_population's defaults).
 
     Ours bins all the spikes once and removes the neuron's own ones from
     the analytic signal through the impulse response of band-pass +
@@ -592,8 +581,8 @@ def spike_ppc(case):
     Hilbert-transformed with Elephant (rate_without), and Spynal's
     spike_field_ppc takes that analytic signal and the neuron's spikes
     (spynal_ppc)."""
-    ours = ppc_monitor(as_monitor(case.trains), N, DT, 0.0, T, PLV_BAND,
-                       edge=PPC_EDGE)[:N_SINGLE]
+    ours = ppc_population(case.trains, DT, 0.0, T, PLV_BAND,
+                          edge=PPC_EDGE)[:N_SINGLE]
     ref = [spynal_ppc(rate_without(case, {i}), [case.trains[i]])[0]
            for i in range(N_SINGLE)]
     return ours, np.array(ref)
@@ -601,7 +590,7 @@ def spike_ppc(case):
 
 def pair_ppc(case):
     """Spike-spike PPC_ij of the pairs (0, 1), (2, 3), ..., against the
-    rate of the other N - 2 neurons (ppc_pairs_monitor's defaults; band,
+    rate of the other N - 2 neurons (ppc_pairs's defaults; band,
     bins and PPC_EDGE as in spike_ppc).
 
     Reference: the analytic signal of the rate of the other neurons with
@@ -615,8 +604,8 @@ def pair_ppc(case):
                = [M (M - 1) PPC_ij,pooled - M_i (M_i - 1) PPC_i
                   - M_j (M_j - 1) PPC_j] / (2 M_i M_j),   M = M_i + M_j."""
     pair_list = np.array([(2 * k, 2 * k + 1) for k in range(N_PAIRS)])
-    ours = ppc_pairs_monitor(as_monitor(case.trains), N, DT, 0.0, T, PLV_BAND,
-                             pair_list, edge=PPC_EDGE)
+    _, ours = ppc_pairs(case.trains, DT, 0.0, T, PLV_BAND, pairs=pair_list,
+                        edge=PPC_EDGE)
     ref = []
     for i, j in pair_list:
         z = rate_without(case, {i, j})
@@ -664,8 +653,8 @@ def lfp_phenomenological(case):
     centres kernels on their median by default. Elephant cuts the kernel
     5 tau after each spike (dropping exp(-5) = 0.7% of its area); ours does
     not cut it."""
-    ours, _, _, _ = phenomenological_lfp(network_result(case), TAU_E, TAU_I,
-                                         W_E, W_I)
+    ours, _, _ = phenomenological_lfp(case.trains[:NE], case.trains[NE:], DT,
+                                      T, TAU_E, TAU_I, W_E, W_I)
     S_E = elephant_rate(case.trains[:NE],
                         kernels.ExponentialKernel(sigma=TAU_E * pq.s),
                         center=False)
@@ -679,29 +668,28 @@ def lfp_network(case):
     """A small network for the synaptic-current proxy: the first LFP_N
     neurons of the case (80% E, 20% I), random synapses with probability
     LFP_P (fixed seed), and only the spikes before LFP_T - delay, so that
-    every spike reaches its targets inside the recording."""
+    every spike reaches its targets inside the recording. Returns the E
+    and I spike trains and the E and I synapses as (pre, post) index
+    arrays, the arguments of measures.LFP.lfp_proxy."""
     rng = np.random.default_rng(1)
     n_E = 4 * LFP_N // 5
     trains = [t[t < LFP_T - LFP_D] for t in case.trains[:LFP_N]]
 
     def synapses(n_pre):
         pre, post = np.nonzero(rng.random((n_pre, LFP_N)) < LFP_P)
-        return SimpleNamespace(i=pre, j=post, source=SimpleNamespace(N=n_pre))
+        return pre, post
 
-    n_steps = int(round(LFP_T / DT))
-    clock = SimpleNamespace(t=np.arange(n_steps) * DT * second,
-                            clock=SimpleNamespace(dt=DT * second))
-    return dict(spE=as_monitor(trains[:n_E]), spI=as_monitor(trains[n_E:]),
-                NE=n_E, NI=LFP_N - n_E, S_E=synapses(n_E),
-                S_I=synapses(LFP_N - n_E), J=LFP_J * mV, g=LFP_G,
-                D=LFP_D * second, synapse='delta', rateE=clock)
+    synapses_E = synapses(n_E)
+    synapses_I = synapses(LFP_N - n_E)
+    return trains[:n_E], trains[n_E:], synapses_E, synapses_I
 
 
 def lfp_synaptic(case):
     """Synaptic-current proxy |I_E| + |I_I| (w_E = 1, w_I = -1), averaged
     over all neurons of lfp_network. No reference implementation."""
-    result = lfp_network(case)
-    ours, _ = lfp_proxy(result, w_E=1.0, w_I=-1.0, n_sample=None)
+    trains_E, trains_I, synapses_E, synapses_I = lfp_network(case)
+    ours = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, LFP_J, LFP_G,
+                     LFP_D, DT, LFP_T, w_E=1.0, w_I=-1.0, n_sample=None)
     return ours, None
 
 
@@ -712,7 +700,7 @@ def lfp_rate(case):
     rescales it to unit sum; Elephant cuts it at 5 sigma and does not
     rescale it. Compared 5 sigma away from the edges: there ndimage
     reflects the signal, while Elephant pads it with zeros."""
-    ours, _ = lfp_rate_proxy(network_result(case), H)
+    ours = lfp_rate_proxy(case_network_rate(case), DT, H)
     ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s))
     inside = slice(int(np.ceil(5 * H / DT)), -int(np.ceil(5 * H / DT)))
     return ours[inside], ref[inside]
@@ -817,12 +805,13 @@ def delivered_fraction(L, case):
     """Synaptic events delivered / synaptic events sent: sum over time and
     neurons of |input| / J, over sum over spikes of out-degree (times g for
     I spikes). 1 if every spike reaches each target once."""
-    result = lfp_network(case)
+    trains_E, trains_I, synapses_E, synapses_I = lfp_network(case)
     sent = 0.0
-    for monitor, syn, weight in ((result['spE'], result['S_E'], 1.0),
-                                 (result['spI'], result['S_I'], LFP_G)):
-        out_degree = np.bincount(syn.i, minlength=syn.source.N)
-        sent += weight * out_degree[monitor.i].sum()
+    for trains, (pre, _), weight in ((trains_E, synapses_E, 1.0),
+                                     (trains_I, synapses_I, LFP_G)):
+        out_degree = np.bincount(pre, minlength=len(trains))
+        n_spikes = np.array([len(t) for t in trains])
+        sent += weight * (out_degree * n_spikes).sum()
     delivered = L.sum() * (DT * 1e3) * LFP_N / LFP_J
     return delivered / sent
 

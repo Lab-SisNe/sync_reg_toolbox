@@ -1,4 +1,4 @@
-# Returns the Fano factor of the spike counts of each cell
+# Returns the Fano factor of the spike counts of every cell of a population
 
 """
 Fano factor of spike counts (F) - user guide
@@ -13,19 +13,18 @@ Metric
     or rate-modulated on time scales up to w.
 
 Functions
-    fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end,
-                        dt=None)
-        F_i of every neuron of a SpikeMonitor
-    fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None, dt=None)
-        (ff_E, ff_I) from the dict returned by run_brunel
+    fano_factor_population(trains, bin_size, t_start, t_end, dt=None)
+        F_i of every neuron
 
 Example
-    from measures.FF import fano_factor
-    ff_E, ff_I = fano_factor(result, bin_size=0.1, t_start=0.2)
-    np.nanmean(ff_E)
+    from measures.FF import fano_factor_population
+    ff = fano_factor_population(trains, bin_size=0.1, t_start=0.2,
+                                t_end=2.0)
+    np.nanmean(ff)
 
 Notes
-    Times in seconds; [t_start, t_end) is divided into windows
+    trains is a list of spike-time arrays, one per neuron. Times in
+    seconds; [t_start, t_end) is divided into windows
     [t_start + k w, t_start + (k + 1) w) and an incomplete last window is
     discarded. Neurons without spikes in the windows get NaN: summarize
     with np.nanmean or np.nanmedian. F depends on w: for a renewal process
@@ -41,15 +40,12 @@ Notes
 """
 
 import numpy as np
-from brian2 import second
 
 from time_grid import grid_bins
 
 
-def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end,
-                        dt=None):
-    """Fano factor F_i of the spike counts of every neuron recorded by a
-    SpikeMonitor.
+def fano_factor_population(trains, bin_size, t_start, t_end, dt=None):
+    """Fano factor F_i of the spike counts of every neuron.
 
     bin_size : counting window w (seconds), e.g. 0.05-0.1 s
     dt       : step of the spike-time grid (seconds), optional; see the
@@ -69,41 +65,21 @@ def fano_factor_monitor(spike_monitor, n_neurons, bin_size, t_start, t_end,
     n_windows = int(np.floor((t_end - t_start) / bin_size + 1e-8))
     if n_windows < 2:
         raise ValueError("need at least two windows in [t_start, t_end)")
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    if dt is None:
-        k = np.floor((t - t_start) / bin_size + 1e-8).astype(int)
-    else:
-        k = grid_bins(t, t_start, bin_size, dt)
-    keep = (k >= 0) & (k < n_windows)
 
     # counts n_i(k), shape (n_neurons, n_windows), silent neurons included
-    counts = np.bincount(idx[keep] * n_windows + k[keep],
-                         minlength=n_neurons * n_windows)
-    counts = counts.reshape(n_neurons, n_windows)
+    counts = np.zeros((len(trains), n_windows), dtype=np.int64)
+    for i, ts in enumerate(trains):
+        ts = np.asarray(ts, dtype=float)
+        if dt is None:
+            k = np.floor((ts - t_start) / bin_size + 1e-8).astype(int)
+        else:
+            k = grid_bins(ts, t_start, bin_size, dt)
+        k = k[(k >= 0) & (k < n_windows)]
+        counts[i] = np.bincount(k, minlength=n_windows)
 
     mu = counts.mean(axis=1)
     var = counts.var(axis=1, ddof=1)
-    ff = np.full(n_neurons, np.nan)
+    ff = np.full(len(trains), np.nan)
     active = mu > 0
     ff[active] = var[active] / mu[active]
     return ff
-
-
-def fano_factor(result, bin_size=0.1, t_start=0.0, t_end=None, dt=None):
-    """Fano factor for all cells, from the dict returned by run_brunel.
-
-    bin_size : counting window w (seconds)
-    dt       : step of the spike-time grid (the simulation step), optional
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    Returns (ff_E, ff_I); use np.nanmedian / np.nanmean to summarize.
-    """
-    if t_end is None:
-        rm = result['rateE']
-        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
-    ff_E = fano_factor_monitor(result['spE'], result['NE'], bin_size,
-                               t_start, t_end, dt)
-    ff_I = fano_factor_monitor(result['spI'], result['NI'], bin_size,
-                               t_start, t_end, dt)
-    return ff_E, ff_I

@@ -1,5 +1,5 @@
 # Returns the phase locking value PLV of each cell's spikes to the phase of
-# the population signal, and the PLV between pairs of continuous signals
+# a population signal, and the PLV between pairs of continuous signals
 
 """
 Phase locking value (PLV) - user guide
@@ -23,14 +23,10 @@ Functions
         phi_pop at the spike times ts
     plv_spikes(phases)
         PLV of one neuron from its spike phases (NaN if no spikes)
-    plv_monitor(spike_monitor, n_neurons, signal, dt, t_start, t_end,
-                freq_band)
-        PLV_i of every neuron of a SpikeMonitor against any population
-        signal sampled every dt from t = 0 (e.g. an LFP proxy)
-    population_signal(result), network_spikes(result)
-        whole-network rate (y, dt) and spikes, from run_brunel's dict
-    plv(result, freq_band, t_start=0.0, t_end=None)
-        PLV_i of every neuron of the network against the network rate
+    plv_population(trains, signal, dt, t_start, t_end, freq_band)
+        PLV_i of every neuron of a population against a population signal
+        sampled every dt from t = 0 (e.g. the population rate or an LFP
+        proxy)
     plv_pair(phase_a, phase_b)
         PLV of two phase series
     plv_signal_pair(x, y, fs, freq_band=None)
@@ -39,24 +35,25 @@ Functions
         continuous PLV of random pairs of rows of an (n, n_samples) array
 
 Example
-    from measures.PLV import plv, plv_signal_pair
-    plv_i = plv(result, freq_band=(80, 140), t_start=0.2)
+    from measures.PLV import plv_population, plv_signal_pair
+    plv_i = plv_population(trains, rate, dt=1e-4, t_start=0.2, t_end=2.0,
+                           freq_band=(80, 140))
     value = plv_signal_pair(x, y, fs=1e4, freq_band=(30, 50))
 
 Notes
-    Times in seconds, frequencies in Hz; note that the continuous functions
-    take the sampling rate fs, the spike functions the step dt. Choose
-    freq_band around the rhythm (from the PSD): the Hilbert phase of a
-    broadband signal is mostly noise. PLV is not 0 without locking: M
-    random arrows average to ~sqrt(pi / 4M), so neurons with few spikes
-    have inflated PLV_i (a single spike gives 1). A constant phase lag
-    still gives PLV = 1.
+    trains is a list of spike-time arrays, one per neuron. Times in
+    seconds, frequencies in Hz; note that the continuous functions take the
+    sampling rate fs, the spike functions the step dt. Choose freq_band
+    around the rhythm (from the PSD): the Hilbert phase of a broadband
+    signal is mostly noise. PLV is not 0 without locking: M random arrows
+    average to ~sqrt(pi / 4M), so neurons with few spikes have inflated
+    PLV_i (a single spike gives 1). A constant phase lag still gives
+    PLV = 1. A neuron's own spikes are part of a population signal built
+    from all spikes and pull its phase towards themselves; PPC.py leaves
+    them out.
 """
 
-from types import SimpleNamespace
-
 import numpy as np
-from brian2 import Hz, second
 from scipy.signal import butter, sosfiltfilt, hilbert
 
 
@@ -106,16 +103,16 @@ def plv_spikes(phases):
     return np.abs(np.mean(np.exp(1j * np.asarray(phases))))
 
 
-def plv_monitor(spike_monitor, n_neurons, signal, dt, t_start, t_end,
-                freq_band, order=4):
-    """PLV_i of every neuron recorded by a SpikeMonitor, relative to the
-    phase of the population signal y(t).
+def plv_population(trains, signal, dt, t_start, t_end, freq_band, order=4):
+    """PLV_i of every neuron of a population, relative to the phase of the
+    population signal y(t).
 
-    signal is y(t) sampled every dt seconds from t = 0 (as a Brian
-    monitor records it). Its phase is computed on [t_start, t_end)
-    (seconds) after band-passing in freq_band (Hz; None = mean removed
-    only, see instantaneous_phase), and every spike in that interval
-    contributes its phase phi_pop(t_ik). Neurons without spikes get NaN.
+    signal is y(t) sampled every dt seconds from t = 0 (e.g. the
+    population rate of a simulation). Its phase is computed on
+    [t_start, t_end) (seconds) after band-passing in freq_band (Hz; None =
+    mean removed only, see instantaneous_phase), and every spike in that
+    interval contributes its phase phi_pop(t_ik). Returns one value per
+    train; neurons without spikes get NaN.
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
@@ -125,60 +122,13 @@ def plv_monitor(spike_monitor, n_neurons, signal, dt, t_start, t_end,
                                 order)
     t0, t1 = k0 * dt, k1 * dt
 
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = (t >= t0) & (t < t1)
-    idx, t = idx[keep], t[keep]
-    phi = spike_phases(t, phase, dt, t0)
-
-    plv = np.full(n_neurons, np.nan)
-    order_ = np.argsort(idx, kind='stable')
-    idx, phi = idx[order_], phi[order_]
-    bounds = np.flatnonzero(np.diff(idx)) + 1
-    for ids, ph in zip(np.split(idx, bounds), np.split(phi, bounds)):
-        if len(ids):
-            plv[ids[0]] = plv_spikes(ph)
+    plv = np.full(len(trains), np.nan)
+    for i, ts in enumerate(trains):
+        ts = np.asarray(ts, dtype=float)
+        ts = ts[(ts >= t0) & (ts < t1)]
+        if len(ts):
+            plv[i] = plv_spikes(spike_phases(ts, phase, dt, t0))
     return plv
-
-
-def population_signal(result):
-    """y(t): firing rate (Hz) of the whole network, (NE r_E + NI r_I) / N,
-    and its sampling step dt (s), from the dict returned by run_brunel.
-    """
-    NE, NI = result['NE'], result['NI']
-    r_E = np.asarray(result['rateE'].rate / Hz)
-    r_I = np.asarray(result['rateI'].rate / Hz)
-    dt = float(result['rateE'].clock.dt / second)
-    return (NE * r_E + NI * r_I) / (NE + NI), dt
-
-
-def network_spikes(result):
-    """Spikes of the whole network as one SpikeMonitor-like object (.i, .t),
-    from the dict returned by run_brunel. Neurons are indexed as in the
-    network: E cells 0 .. NE-1, then I cells NE .. N-1.
-    """
-    i = np.concatenate([np.asarray(result['spE'].i),
-                        np.asarray(result['spI'].i) + result['NE']])
-    t = np.concatenate([np.asarray(result['spE'].t / second),
-                        np.asarray(result['spI'].t / second)])
-    return SimpleNamespace(i=i, t=t * second)
-
-
-def plv(result, freq_band, t_start=0.0, t_end=None, order=4):
-    """PLV_i of every neuron of the network to the phase of the
-    whole-network rate, from the dict returned by run_brunel.
-
-    E and I cells are not separated: in the Brunel model they have the same
-    dynamics and inputs. freq_band (Hz) should bracket the population
-    rhythm; None skips the filter. t_end defaults to the end of the
-    simulation. Returns an array with one value per neuron, indexed as in
-    network_spikes (NaN if silent).
-    """
-    y, dt = population_signal(result)
-    if t_end is None:
-        t_end = len(y) * dt
-    return plv_monitor(network_spikes(result), result['NE'] + result['NI'],
-                       y, dt, t_start, t_end, freq_band, order)
 
 
 # --- continuous signals ---------------------------------------------------

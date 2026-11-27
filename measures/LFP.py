@@ -1,4 +1,4 @@
-# Returns LFP proxies of the network: the E and I population spike trains
+# Returns LFP proxies of a network: the E and I population spike trains
 # filtered by exponential kernels (phenomenological proxy), the weighted
 # average of the synaptic currents into a sample of neurons, or the
 # population rate smoothed with a Gaussian kernel
@@ -18,56 +18,67 @@ Metric
     - synaptic-current proxy: the E and I synaptic currents received by a
       random sample of N_s neurons,
           L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)],
-      rebuilt exactly from the spikes and the connectivity (delta synapses:
-      pulses of J and -gJ; exponential synapses: currents decaying with
-      tau_syn_E, tau_syn_I), in mV/ms, I_I negative;
-    - Gaussian-smoothed whole-network rate.
+      rebuilt exactly from the spikes and the connectivity of a network
+      with delta synapses (pulses of J and -gJ after a delay D), in mV/ms,
+      I_I negative;
+    - Gaussian-smoothed population rate.
 
 Functions
-    filtered_population_activity(spike_monitor, n_neurons, tau, dt, t_end)
-        S_X (Hz) of the neurons of a SpikeMonitor
-    phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3, w_E=1.0, w_I=0.5)
-        (L, S_E, S_I, dt) from the dict returned by run_brunel
-    synaptic_currents(result, n_sample=1000, seed=None)
-        (I_E, I_I, dt), sample averages, from run_brunel's dict
-    lfp_proxy(result, w_E=1.0, w_I=1.0, n_sample=1000, seed=None)
-        (L_syn, dt) from run_brunel's dict
-    lfp_rate_proxy(result, sigma)
-        (rate smoothed with a Gaussian of width sigma, dt)
-    arriving_input(spike_monitor, synapses, targets, delay, dt, n_steps)
+    filtered_population_activity(trains, tau, dt, t_end)
+        S_X (Hz) of a population
+    phenomenological_lfp(trains_E, trains_I, dt, t_end, tau_E=5e-3,
+                         tau_I=10e-3, w_E=1.0, w_I=0.5)
+        (L, S_E, S_I)
+    arriving_input(trains, synapses, targets, delay, dt, n_steps)
         input spikes arriving at the neurons in targets at each step
+    synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g,
+                      delay, dt, t_end, n_sample=1000, seed=None)
+        (I_E, I_I), averages over a sample of neurons
+    lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
+              t_end, w_E=1.0, w_I=1.0, n_sample=1000, seed=None)
+        L_syn
+    lfp_rate_proxy(rate, dt, sigma)
+        a rate signal smoothed with a Gaussian of width sigma
 
 Example
     from measures.LFP import phenomenological_lfp, lfp_proxy
-    L, S_E, S_I, dt = phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3,
-                                           w_E=1.0, w_I=0.5)
-    L_syn, dt = lfp_proxy(result, w_E=1, w_I=-1, n_sample=1000, seed=0)
+    L, S_E, S_I = phenomenological_lfp(trains_E, trains_I, dt=1e-4,
+                                       t_end=2.0, w_E=1.0, w_I=0.5)
+    L_syn = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J=0.1,
+                      g=5.0, delay=2e-3, dt=1e-4, t_end=2.0, w_E=1,
+                      w_I=-1, n_sample=1000, seed=0)
 
 Notes
-    Times in seconds. All proxies are sampled every dt (the simulation
-    step) from t = 0, the format used by PLV.plv_monitor. tau_X, w_X (and
-    N_s) must be reported. Weights for the current proxy: w_E = w_I = 1
-    gives the net input E - |I|, w_I = -1 gives |E| + |I|. The external
-    Poisson drive is not included in the currents. An LFP proxy built from
-    the population rate is coherent with that rate by construction.
+    trains_E and trains_I are lists of spike-time arrays, one per E and per
+    I neuron; in the synaptic-current proxy the network's neurons are the E
+    cells 0 .. N_E-1 followed by the I cells. synapses_E and synapses_I are
+    pairs of index arrays (pre, post), one entry per synapse: pre indexes
+    trains_E (or trains_I), post the network's neurons. Times in seconds,
+    J in mV. All proxies are sampled every dt from t = 0, the format used
+    by PLV.plv_population. tau_X, w_X (and N_s) must be reported. Weights
+    for the current proxy: w_E = w_I = 1 gives the net input E - |I|,
+    w_I = -1 gives |E| + |I|. External input is not included in the
+    currents. An LFP proxy built from the population rate is coherent with
+    that rate by construction.
 """
 
 import numpy as np
-from brian2 import Hz, mV, second
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import lfilter
 
 
-def filtered_population_activity(spike_monitor, n_neurons, tau, dt, t_end):
+def filtered_population_activity(trains, tau, dt, t_end):
     """S_X(t) = 1/N_X sum_j sum_k k_X(t - t_j^k), with the unit-area kernel
     k_X(t) = exp(-t/tau) / tau for t >= 0, sampled at t = 0, dt, 2 dt, ...
-    up to t_end (seconds). tau in seconds; S_X in Hz.
+    up to t_end (seconds). N_X = len(trains); tau in seconds; S_X in Hz.
 
     Exact at the sample times: a spike at t_s contributes
     exp(-(t - t_s)/tau) / tau to every sample t >= t_s.
     """
+    n_neurons = len(trains)
     n_steps = int(round(t_end / dt))
-    t = np.asarray(spike_monitor.t / second)
+    t = np.concatenate([np.asarray(ts, dtype=float) for ts in trains]
+                       + [np.zeros(0)])
     # first sample at or after each spike (rounding guards spikes on the grid)
     k = np.ceil(np.round(t / dt, 6)).astype(int)
     keep = k < n_steps
@@ -77,98 +88,81 @@ def filtered_population_activity(spike_monitor, n_neurons, tau, dt, t_end):
     return lfilter([1], [1, -np.exp(-dt / tau)], jumps / (n_neurons * tau))
 
 
-def phenomenological_lfp(result, tau_E=5e-3, tau_I=10e-3, w_E=1.0, w_I=0.5):
+def phenomenological_lfp(trains_E, trains_I, dt, t_end, tau_E=5e-3,
+                         tau_I=10e-3, w_E=1.0, w_I=0.5):
     """L(t) = w_E S_E(t) + w_I S_I(t), with S_E and S_I the E and I
     population spike trains filtered by exponential kernels with time
-    constants tau_E and tau_I (seconds), from the dict returned by
-    run_brunel. Returns (L, S_E, S_I, dt), sampled every dt (the
-    simulation step) from t = 0, in Hz.
+    constants tau_E and tau_I (seconds). Returns (L, S_E, S_I), sampled
+    every dt seconds from t = 0 up to t_end, in Hz.
     """
-    dt = float(result['rateE'].clock.dt / second)
-    t_end = len(result['rateE'].t) * dt
-    S_E = filtered_population_activity(result['spE'], result['NE'], tau_E,
-                                       dt, t_end)
-    S_I = filtered_population_activity(result['spI'], result['NI'], tau_I,
-                                       dt, t_end)
-    return w_E * S_E + w_I * S_I, S_E, S_I, dt
+    S_E = filtered_population_activity(trains_E, tau_E, dt, t_end)
+    S_I = filtered_population_activity(trains_I, tau_I, dt, t_end)
+    return w_E * S_E + w_I * S_I, S_E, S_I
 
 
-def arriving_input(spike_monitor, synapses, targets, delay, dt, n_steps):
+def arriving_input(trains, synapses, targets, delay, dt, n_steps):
     """Number of input spikes arriving in each time step at the neurons in
-    targets, through the given Synapses (spike times shifted by delay).
+    targets, through synapses = (pre, post) from the neurons of trains
+    (spike times shifted by delay, seconds).
     """
-    pre = np.asarray(synapses.i)
-    post = np.asarray(synapses.j)
+    pre, post = (np.asarray(x) for x in synapses)
     # synapses from each presynaptic neuron onto the sample
     out_degree = np.bincount(pre[np.isin(post, targets)],
-                             minlength=synapses.source.N)
+                             minlength=len(trains))
 
-    idx = np.asarray(spike_monitor.i)
-    k = np.round((np.asarray(spike_monitor.t / second) + delay) / dt)
+    idx = np.concatenate([np.full(len(ts), k) for k, ts in enumerate(trains)]
+                         + [np.zeros(0, dtype=int)]).astype(int)
+    t = np.concatenate([np.asarray(ts, dtype=float) for ts in trains]
+                       + [np.zeros(0)])
+    k = np.round((t + delay) / dt)
     k = k.astype(int)
     keep = k < n_steps
     return np.bincount(k[keep], weights=out_degree[idx[keep]],
                        minlength=n_steps)
 
 
-def synaptic_currents(result, n_sample=1000, seed=None):
+def synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g, delay,
+                      dt, t_end, n_sample=1000, seed=None):
     """Average E and I synaptic currents (mV/ms) into a random sample of
-    n_sample neurons (None = all), from the dict returned by run_brunel:
+    n_sample neurons of the network (None = all), with delta synapses:
+    each spike makes the potential of its targets jump by J (E) or -g J
+    (I), in mV, delay seconds later.
 
         I_E(t) = 1/N_s sum_i I_{E,i}(t),   I_I(t) = 1/N_s sum_i I_{I,i}(t)
 
-    I_I is negative (hyperpolarizing). Returns (I_E, I_I, dt), sampled
-    every dt seconds from t = 0.
+    I_I is negative (hyperpolarizing). Returns (I_E, I_I), sampled every
+    dt seconds from t = 0 up to t_end.
     """
-    N = result['NE'] + result['NI']
+    N = len(trains_E) + len(trains_I)
     if n_sample is None:
         targets = np.arange(N)
     else:
         rng = np.random.default_rng(seed)
         targets = rng.choice(N, size=n_sample, replace=False)
 
-    dt = float(result['rateE'].clock.dt / second)
-    n_steps = len(result['rateE'].t)
-    delay = float(result['D'] / second)
-    J = float(result['J'] / mV)
-
-    n_E = arriving_input(result['spE'], result['S_E'], targets, delay, dt,
-                         n_steps)
-    n_I = arriving_input(result['spI'], result['S_I'], targets, delay, dt,
-                         n_steps)
+    n_steps = int(round(t_end / dt))
+    n_E = arriving_input(trains_E, synapses_E, targets, delay, dt, n_steps)
+    n_I = arriving_input(trains_I, synapses_I, targets, delay, dt, n_steps)
+    # pulse of J (mV) per arriving spike, spread over one step (ms)
     dt_ms = dt * 1e3
-    if result.get('synapse', 'delta') == 'delta':
-        # pulse of J (mV) per arriving spike, spread over one step (ms)
-        I_E = J * n_E / dt_ms
-        I_I = -result['g'] * J * n_I / dt_ms
-    else:
-        # each arriving spike adds J / tau, then the current decays by
-        # exp(-dt / tau) per step: I[k] = decay * I[k-1] + jump[k]
-        tau_E = float(result['tau_syn_E'] / second) * 1e3       # ms
-        tau_I = float(result['tau_syn_I'] / second) * 1e3
-        I_E = lfilter([1], [1, -np.exp(-dt_ms / tau_E)], J * n_E / tau_E)
-        I_I = lfilter([1], [1, -np.exp(-dt_ms / tau_I)],
-                      -result['g'] * J * n_I / tau_I)
-    return I_E / len(targets), I_I / len(targets), dt
+    I_E = J * n_E / dt_ms
+    I_I = -g * J * n_I / dt_ms
+    return I_E / len(targets), I_I / len(targets)
 
 
-def lfp_proxy(result, w_E=1.0, w_I=1.0, n_sample=1000, seed=None):
+def lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
+              t_end, w_E=1.0, w_I=1.0, n_sample=1000, seed=None):
     """L(t) = 1/N_s sum_i [w_E I_{E,i}(t) + w_I I_{I,i}(t)] over a random
-    sample of n_sample neurons (None = all), from the dict returned by
-    run_brunel. Returns (L, dt), L in mV/ms sampled every dt seconds.
+    sample of n_sample neurons (None = all); see synaptic_currents.
+    Returns L in mV/ms, sampled every dt seconds from t = 0 up to t_end.
     """
-    I_E, I_I, dt = synaptic_currents(result, n_sample, seed)
-    return w_E * I_E + w_I * I_I, dt
+    I_E, I_I = synaptic_currents(trains_E, trains_I, synapses_E, synapses_I,
+                                 J, g, delay, dt, t_end, n_sample, seed)
+    return w_E * I_E + w_I * I_I
 
 
-def lfp_rate_proxy(result, sigma):
-    """Whole-network firing rate (Hz) convolved with a Gaussian kernel of
-    standard deviation sigma (s), from the dict returned by run_brunel.
-    Returns (L, dt).
+def lfp_rate_proxy(rate, dt, sigma):
+    """A population rate (Hz, sampled every dt seconds) convolved with a
+    Gaussian kernel of standard deviation sigma (seconds).
     """
-    NE, NI = result['NE'], result['NI']
-    r_E = np.asarray(result['rateE'].rate / Hz)
-    r_I = np.asarray(result['rateI'].rate / Hz)
-    dt = float(result['rateE'].clock.dt / second)
-    rate = (NE * r_E + NI * r_I) / (NE + NI)
-    return gaussian_filter1d(rate, sigma / dt), dt
+    return gaussian_filter1d(np.asarray(rate, dtype=float), sigma / dt)

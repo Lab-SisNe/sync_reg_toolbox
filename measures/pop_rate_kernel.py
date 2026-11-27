@@ -12,47 +12,47 @@ Metric
         K_h(u) = exp(-u^2 / (2 h^2)) / (sqrt(2 pi) h).
 
 Functions
-    kernel_rate_monitor(spike_monitor, n_neurons, h, t_start, t_end)
-        (t_n, r_h) on the simulation time grid, for a SpikeMonitor
-    kernel_rate(result, h, t_start=0.0, t_end=None)
-        (t_n, r_E, r_I) from the dict returned by run_brunel
+    kernel_rate(trains, h, dt, t_start, t_end)
+        (t_n, r_h), r_h sampled every dt
 
 Example
     from measures.pop_rate_kernel import kernel_rate
-    t_n, r_E, r_I = kernel_rate(result, h=1e-3, t_start=0.2)
+    t_n, r = kernel_rate(trains, h=1e-3, dt=1e-4, t_start=0.2, t_end=2.0)
 
 Notes
-    Times and h in seconds, r_h in Hz. h plays the role of the bin width: a
-    rhythm of frequency f keeps a fraction exp(-(2 pi f h)^2 / 2) of its
-    amplitude. Spikes outside [t_start, t_end) are ignored, so r_h drops
-    within ~3h of the edges. The monitor needs .clock.dt (Brian monitors
-    have it).
+    trains is a list of spike-time arrays, one per neuron; N = len(trains),
+    silent neurons included. Times, h and dt in seconds, r_h in Hz. h plays
+    the role of the bin width: a rhythm of frequency f keeps a fraction
+    exp(-(2 pi f h)^2 / 2) of its amplitude. Spikes outside
+    [t_start, t_end) are ignored, so r_h drops within ~3h of the edges.
+    dt is the sampling step of r_h; each spike is counted at the nearest
+    sample, so take dt as the simulation step (spike times on its grid).
 """
 
 import numpy as np
-from brian2 import second
 
 
-def kernel_rate_monitor(spike_monitor, n_neurons, h, t_start, t_end):
+def kernel_rate(trains, h, dt, t_start, t_end):
     """Kernel-smoothed population rate r_h(t) (eq. 1.26), in Hz, of the
-    cells in a SpikeMonitor, with the Gaussian kernel
+    neurons whose spike trains are in trains, with the Gaussian kernel
     K_h(u) = exp(-u^2 / (2 h^2)) / (sqrt(2 pi) h).
 
-    h : bandwidth, the standard deviation of the kernel (seconds)
+    h  : bandwidth, the standard deviation of the kernel (seconds)
+    dt : sampling step of r_h (seconds), e.g. the simulation step
 
-    r_h is evaluated on the simulation time grid t_n = t_start + n * dt in
+    r_h is evaluated on the grid t_n = t_start + n * dt in
     [t_start, t_end). Spikes outside [t_start, t_end) are ignored, so r_h
     drops near the edges (within ~3h of them). Returns (t_n, r_h).
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    dt = float(spike_monitor.clock.dt / second)
+    n_neurons = len(trains)
     n_steps = int(np.round((t_end - t_start) / dt))
     t_n = t_start + np.arange(n_steps) * dt
 
-    # Brian spike times lie on the time grid, so count the spikes of the
-    # population at each time step ...
-    t = np.asarray(spike_monitor.t / second)
+    # count the spikes of the population at each time step ...
+    t = np.concatenate([np.asarray(ts, dtype=float) for ts in trains]
+                       + [np.zeros(0)])
     n = np.round((t - t_start) / dt).astype(int)
     n = n[(n >= 0) & (n < n_steps)]
     counts = np.bincount(n, minlength=n_steps)
@@ -70,22 +70,3 @@ def kernel_rate_monitor(spike_monitor, n_neurons, h, t_start, t_end):
     # kernel spills over t_start and t_end; drop them so r[n] is r_h(t_n)
     r = np.convolve(counts, K)[half:half + n_steps] / n_neurons
     return t_n, r
-
-
-def kernel_rate(result, h, t_start=0.0, t_end=None):
-    """Kernel-smoothed population rate (Hz) of each population, from the
-    dict returned by run_brunel.
-
-    h : bandwidth of the Gaussian kernel (seconds)
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    Returns (t_n, r_E, r_I).
-    """
-    if t_end is None:
-        rm = result['rateE']
-        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
-    t_n, r_E = kernel_rate_monitor(result['spE'], result['NE'], h,
-                                   t_start, t_end)
-    _, r_I = kernel_rate_monitor(result['spI'], result['NI'], h,
-                                 t_start, t_end)
-    return t_n, r_E, r_I

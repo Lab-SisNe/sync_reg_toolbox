@@ -1,4 +1,5 @@
-# Returns the binned Pearson correlation coefficient of random pairs of cells
+# Returns the binned Pearson correlation coefficient of two spike-count
+# vectors and of random pairs of cells
 
 """
 Binned Pearson correlation - user guide
@@ -13,27 +14,25 @@ Metric
 Functions
     binned_counts(ts, bin_size, t_start, n_bins, dt=None)
         spike counts of one train in each bin
-    pearson_pair(n_i, n_j)
+    pearson(n_i, n_j)
         rho_ij of two count vectors (NaN if either is constant)
-    pearson_monitor(spike_monitor, bin_size, t_start, t_end, n_pairs=500,
-                    seed=None, dt=None)
-        rho_ij of random pairs of spiking neurons of a SpikeMonitor
-    pearson(result, bin_size, t_start=0.0, t_end=None, n_pairs=500, seed=42,
-            dt=None)
-        (rho_E, rho_I) from the dict returned by run_brunel
+    pearson_pairs(trains, bin_size, t_start, t_end, n_pairs=500, seed=None,
+                  dt=None)
+        rho_ij of random pairs of spiking neurons of a population
 
 Example
-    from measures.pearson import pearson
-    rho_E, rho_I = pearson(result, bin_size=5e-3, t_start=0.2)
-    np.nanmean(rho_E)
+    from measures.pearson import pearson_pairs
+    rho = pearson_pairs(trains, bin_size=5e-3, t_start=0.2, t_end=2.0)
+    np.nanmean(rho)
 
 Notes
-    Times in seconds; an incomplete last bin is discarded. rho depends
-    strongly on the bin width (coincidences closer than the bin count),
-    is noisy for low rates, and only captures linear count relations.
-    dt (optional) is the step of the grid the spike times lie on; given,
-    the window and the bins are computed in whole steps (see time_grid),
-    and t_start and bin_size must be multiples of dt.
+    trains is a list of spike-time arrays, one per neuron. Times in
+    seconds; an incomplete last bin is discarded. rho depends strongly on
+    the bin width (coincidences closer than the bin count), is noisy for
+    low rates, and only captures linear count relations. dt (optional) is
+    the step of the grid the spike times lie on; given, the window and the
+    bins are computed in whole steps (see time_grid), and t_start and
+    bin_size must be multiples of dt.
 
     Leave dt out for spike times that are not on a grid (continuous
     times, or jittered or recorded data): with dt, such times raise a
@@ -41,7 +40,6 @@ Notes
 """
 
 import numpy as np
-from brian2 import second
 
 from time_grid import grid_bins, in_window
 
@@ -63,7 +61,7 @@ def binned_counts(ts, bin_size, t_start, n_bins, dt=None):
     return np.bincount(bins, minlength=n_bins)
 
 
-def pearson_pair(n_i, n_j):
+def pearson(n_i, n_j):
     """rho_ij (eq. 1.15) between two binned spike-count vectors; NaN if
     either count vector has zero variance.
     """
@@ -75,10 +73,10 @@ def pearson_pair(n_i, n_j):
     return np.sum(d_i * d_j) / den
 
 
-def pearson_monitor(spike_monitor, bin_size, t_start, t_end, n_pairs=500,
-                    seed=None, dt=None):
+def pearson_pairs(trains, bin_size, t_start, t_end, n_pairs=500, seed=None,
+                  dt=None):
     """Binned Pearson correlation coefficient (eq. 1.15) of n_pairs random
-    pairs of cells in a SpikeMonitor.
+    pairs of neurons of a population.
 
     [t_start, t_end) (seconds) is divided into bins of width bin_size
     (seconds); an incomplete last bin is discarded. Pairs of distinct
@@ -96,44 +94,22 @@ def pearson_monitor(spike_monitor, bin_size, t_start, t_end, n_pairs=500,
         raise ValueError("need at least two bins in [t_start, t_end)")
     t_stop = t_start + n_bins * bin_size
 
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = in_window(t, t_start, t_stop, dt)
-    idx, t = idx[keep], t[keep]
+    # spike trains in the binned interval, of the neurons that spiked in it
+    windowed = []
+    for ts in trains:
+        ts = np.asarray(ts, dtype=float)
+        ts = ts[in_window(ts, t_start, t_stop, dt)]
+        if len(ts):
+            windowed.append(ts)
 
-    order = np.argsort(idx, kind='stable')
-    idx, t = idx[order], t[order]
-    bounds = np.flatnonzero(np.diff(idx)) + 1
-    trains = np.split(t, bounds)
-
-    if len(trains) < 2 or len(t) == 0:
+    if len(windowed) < 2:
         return np.full(n_pairs, np.nan)
 
     rng = np.random.default_rng(seed)
     values = np.empty(n_pairs)
     for k in range(n_pairs):
-        a, b = rng.choice(len(trains), size=2, replace=False)
-        n_a = binned_counts(trains[a], bin_size, t_start, n_bins, dt)
-        n_b = binned_counts(trains[b], bin_size, t_start, n_bins, dt)
-        values[k] = pearson_pair(n_a, n_b)
+        a, b = rng.choice(len(windowed), size=2, replace=False)
+        n_a = binned_counts(windowed[a], bin_size, t_start, n_bins, dt)
+        n_b = binned_counts(windowed[b], bin_size, t_start, n_bins, dt)
+        values[k] = pearson(n_a, n_b)
     return values
-
-
-def pearson(result, bin_size, t_start=0.0, t_end=None, n_pairs=500,
-            seed=42, dt=None):
-    """Binned Pearson correlation coefficient of random pairs per
-    population, from the dict returned by run_brunel.
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    dt: step of the spike-time grid (the simulation step), optional.
-    Returns (rho_E, rho_I); use np.nanmean to summarize.
-    """
-    if t_end is None:
-        rm = result['rateE']
-        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
-    rng = np.random.default_rng(seed)
-    rho_E = pearson_monitor(result['spE'], bin_size, t_start, t_end, n_pairs,
-                            rng, dt)
-    rho_I = pearson_monitor(result['spI'], bin_size, t_start, t_end, n_pairs,
-                            rng, dt)
-    return rho_E, rho_I

@@ -1,5 +1,5 @@
 # Returns the interspike intervals of a cell and the pooled ISI histogram
-# of each population
+# of a population
 
 """
 Interspike-interval (ISI) distribution - user guide
@@ -12,32 +12,28 @@ Metric
     bursts or slow rate changes.
 
 Functions
-    neuron_isis_monitor(spike_monitor, neuron, t_start=0.0, t_end=None,
-                        dt=None)
-        ISIs (s) of one neuron, for its own histogram
-    pooled_isi_monitor(spike_monitor, t_start=0.0, t_end=None, dt=None)
-        ISIs of all neurons of a SpikeMonitor, pooled in one array
+    isis(ts, t_start=0.0, t_end=None, dt=None)
+        ISIs (s) of one spike train, for its own histogram
+    pooled_isis(trains, t_start=0.0, t_end=None, dt=None)
+        ISIs of all neurons of a population, pooled in one array
     isi_bins(isi, bin_size, dt=None)
         bin index of every ISI
-    isi_histogram_monitor(spike_monitor, bin_size, t_start=0.0,
-                          max_isi=None, t_end=None, dt=None)
-        (edges, counts) of the pooled ISI histogram
-    isi_histogram(result, bin_size, t_start=0.0, max_isi=None, t_end=None,
+    isi_histogram(trains, bin_size, t_start=0.0, t_end=None, max_isi=None,
                   dt=None)
-        (edges, h_E, h_I) from the dict returned by run_brunel, with common
-        bins for both populations
+        (edges, counts) of the pooled ISI histogram
 
 Example
-    from measures.ISI_hist import isi_histogram, neuron_isis_monitor
-    edges, h_E, h_I = isi_histogram(result, bin_size=1e-3, t_start=0.2,
-                                    dt=1e-4)
-    isi = neuron_isis_monitor(result['spE'], neuron=0, t_start=0.2)
+    from measures.ISI_hist import isi_histogram, isis
+    edges, counts = isi_histogram(trains, bin_size=1e-3, t_start=0.2,
+                                  dt=1e-4)
+    isi = isis(trains[0], t_start=0.2)
 
 Notes
-    Times, bin_size and dt in seconds. Intervals are only taken between
-    consecutive spikes of the same neuron. The pooled histogram mixes
-    neurons with different rates, so it is broader than the histogram of a
-    typical neuron.
+    trains is a list of spike-time arrays, one per neuron. Times, bin_size
+    and dt in seconds. Intervals are only taken between consecutive spikes
+    of the same neuron. The pooled histogram mixes neurons with different
+    rates, so it is broader than the histogram of a typical neuron. To
+    compare two populations on the same bins, give both the same max_isi.
 
     Bins are [m bin_size, (m + 1) bin_size). Simulators record spike times
     on a grid of step dt (0.1 ms by default in Brian 2), so every ISI is a
@@ -55,42 +51,30 @@ Notes
 """
 
 import numpy as np
-from brian2 import second
 
 from time_grid import grid_bins, in_window
 
 
-def neuron_isis_monitor(spike_monitor, neuron, t_start=0.0, t_end=None,
-                        dt=None):
+def isis(ts, t_start=0.0, t_end=None, dt=None):
     """Interspike intervals I_k = t_(k+1) - t_k (eq. 1.8), in seconds, of
-    one neuron of a SpikeMonitor, using its spikes in [t_start, t_end)
-    (t_end=None means up to the last spike).
+    one spike train, using its spikes in [t_start, t_end) (t_end=None
+    means up to the last spike).
     """
-    t = np.asarray(spike_monitor.t / second)[np.asarray(spike_monitor.i)
-                                             == neuron]
-    keep = in_window(t, t_start, t_end, dt)
-    return np.diff(np.sort(t[keep]))
+    ts = np.asarray(ts, dtype=float)
+    keep = in_window(ts, t_start, t_end, dt)
+    return np.diff(np.sort(ts[keep]))
 
 
-def pooled_isi_monitor(spike_monitor, t_start=0.0, t_end=None, dt=None):
+def pooled_isis(trains, t_start=0.0, t_end=None, dt=None):
     """All interspike intervals I_ik = t_{i,k+1} - t_ik (eq. 1.8), in
-    seconds, of the cells in a SpikeMonitor, pooled into a single array.
+    seconds, of the neurons of a population, pooled into a single array.
 
     Intervals are only taken between consecutive spikes of the same
     neuron. Only spikes in [t_start, t_end) (seconds) are used; t_end=None
     means up to the last spike.
     """
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = in_window(t, t_start, t_end, dt)
-    idx, t = idx[keep], t[keep]
-
-    order = np.lexsort((t, idx))          # sort by neuron, then time
-    idx, t = idx[order], t[order]
-
-    # consecutive spikes of the same neuron give one ISI each
-    same = idx[1:] == idx[:-1]
-    return np.diff(t)[same]
+    return np.concatenate([isis(ts, t_start, t_end, dt) for ts in trains]
+                          + [np.zeros(0)])
 
 
 def isi_bins(isi, bin_size, dt=None):
@@ -108,9 +92,9 @@ def isi_bins(isi, bin_size, dt=None):
     return grid_bins(isi, 0.0, bin_size, dt)
 
 
-def isi_histogram_monitor(spike_monitor, bin_size, t_start=0.0, max_isi=None,
-                          t_end=None, dt=None):
-    """Pooled ISI histogram (counts) of the cells in a SpikeMonitor.
+def isi_histogram(trains, bin_size, t_start=0.0, t_end=None, max_isi=None,
+                  dt=None):
+    """Pooled ISI histogram (counts) of a population.
 
     bin_size : bin width (seconds); bins are [m bin_size, (m + 1) bin_size)
     max_isi  : upper edge of the histogram (seconds), rounded up to a whole
@@ -119,10 +103,10 @@ def isi_histogram_monitor(spike_monitor, bin_size, t_start=0.0, max_isi=None,
     dt       : step of the grid of the spike times (seconds), optional;
                see isi_bins
 
-    Spikes in [t_start, t_end) are used (see pooled_isi_monitor).
+    Spikes in [t_start, t_end) are used (see pooled_isis).
     Returns (edges, counts), with len(edges) == len(counts) + 1.
     """
-    isi = pooled_isi_monitor(spike_monitor, t_start, t_end, dt)
+    isi = pooled_isis(trains, t_start, t_end, dt)
     m = isi_bins(isi, bin_size, dt)
     if max_isi is None:
         n_bins = int(m.max()) + 1 if m.size else 1
@@ -131,25 +115,3 @@ def isi_histogram_monitor(spike_monitor, bin_size, t_start=0.0, max_isi=None,
     edges = np.arange(n_bins + 1) * bin_size
     counts = np.bincount(m[m < n_bins], minlength=n_bins)
     return edges, counts
-
-
-def isi_histogram(result, bin_size, t_start=0.0, max_isi=None, t_end=None,
-                  dt=None):
-    """Pooled ISI histogram per population, from the dict returned by
-    run_brunel.
-
-    max_isi defaults to the longest ISI of either population, so both
-    histograms share the same bins. dt: step of the spike-time grid (the
-    simulation step), optional. Returns (edges, h_E, h_I).
-    """
-    if max_isi is None:
-        isi_E = pooled_isi_monitor(result['spE'], t_start, t_end, dt)
-        isi_I = pooled_isi_monitor(result['spI'], t_start, t_end, dt)
-        m = np.concatenate([isi_bins(isi_E, bin_size, dt),
-                            isi_bins(isi_I, bin_size, dt)])
-        max_isi = (int(m.max()) + 1 if m.size else 1) * bin_size
-    edges, h_E = isi_histogram_monitor(result['spE'], bin_size, t_start,
-                                       max_isi, t_end, dt)
-    _, h_I = isi_histogram_monitor(result['spI'], bin_size, t_start,
-                                   max_isi, t_end, dt)
-    return edges, h_E, h_I

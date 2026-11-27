@@ -59,7 +59,10 @@ micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_r
 network/run_brunel.py       Brunel network in Brian 2, and REGIMES, the four anchor
                             regimes (SR, AR, AI, SI)
 network/grid.py             20 x 20 (g, eta) grid of runs, stored in data/grid/
-measures/                   one module per measure (or family of measures), each with a user guide
+network/brian_data.py       Brian 2 output of run_brunel as plain arrays, the input of
+                            the measures
+measures/                   one module per measure (or family of measures), each with a
+                            user guide; plain NumPy, no Brian 2
 pyproject.toml              package metadata for pip install -e .
 time_grid.py                helpers for spike times on the simulation grid (windows and
                             bins in whole steps), used by measures/
@@ -72,18 +75,27 @@ figures/                    one script per manuscript figure (see Figures below)
 
 ## Quick start
 
+The measures take plain arrays: a population is a list of spike-time
+arrays, one per neuron, and a signal is an array sampled every dt. They
+work on any spike data; `brunel_data` turns the Brian 2 output of
+`run_brunel` into that form.
+
 ```python
 import numpy as np
 from network.run_brunel import run_brunel, REGIMES
-from measures.FR import firing_rate
-from measures.ISI_CV import isi_cv
-from measures.PLV import plv
+from network.brian_data import brunel_data
+from measures.FR import mean_firing_rate
+from measures.ISI_CV import isi_cv_population
+from measures.PLV import plv_population
 
-result = run_brunel(**REGIMES['AI'])   # g = 6, eta = 1.8, D = 2 ms, 2 s, N = 12500
+data = brunel_data(run_brunel(**REGIMES['AI']))  # g = 6, eta = 1.8, D = 2 ms, 2 s, N = 12500
+trains_E, t_end = data['trains_E'], data['t_end']  # one spike-time array (s) per E neuron
 
-rate_E, rate_I = firing_rate(result, t_start=0.2)    # Hz, transient dropped
-cv_E, cv_I = isi_cv(result, t_start=0.2)             # one value per neuron
-plv_i = plv(result, freq_band=(80, 140), t_start=0.2)  # PLV per neuron
+rate_E = mean_firing_rate(trains_E, 0.2, t_end)    # Hz, transient dropped
+cv_E = isi_cv_population(trains_E, t_start=0.2)    # one value per neuron
+plv_i = plv_population(data['trains_E'] + data['trains_I'], data['rate'],
+                       data['dt'], 0.2, t_end, freq_band=(80, 140))
+                                                   # PLV per neuron, whole network
 
 print(rate_E, np.nanmean(cv_E), np.nanmean(plv_i))
 ```
@@ -133,6 +145,15 @@ All spikes are recorded. With `record_v=True` it also returns `vE` and
 `vI`: `StateMonitor`s of the membrane potential of `v_fraction` (2%) of
 the E and I neurons.
 
+`network/brian_data.py` turns this dict into plain arrays for the
+measures. `brunel_data(result)` returns a dict with the E and I spike
+trains (`trains_E`, `trains_I`: lists of spike-time arrays in s, one per
+neuron), `dt` and `t_end` (s), the firing rate of the whole network `rate`
+(Hz, sampled every dt), the parameters (`g`, `eta`, `J` in mV, `D` in s,
+`CE`, `CI`), the synapses as (pre, post) index arrays (`synapses_E`,
+`synapses_I`) and, with `record_v=True`, the membrane potentials (`t_v`
+in s, `v_E` and `v_I` in mV, one row per recorded cell).
+
 ### The (g, eta) grid
 
 `network/grid.py` simulates the network on a 20 × 20 grid covering the
@@ -157,18 +178,18 @@ of the run (checked against the refractory period). That is 2 bytes per
 spike before compression; very regular runs compress to under 1 bit per
 spike. Runs already stored are skipped, so an interrupted grid resumes
 where it stopped. `data/grid/summary.csv` lists the mean E and I rates of
-every run. `load_run` turns a stored run back into a dict like
-`run_brunel`'s (without the synapses), so the measures work on it:
+every run. `load_run` turns a stored run back into the plain data of
+`brunel_data` (without the synapses), so the measures work on it:
 
 ```python
 from network.grid import load_run, regime_run
-result = load_run('data/grid/g5.2_eta2.0.npz')
-result = regime_run('AI')   # an anchor regime: its stored run of the D = 2 ms grid
+data = load_run('data/grid/g5.2_eta2.0.npz')
+data = regime_run('AI')   # an anchor regime: its stored run of the D = 2 ms grid
 ```
 
-`regime_run(name)` returns the run of an anchor regime: the stored grid
-run when it is there, else the same simulation again (same seed, same
-spikes).
+`regime_run(name)` returns the run of an anchor regime in the same form:
+the stored grid run when it is there, else the same simulation again
+(same seed, same spikes).
 
 `figures/grid_regimes.py` computes the measures of every run of a grid:
 CV2 and L_V for regularity, and the PLV of each neuron to the network
@@ -225,11 +246,14 @@ of the D = 2 ms grid (`regime_run`):
 
 Conventions: times are in seconds and frequencies in Hz (plain floats);
 `t_start` (and `t_end`) select the observation window, e.g. to discard an
-initial transient; functions named `*_monitor` work on any Brian
-`SpikeMonitor` (or an object with `.i` and `.t`), `*_pair` functions on two
-spike-time arrays, and the functions taking `result` on the dict returned by
-`run_brunel`. Measures that are undefined for a neuron (e.g. fewer than 3
-spikes) return NaN, so summarize with `np.nanmean` / `np.nanmedian`.
+initial transient. A population is a list of spike-time arrays, one per
+neuron (`trains[i]` holds the spike times of neuron i; a silent neuron has
+an empty array). The names of the functions say what they take: two spike
+trains (`sttc(ts_a, ts_b, ...)`), a population with one value per neuron
+(`*_population`), random pairs of a population (`*_pairs`), or a whole
+population or signal (`binned_rate`, `psd`, ...). Measures that are
+undefined for a neuron (e.g. fewer than 3 spikes) return NaN, so summarize
+with `np.nanmean` / `np.nanmedian`.
 
 Spike times from a simulation lie on a grid of step dt (0.1 ms in
 `run_brunel`). Spikes then often fall exactly on the edge of the window
@@ -270,36 +294,36 @@ spike times.
 
 | Level | Measure | Module | Main functions |
 |---|---|---|---|
-| (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate`, `neuron_rates_monitor`, `mean_rate_monitor` |
-| | ISI distribution (per neuron or pooled) | `ISI_hist.py` | `isi_histogram`, `neuron_isis_monitor`, `pooled_isi_monitor` |
-| | CV of interspike intervals | `ISI_CV.py` | `isi_cv`, `isi_cv_monitor` |
-| | Local coefficient of variation CV₂ | `CV2.py` | `cv2`, `cv2_monitor` |
-| | Local variation L_V | `LV.py` | `lv`, `lv_monitor` |
-| | Fano factor of spike counts F(w) | `FF.py` | `fano_factor`, `fano_factor_monitor` |
-| (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_monitor`, `cross_correlogram_pair` |
-| | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_monitor`, `pearson_pair` |
-| | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_monitor`, `sttc_pair` |
-| | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_monitor`, `victor_purpura_pair` |
-| | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_monitor`, `van_rossum_pair` |
-| (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_distance`, `isi_distance_pair`, `isi_profile` |
-| | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_distance`, `spike_distance_pair`, `spike_profile` |
-| (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate`, `binned_rate_monitor` |
-| | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate`, `kernel_rate_monitor` |
-| | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_monitor`, `synchrony_index_signals`, `synchrony_index_voltage`, `synchrony_index_voltage_monitor` |
-| | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_order_monitor`, `kuramoto_profile_monitor`, `spike_phase` |
+| (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate_population`, `mean_firing_rate` |
+| | ISI distribution (per neuron or pooled) | `ISI_hist.py` | `isis`, `pooled_isis`, `isi_histogram` |
+| | CV of interspike intervals | `ISI_CV.py` | `isi_cv_population` |
+| | Local coefficient of variation CV₂ | `CV2.py` | `cv2_population` |
+| | Local variation L_V | `LV.py` | `lv_population` |
+| | Fano factor of spike counts F(w) | `FF.py` | `fano_factor_population` |
+| (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_pairs` |
+| | Binned Pearson correlation | `pearson.py` | `binned_counts`, `pearson`, `pearson_pairs` |
+| | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_pairs` |
+| | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_pairs` |
+| | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs` |
+| (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
+| | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_profile`, `spike_distance`, `spike_distance_pairs` |
+| (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
+| | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate` |
+| | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_signals`, `synchrony_index_voltage` |
+| | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_profile`, `spike_phase` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
-| | Spike-to-population PLV | `PLV.py` | `plv`, `plv_monitor` |
-| | Spike-to-population pairwise phase consistency (PPC, own spikes left out of r(t)) | `PPC.py` | `ppc`, `ppc_monitor`, `network_spike_phases`, `ppc_pairs`, `ppc_pairs_monitor` |
+| | Spike-to-population PLV | `PLV.py` | `plv_population` |
+| | Spike-to-population pairwise phase consistency (PPC, own spikes left out of r(t)) | `PPC.py` | `ppc_population`, `spike_phases_population`, `ppc_pairs` |
 | (v) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
 
-The single-neuron, pairwise and time-resolved functions taking `result`
-return separate values for the E and I populations; the PLV and PPC
-functions treat the network as a single population.
+The functions work on one population at a time: for the Brunel network,
+pass `data['trains_E']`, `data['trains_I']`, or the whole network,
+`data['trains_E'] + data['trains_I']` (neurons indexed E first, then I).
 
 ## Validation
 

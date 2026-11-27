@@ -1,4 +1,5 @@
-# Returns the ISI-distance and the SPIKE-distance of random pairs of cells
+# Returns the ISI-distance and the SPIKE-distance of two spike trains and
+# of random pairs of cells
 
 """
 ISI-distance and SPIKE-distance - user guide
@@ -20,35 +21,33 @@ Metric
 Functions
     isi_profile(ts_a, ts_b, t_start, t_end)
         (edges, values): D_I(t) is piecewise constant
-    isi_distance_pair(ts_a, ts_b, t_start, t_end)
+    isi_distance(ts_a, ts_b, t_start, t_end)
         D_I of two sorted, non-empty spike trains
     spike_profile(ts_a, ts_b, t_start, t_end)
         (edges, s_start, s_end): S(t) is piecewise linear
-    spike_distance_pair(ts_a, ts_b, t_start, t_end)
+    spike_distance(ts_a, ts_b, t_start, t_end)
         D_S of two sorted, non-empty spike trains
-    isi_distance_monitor / spike_distance_monitor(spike_monitor, t_start,
-                                                   t_end, n_pairs=500,
-                                                   seed=None, dt=None)
-        distances of random pairs of spiking neurons of a SpikeMonitor
-    isi_distance / spike_distance(result, t_start=0.0, t_end=None,
-                                  n_pairs=500, seed=42, dt=None)
-        (d_E, d_I) from the dict returned by run_brunel
+    isi_distance_pairs / spike_distance_pairs(trains, t_start, t_end,
+                                              n_pairs=500, seed=None,
+                                              dt=None)
+        distances of random pairs of spiking neurons of a population
     auxiliary_spikes(ts, t_start, t_end)
         edge convention: auxiliary spikes before the first and after the
         last spike, as in PySpike
 
 Example
-    from measures.spike_distances import spike_distance, spike_profile
-    d_E, d_I = spike_distance(result, t_start=0.2)
+    from measures.spike_distances import spike_distance_pairs, spike_profile
+    d = spike_distance_pairs(trains, t_start=0.2, t_end=2.0)
     edges, s_start, s_end = spike_profile(ts_a, ts_b, 0.2, 2.0)
 
 Notes
-    Times in seconds; spikes must lie in [t_start, t_end]. Values agree
-    with PySpike 0.9. Two trains with the same rate but shifted spikes have
+    trains is a list of spike-time arrays, one per neuron. Times in
+    seconds; spikes must lie in [t_start, t_end]. Values agree with
+    PySpike 0.9. Two trains with the same rate but shifted spikes have
     D_I = 0 and D_S > 0: the two distances are complementary. dt
-    (optional, in the monitor and result functions) is the step of the
-    grid the spike times lie on; given, the window is selected in whole
-    steps (see time_grid).
+    (optional, in the population functions) is the step of the grid the
+    spike times lie on; given, the window is selected in whole steps (see
+    time_grid).
 
     Leave dt out for spike times that are not on a grid (continuous
     times, or jittered or recorded data): with dt, such times raise a
@@ -56,7 +55,6 @@ Notes
 """
 
 import numpy as np
-from brian2 import second
 
 from time_grid import in_window
 
@@ -128,7 +126,7 @@ def isi_profile(ts_a, ts_b, t_start, t_end):
     return edges, values
 
 
-def isi_distance_pair(ts_a, ts_b, t_start, t_end):
+def isi_distance(ts_a, ts_b, t_start, t_end):
     """ISI-distance D_I = (1/(t_end - t_start)) int D_I(t) dt, the time
     average of isi_profile over [t_start, t_end].
     """
@@ -192,7 +190,7 @@ def spike_profile(ts_a, ts_b, t_start, t_end):
     return edges, s_start, s_end
 
 
-def spike_distance_pair(ts_a, ts_b, t_start, t_end):
+def spike_distance(ts_a, ts_b, t_start, t_end):
     """SPIKE-distance D_S = (1/(t_end - t_start)) int S(t) dt, the time
     average of spike_profile over [t_start, t_end] (exact, since S(t) is
     piecewise linear).
@@ -201,37 +199,35 @@ def spike_distance_pair(ts_a, ts_b, t_start, t_end):
     return np.sum(0.5 * (s_start + s_end) * np.diff(edges)) / (t_end - t_start)
 
 
-def _random_pairs(pair_function, spike_monitor, t_start, t_end, n_pairs,
-                  seed, dt=None):
+def _random_pairs(pair_function, trains, t_start, t_end, n_pairs, seed,
+                  dt=None):
     """pair_function(ts_a, ts_b, t_start, t_end) of n_pairs random pairs of
-    distinct cells with at least one spike in [t_start, t_end).
+    distinct neurons with at least one spike in [t_start, t_end).
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = in_window(t, t_start, t_end, dt)
-    idx, t = idx[keep], t[keep]
+    # spike trains in the window, of the neurons that spiked in it
+    windowed = []
+    for ts in trains:
+        ts = np.asarray(ts, dtype=float)
+        ts = np.sort(ts[in_window(ts, t_start, t_end, dt)])
+        if len(ts):
+            windowed.append(ts)
 
-    order = np.lexsort((t, idx))          # sort by neuron, then time
-    idx, t = idx[order], t[order]
-    bounds = np.flatnonzero(np.diff(idx)) + 1
-    trains = np.split(t, bounds)
-
-    if len(trains) < 2 or len(t) == 0:
+    if len(windowed) < 2:
         return np.full(n_pairs, np.nan)
 
     rng = np.random.default_rng(seed)
     values = np.empty(n_pairs)
     for k in range(n_pairs):
-        a, b = rng.choice(len(trains), size=2, replace=False)
-        values[k] = pair_function(trains[a], trains[b], t_start, t_end)
+        a, b = rng.choice(len(windowed), size=2, replace=False)
+        values[k] = pair_function(windowed[a], windowed[b], t_start, t_end)
     return values
 
 
-def isi_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
-                         seed=None, dt=None):
-    """ISI-distance D_I of n_pairs random pairs of cells in a SpikeMonitor.
+def isi_distance_pairs(trains, t_start, t_end, n_pairs=500, seed=None,
+                       dt=None):
+    """ISI-distance D_I of n_pairs random pairs of neurons of a population.
 
     Pairs of distinct neurons are drawn among those with at least one
     spike in [t_start, t_end) (seconds), and the profile is averaged over
@@ -239,14 +235,14 @@ def isi_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
     module notes). Returns an array with one distance per pair (NaN if
     fewer than two cells spiked).
     """
-    return _random_pairs(isi_distance_pair, spike_monitor, t_start, t_end,
-                         n_pairs, seed, dt)
+    return _random_pairs(isi_distance, trains, t_start, t_end, n_pairs, seed,
+                         dt)
 
 
-def spike_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
-                           seed=None, dt=None):
-    """SPIKE-distance D_S of n_pairs random pairs of cells in a
-    SpikeMonitor.
+def spike_distance_pairs(trains, t_start, t_end, n_pairs=500, seed=None,
+                         dt=None):
+    """SPIKE-distance D_S of n_pairs random pairs of neurons of a
+    population.
 
     Pairs of distinct neurons are drawn among those with at least one
     spike in [t_start, t_end) (seconds), and the profile is averaged over
@@ -254,48 +250,5 @@ def spike_distance_monitor(spike_monitor, t_start, t_end, n_pairs=500,
     module notes). Returns an array with one distance per pair (NaN if
     fewer than two cells spiked).
     """
-    return _random_pairs(spike_distance_pair, spike_monitor, t_start, t_end,
-                         n_pairs, seed, dt)
-
-
-def _t_end(result, t_end):
-    if t_end is None:
-        rm = result['rateE']
-        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
-    return t_end
-
-
-def isi_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42,
-                 dt=None):
-    """ISI-distance of random pairs per population, from the dict returned
-    by run_brunel.
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    dt: step of the spike-time grid (the simulation step), optional.
-    Returns (d_E, d_I); use np.nanmean to summarize.
-    """
-    t_end = _t_end(result, t_end)
-    rng = np.random.default_rng(seed)
-    d_E = isi_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng,
-                               dt)
-    d_I = isi_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng,
-                               dt)
-    return d_E, d_I
-
-
-def spike_distance(result, t_start=0.0, t_end=None, n_pairs=500, seed=42,
-                   dt=None):
-    """SPIKE-distance of random pairs per population, from the dict
-    returned by run_brunel.
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    dt: step of the spike-time grid (the simulation step), optional.
-    Returns (d_E, d_I); use np.nanmean to summarize.
-    """
-    t_end = _t_end(result, t_end)
-    rng = np.random.default_rng(seed)
-    d_E = spike_distance_monitor(result['spE'], t_start, t_end, n_pairs, rng,
-                                 dt)
-    d_I = spike_distance_monitor(result['spI'], t_start, t_end, n_pairs, rng,
-                                 dt)
-    return d_E, d_I
+    return _random_pairs(spike_distance, trains, t_start, t_end, n_pairs,
+                         seed, dt)

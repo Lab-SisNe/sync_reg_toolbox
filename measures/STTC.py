@@ -1,4 +1,5 @@
-# Returns the spike-time tiling coefficient STTC of random pairs of cells
+# Returns the spike-time tiling coefficient STTC of two spike trains and of
+# random pairs of cells
 
 """
 Spike-time tiling coefficient (STTC) - user guide
@@ -19,25 +20,25 @@ Functions
         T_A of one train
     coincidence_fraction(ts_a, ts_b, delta_t, dt=None)
         P_A
-    sttc_pair(ts_a, ts_b, delta_t, t_start, t_end, dt=None)
+    sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None)
         STTC of two sorted, non-empty trains
-    sttc_monitor(spike_monitor, delta_t, t_start, t_end, n_pairs=500,
-                 seed=None, dt=None)
-        STTC of random pairs of spiking neurons of a SpikeMonitor
-    sttc(result, delta_t, t_start=0.0, t_end=None, n_pairs=500, seed=42,
-         dt=None)
-        (sttc_E, sttc_I) from the dict returned by run_brunel
+    sttc_pairs(trains, delta_t, t_start, t_end, n_pairs=500, seed=None,
+               dt=None)
+        STTC of random pairs of spiking neurons of a population
 
 Example
-    from measures.STTC import sttc
-    sttc_E, sttc_I = sttc(result, delta_t=5e-3, t_start=0.2, dt=1e-4)
+    from measures.STTC import sttc, sttc_pairs
+    value = sttc(ts_a, ts_b, delta_t=5e-3, t_start=0.2, t_end=2.0)
+    values = sttc_pairs(trains, delta_t=5e-3, t_start=0.2, t_end=2.0,
+                        dt=1e-4)
 
 Notes
-    Times, delta_t and dt in seconds. A spike counts as coincident when it
-    is at most delta_t away from a spike of the other train,
-    |t_a - t_b| <= delta_t. Unlike binned correlations, STTC does not grow
-    with the firing rates; sweep delta_t, since coordination can appear
-    only at coarser time scales.
+    trains is a list of spike-time arrays, one per neuron. Times, delta_t
+    and dt in seconds. A spike counts as coincident when it is at most
+    delta_t away from a spike of the other train, |t_a - t_b| <= delta_t.
+    Unlike binned correlations, STTC does not grow with the firing rates;
+    sweep delta_t, since coordination can appear only at coarser time
+    scales.
 
     Simulators record spike times on a grid of step dt (0.1 ms by
     default in Brian 2). When delta_t is a multiple of dt, many pairs are
@@ -53,7 +54,6 @@ Notes
 """
 
 import numpy as np
-from brian2 import second
 
 from time_grid import grid_steps, in_window
 
@@ -104,7 +104,7 @@ def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
     return count / len(a)
 
 
-def sttc_pair(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
+def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
     """STTC (eq. 1.16) between two sorted, non-empty spike trains. dt: step
     of the grid of the spike times, if any (see coincidence_fraction)."""
     P_A = coincidence_fraction(ts_a, ts_b, delta_t, dt)
@@ -120,9 +120,9 @@ def sttc_pair(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
     return 0.5 * (term_a + term_b)
 
 
-def sttc_monitor(spike_monitor, delta_t, t_start, t_end, n_pairs=500,
-                 seed=None, dt=None):
-    """STTC (eq. 1.16) of n_pairs random pairs of cells in a SpikeMonitor,
+def sttc_pairs(trains, delta_t, t_start, t_end, n_pairs=500, seed=None,
+               dt=None):
+    """STTC (eq. 1.16) of n_pairs random pairs of neurons of a population,
     according to Cutts and Eglen (2014).
 
     Pairs of distinct neurons are drawn among those with at least one
@@ -133,43 +133,21 @@ def sttc_monitor(spike_monitor, delta_t, t_start, t_end, n_pairs=500,
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    idx = np.asarray(spike_monitor.i)
-    t = np.asarray(spike_monitor.t / second)
-    keep = in_window(t, t_start, t_end, dt)
-    idx, t = idx[keep], t[keep]
+    # spike trains in the window, of the neurons that spiked in it
+    windowed = []
+    for ts in trains:
+        ts = np.asarray(ts, dtype=float)
+        ts = np.sort(ts[in_window(ts, t_start, t_end, dt)])
+        if len(ts):
+            windowed.append(ts)
 
-    order = np.lexsort((t, idx))          # sort by neuron, then time
-    idx, t = idx[order], t[order]
-    bounds = np.flatnonzero(np.diff(idx)) + 1
-    trains = np.split(t, bounds)
-
-    if len(trains) < 2 or len(t) == 0:
+    if len(windowed) < 2:
         return np.full(n_pairs, np.nan)
 
     rng = np.random.default_rng(seed)
     values = np.empty(n_pairs)
     for k in range(n_pairs):
-        a, b = rng.choice(len(trains), size=2, replace=False)
-        values[k] = sttc_pair(trains[a], trains[b], delta_t, t_start, t_end,
-                              dt)
+        a, b = rng.choice(len(windowed), size=2, replace=False)
+        values[k] = sttc(windowed[a], windowed[b], delta_t, t_start, t_end,
+                         dt)
     return values
-
-
-def sttc(result, delta_t, t_start=0.0, t_end=None, n_pairs=500, seed=42,
-         dt=None):
-    """STTC of random pairs per population, from the dict returned by
-    run_brunel.
-
-    t_end defaults to the end of the simulation (from the rate monitor).
-    dt: step of the spike-time grid (the simulation step), optional.
-    Returns (sttc_E, sttc_I); use np.nanmean to summarize.
-    """
-    if t_end is None:
-        rm = result['rateE']
-        t_end = float(rm.t[-1] / second) + float(rm.clock.dt / second)
-    rng = np.random.default_rng(seed)
-    sttc_E = sttc_monitor(result['spE'], delta_t, t_start, t_end, n_pairs, rng,
-                          dt)
-    sttc_I = sttc_monitor(result['spI'], delta_t, t_start, t_end, n_pairs, rng,
-                          dt)
-    return sttc_E, sttc_I

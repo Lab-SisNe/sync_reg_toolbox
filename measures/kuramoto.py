@@ -24,27 +24,26 @@ Functions
     spike_phase(ts, t)
         psi(t) of one neuron with spike times ts, at the times t (NaN
         before its first and from its last spike)
-    kuramoto_profile_monitor(spike_monitor, dt, t_start, t_end)
-        (t, rho(t)), rho sampled every dt, from a SpikeMonitor
-    kuramoto_order_monitor(spike_monitor, dt, t_start, t_end)
-        R of the neurons of a SpikeMonitor
-    kuramoto_order(result, t_start=0.0, t_end=None)
-        (R_E, R_I) from the dict returned by run_brunel
+    kuramoto_profile(trains, dt, t_start, t_end)
+        (t, rho(t)) of a population, rho sampled every dt
+    kuramoto_order(trains, dt, t_start, t_end)
+        R of a population
 
 Example
     from measures.kuramoto import kuramoto_order
-    R_E, R_I = kuramoto_order(result, t_start=0.4, t_end=1.6)   # 2 s run
+    R = kuramoto_order(trains, dt=1e-4, t_start=0.4, t_end=1.6)  # 2 s run
 
 Notes
-    Times and dt in seconds. The phase of a neuron at t needs one of its
-    spikes before t and one after it, so the phases are built from every
-    spike of the monitor, also those outside [t_start, t_end): the window
-    only sets the times at which rho(t) is averaged. Before its first
-    spike and from its last one a neuron has no phase, and it is left out
-    of rho(t): N(t) counts the neurons with a phase at t, and neurons with
-    fewer than 2 spikes never count. (A phase held at 0 there would point
-    every neuron that has not fired yet, or has fired for the last time, in
-    the same direction, and fake synchrony.)
+    trains is a list of spike-time arrays, one per neuron. Times and dt in
+    seconds. The phase of a neuron at t needs one of its spikes before t
+    and one after it, so the phases are built from every spike in trains,
+    also those outside [t_start, t_end): the window only sets the times at
+    which rho(t) is averaged. Before its first spike and from its last one
+    a neuron has no phase, and it is left out of rho(t): N(t) counts the
+    neurons with a phase at t, and neurons with fewer than 2 spikes never
+    count. (A phase held at 0 there would point every neuron that has not
+    fired yet, or has fired for the last time, in the same direction, and
+    fake synchrony.)
 
     Keep the window a few mean interspike intervals away from both ends of
     the recording. Just after its start, the neurons with a phase are the
@@ -65,12 +64,11 @@ Notes
     at random (sparse synchrony) have intervals of different lengths, so
     their phases drift apart and R stays near the value of independent
     neurons; the spike-to-population PPC or PLV (PPC.py, PLV.py) measure
-    that locking. For the whole network as one population, pass
-    PLV.network_spikes(result) to kuramoto_order_monitor.
+    that locking. For two populations taken as one (e.g. the E and I
+    cells of a network), pass the two lists of trains joined.
 """
 
 import numpy as np
-from brian2 import second
 
 
 def _cycle(ts, t):
@@ -98,9 +96,9 @@ def spike_phase(ts, t):
     return psi
 
 
-def kuramoto_profile_monitor(spike_monitor, dt, t_start, t_end):
-    """rho(t) = |1/N(t) sum_j exp(i psi_j(t))| of the neurons of a
-    SpikeMonitor, at the times t = k dt in [t_start, t_end) (seconds).
+def kuramoto_profile(trains, dt, t_start, t_end):
+    """rho(t) = |1/N(t) sum_j exp(i psi_j(t))| of a population, at the
+    times t = k dt in [t_start, t_end) (seconds).
 
     psi_j is the phase of neuron j from all its spikes (spike_phase); the
     sum runs over the N(t) neurons with a phase at t. Returns (t, rho),
@@ -110,15 +108,10 @@ def kuramoto_profile_monitor(spike_monitor, dt, t_start, t_end):
         raise ValueError("t_end must be greater than t_start")
     t = np.arange(int(round(t_start / dt)), int(round(t_end / dt))) * dt
 
-    idx = np.asarray(spike_monitor.i)
-    ts = np.asarray(spike_monitor.t / second)
-    order = np.lexsort((ts, idx))           # by neuron, then time
-    idx, ts = idx[order], ts[order]
-
     total = np.zeros(t.size, dtype=complex)  # sum_j exp(i psi_j(t))
     count = np.zeros(t.size, dtype=int)      # N(t)
-    bounds = np.flatnonzero(np.diff(idx)) + 1
-    for spikes in np.split(ts, bounds):
+    for spikes in trains:
+        spikes = np.sort(np.asarray(spikes, dtype=float))
         if spikes.size < 2:
             continue
         # samples with spikes[0] <= t < spikes[-1]
@@ -135,28 +128,13 @@ def kuramoto_profile_monitor(spike_monitor, dt, t_start, t_end):
     return t, rho
 
 
-def kuramoto_order_monitor(spike_monitor, dt, t_start, t_end):
-    """Time-averaged order parameter R of the neurons of a SpikeMonitor:
-    the mean of rho(t) (kuramoto_profile_monitor) over the samples in
-    [t_start, t_end) where at least one neuron has a phase. NaN if none has.
+def kuramoto_order(trains, dt, t_start, t_end):
+    """Time-averaged order parameter R of a population: the mean of rho(t)
+    (kuramoto_profile) over the samples in [t_start, t_end) where at least
+    one neuron has a phase. NaN if none has. rho(t) is inflated within a
+    few mean interspike intervals of both ends of the recording (see the
+    module notes), so choose t_start and t_end that leave that margin.
     """
-    _, rho = kuramoto_profile_monitor(spike_monitor, dt, t_start, t_end)
+    _, rho = kuramoto_profile(trains, dt, t_start, t_end)
     rho = rho[~np.isnan(rho)]
     return rho.mean() if rho.size else np.nan
-
-
-def kuramoto_order(result, t_start=0.0, t_end=None):
-    """Time-averaged Kuramoto order parameter R of each population, from
-    the dict returned by run_brunel, with rho(t) sampled at the simulation
-    step. t_end defaults to the end of the simulation (from the rate
-    monitor); rho(t) is inflated within a few mean interspike intervals of
-    both ends of the recording (see the module notes), so choose t_start
-    and t_end that leave that margin. Returns (R_E, R_I).
-    """
-    rm = result['rateE']
-    dt = float(rm.clock.dt / second)
-    if t_end is None:
-        t_end = float(rm.t[-1] / second) + dt
-    R_E = kuramoto_order_monitor(result['spE'], dt, t_start, t_end)
-    R_I = kuramoto_order_monitor(result['spI'], dt, t_start, t_end)
-    return R_E, R_I

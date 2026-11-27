@@ -100,32 +100,32 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 
 | Measure | Our function | Reference | Number in the matrix |
 |---|---|---|---|
-| Firing rate | `FR.neuron_rates_monitor` | `st.mean_firing_rate` | mean ν |
-| ISI histogram | `ISI_hist.isi_histogram_monitor` | `st.isi` + `np.histogram`, edges half a step lower | fraction of ISIs < 1/(2ν) |
-| CV_ISI | `ISI_CV.isi_cv_monitor` | `st.cv(st.isi, ddof=1)` | mean |
-| CV₂ | `CV2.cv2_monitor` | `st.cv2` | mean |
-| L_V | `LV.lv_monitor` | `st.lv` | mean |
-| Fano factor (w = 100 ms) | `FF.fano_factor_monitor` | `st.fanofactor` × n/(n − 1), windows cut with `time_slice` half a step earlier | mean |
-| Cross-correlogram | `cross_correlation.cross_correlogram_pair` | `corr.cross_correlation_histogram` | normalized CCG in the 1 ms bin at τ = 0 |
-| Pearson ρ (5 ms) | `pearson.pearson_pair` + `binned_counts` | `corr.correlation_coefficient` | mean |
-| STTC (5 ms) | `STTC.sttc_pair` | `corr.spike_time_tiling_coefficient` | mean |
-| Victor–Purpura (q = 100/s) | `victor_purpura.victor_purpura_pair` | `dis.victor_purpura_distance` | d/(n_A + n_B) |
-| van Rossum (τ = 10 ms) | `van_rossum.van_rossum_pair` | `dis.van_rossum_distance` / √2 | d/√n̄ |
-| ISI-distance | `spike_distances.isi_distance_pair` | PySpike `isi_distance` | mean |
-| SPIKE-distance | `spike_distances.spike_distance_pair` | PySpike `spike_distance` | mean |
-| Binned population rate | `pop_rate.binned_rate_monitor` | `st.time_histogram` | population Fano factor Var(r)NΔt/r̄ |
-| Kernel population rate | `pop_rate_kernel.kernel_rate_monitor` | `st.instantaneous_rate` (Gaussian) | Var(r_h) relative to Poisson |
-| χ (spikes) | `synchrony_index.synchrony_index_monitor` | none | χ |
-| χ (signals) | `synchrony_index.synchrony_index_voltage_monitor` | none | χ |
-| Kuramoto order parameter | `kuramoto.kuramoto_profile_monitor` | neurolib `utils.functions.kuramoto` | R, the time average of ρ(t) |
+| Firing rate | `FR.firing_rate_population` | `st.mean_firing_rate` | mean ν |
+| ISI histogram | `ISI_hist.isi_histogram` | `st.isi` + `np.histogram`, edges half a step lower | fraction of ISIs < 1/(2ν) |
+| CV_ISI | `ISI_CV.isi_cv_population` | `st.cv(st.isi, ddof=1)` | mean |
+| CV₂ | `CV2.cv2_population` | `st.cv2` | mean |
+| L_V | `LV.lv_population` | `st.lv` | mean |
+| Fano factor (w = 100 ms) | `FF.fano_factor_population` | `st.fanofactor` × n/(n − 1), windows cut with `time_slice` half a step earlier | mean |
+| Cross-correlogram | `cross_correlation.cross_correlogram` | `corr.cross_correlation_histogram` | normalized CCG in the 1 ms bin at τ = 0 |
+| Pearson ρ (5 ms) | `pearson.pearson` + `binned_counts` | `corr.correlation_coefficient` | mean |
+| STTC (5 ms) | `STTC.sttc` | `corr.spike_time_tiling_coefficient` | mean |
+| Victor–Purpura (q = 100/s) | `victor_purpura.victor_purpura` | `dis.victor_purpura_distance` | d/(n_A + n_B) |
+| van Rossum (τ = 10 ms) | `van_rossum.van_rossum` | `dis.van_rossum_distance` / √2 | d/√n̄ |
+| ISI-distance | `spike_distances.isi_distance` | PySpike `isi_distance` | mean |
+| SPIKE-distance | `spike_distances.spike_distance` | PySpike `spike_distance` | mean |
+| Binned population rate | `pop_rate.binned_rate` | `st.time_histogram` | population Fano factor Var(r)NΔt/r̄ |
+| Kernel population rate | `pop_rate_kernel.kernel_rate` | `st.instantaneous_rate` (Gaussian) | Var(r_h) relative to Poisson |
+| χ (spikes) | `synchrony_index.synchrony_index` | none | χ |
+| χ (signals) | `synchrony_index.synchrony_index_voltage` | none | χ |
+| Kuramoto order parameter | `kuramoto.kuramoto_profile` | neurolib `utils.functions.kuramoto` | R, the time average of ρ(t) |
 | Autocovariance | `autocovariance.autocovariance` (+ `oscillation_period`) | statsmodels `acovf` | rhythm period (ms) |
 | PSD, Welch | `PSD.psd` | `spec.welch_psd` | PSD over 200–400 Hz / (2ν/N) |
 | PSD, multitaper | `PSD.multitaper_psd` | `spec.multitaper_psd` | same |
 | f_peak | `PSD.peak_frequency` | specparam `SpectralModel` | f_peak (Hz) |
 | Spectral entropy | `spectral_entropy.spectral_entropy` | antropy `spectral_entropy` | H_S over 0–500 Hz |
-| Spike–population PLV | `PLV.plv_monitor` | `sig.butter`, `sig.hilbert`, `ph.spike_triggered_phase`, `ph.mean_phase_vector` | mean PLV |
-| Spike–population PPC | `PPC.ppc_monitor` | `sig.butter` + `sig.hilbert` for the phase, Spynal `spike_field_ppc` | mean PPC |
-| Spike–spike PPC_ij | `PPC.ppc_pairs_monitor` | `sig.butter` + `sig.hilbert`, three Spynal `spike_field_ppc` converted exactly | mean PPC_ij |
+| Spike–population PLV | `PLV.plv_population` | `sig.butter`, `sig.hilbert`, `ph.spike_triggered_phase`, `ph.mean_phase_vector` | mean PLV |
+| Spike–population PPC | `PPC.ppc_population` | `sig.butter` + `sig.hilbert` for the phase, Spynal `spike_field_ppc` | mean PPC |
+| Spike–spike PPC_ij | `PPC.ppc_pairs` | `sig.butter` + `sig.hilbert`, three Spynal `spike_field_ppc` converted exactly | mean PPC_ij |
 | LFP proxy, filtered spikes | `LFP.phenomenological_lfp` | `st.instantaneous_rate` with a causal `ExponentialKernel`, default cutoff | Var(L) relative to Poisson |
 | LFP proxy, synaptic currents | `LFP.lfp_proxy` | none | events delivered / events sent |
 | LFP proxy, smoothed rate | `LFP.lfp_rate_proxy` | `st.instantaneous_rate` (Gaussian), defaults | as the kernel rate |
@@ -327,23 +327,18 @@ nothing. Relative to the PPC values, which are near 0 in case A, this is
 
 ## Not covered
 
-- **The `*_monitor` wrappers of the pairwise measures** draw random
-  pairs, so the validation calls the `*_pair` functions on fixed pairs.
-  The wrappers only select and sort spikes before calling the same
-  functions.
-- **`van_rossum_pair` with a finite `t_end`**, as `van_rossum_monitor`
-  uses: Elephant integrates to infinity, so only `t_end=np.inf` is
-  compared. The finite version differs by the exact tail term described
-  in its docstring.
-- **The exponential-synapse branch of `LFP.synaptic_currents`:**
-  `run_brunel` only uses delta synapses.
-- **`kuramoto_order_monitor`** only averages the ρ(t) of
-  `kuramoto_profile_monitor`, as the matrix does.
-- **The functions taking the `run_brunel` dict** (`firing_rate`,
-  `isi_cv`, `plv`, `ppc`, `ppc_pairs`, `kuramoto_order`, …). They only
-  split E and I, build the network rate or draw random pairs, before
-  calling the functions validated here. `LFP` is the exception: its dict
-  functions are validated directly.
+- **The `*_pairs` functions of the pairwise measures** (`sttc_pairs`,
+  `pearson_pairs`, …) draw random pairs, so the validation calls the
+  two-train functions on fixed pairs. The `*_pairs` functions only select
+  and sort spikes before calling the same functions.
+- **`van_rossum` with a finite `t_end`**, as `van_rossum_pairs` uses:
+  Elephant integrates to infinity, so only `t_end=np.inf` is compared.
+  The finite version differs by the exact tail term described in its
+  docstring.
+- **`kuramoto_order`** only averages the ρ(t) of `kuramoto_profile`, as
+  the matrix does.
+- **`network/brian_data.py`**, which only converts the Brian 2 output of
+  `run_brunel` to the arrays the measures take.
 
 ## Files
 
