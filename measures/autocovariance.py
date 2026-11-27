@@ -1,6 +1,3 @@
-# Returns the autocovariance function of a continuous signal and the
-# oscillation period read from it
-
 """
 Autocovariance and oscillation period - user guide
 ==================================================
@@ -8,10 +5,14 @@ Autocovariance and oscillation period - user guide
 Metric
     Temporal structure of a continuous signal y(t) (mean removed):
         C_yy(tau) = 1/T int_0^(T - tau) y(t) y(t + tau) dt
-    C(0) is the variance. A rhythm shows up as a sequence of peaks; the lag
-    of the first peak after tau = 0 is the duration of one cycle, and its
-    height C(period) / C(0) says how strongly the signal repeats itself.
-    The Fourier transform of C_yy is the periodogram (Wiener-Khinchin).
+    C(0) is the variance. A rhythm shows up as a sequence of peaks: the lag
+    of the first peak after tau = 0 is one cycle, and its height
+    C(period) / C(0) says how strongly the signal repeats itself. The
+    Fourier transform of C_yy is the periodogram (Wiener-Khinchin).
+
+Computation
+    By FFT: C is the inverse transform of |Y(f)|^2, with the signal
+    zero-padded so that the products do not wrap around.
 
 Functions
     autocovariance(signal, dt, max_lag, normalize=False)
@@ -36,24 +37,15 @@ import numpy as np
 
 
 def autocovariance(signal, dt, max_lag, normalize=False):
-    """Autocovariance C_yy(tau) of a signal sampled every dt, for lags
-    0 <= tau <= max_lag (seconds):
+    """C_yy(tau) of a signal sampled every dt, for 0 <= tau <= max_lag (s),
+    with y the signal minus its mean and T its duration; in samples,
+    C(m dt) = 1/n sum_{k=0}^{n-1-m} y_k y_{k+m}. Dividing by T (not by the
+    overlap T - tau) keeps the Fourier transform of C equal to the
+    periodogram. C(-tau) = C(tau), so only tau >= 0 is returned.
 
-        C_yy(tau) = 1/T int_0^(T - tau) y(t) y(t + tau) dt,
+    normalize : return C(tau) / C(0), the autocorrelation, in [-1, 1]
 
-    where y is the signal minus its mean and T its duration; in discrete
-    form C(m dt) = 1/n sum_{k=0}^{n-1-m} y_k y_{k+m}. This is the
-    finite-T estimate of E[y(t) y(t + tau)]: dividing by T (not by the
-    overlap T - tau) keeps it a valid autocovariance whose Fourier
-    transform is the periodogram (Wiener-Khinchin), at the cost of a
-    factor (1 - tau/T) that matters only for lags comparable to T.
-    C(0) is the variance of the signal, and C(-tau) = C(tau), so only
-    tau >= 0 is returned.
-
-    normalize : if True, return C(tau) / C(0), the autocorrelation
-                coefficient, between -1 and 1
-
-    Returns (lags, C), lags in seconds and C in (units of signal)^2.
+    Returns (lags, C), lags in seconds, C in (units of signal)^2.
     """
     y = np.asarray(signal, dtype=float)
     y = y - y.mean()
@@ -61,9 +53,7 @@ def autocovariance(signal, dt, max_lag, normalize=False):
     n_lags = int(round(max_lag / dt))
     if not 0 <= n_lags < n:
         raise ValueError("max_lag must be shorter than the signal")
-    # FFT of the zero-padded signal, long enough that the products do not
-    # wrap around for any lag
-    n_fft = 2 ** int(np.ceil(np.log2(2 * n - 1)))
+    n_fft = 2 ** int(np.ceil(np.log2(2 * n - 1)))   # no wrap-around
     Y = np.fft.rfft(y, n_fft)
     C = np.fft.irfft(np.abs(Y) ** 2, n_fft)[:n_lags + 1] / n
     if normalize:
@@ -72,26 +62,18 @@ def autocovariance(signal, dt, max_lag, normalize=False):
 
 
 def oscillation_period(lags, C, min_height=0.0):
-    """Duration of one oscillation cycle: the lag of the first peak of the
-    autocovariance after tau = 0, and the height of that peak.
+    """Duration of one cycle: the lag of the first peak of C after tau = 0,
+    and its height C(period) / C(0), in [0, 1].
 
-    lags, C    : as returned by autocovariance
-    min_height : smallest accepted peak height, as a fraction of C(0)
-
-    The peak is the maximum of the first positive lobe of C after its
-    first zero crossing (the first stretch where C > 0 again), and must be
-    higher than min_height * C(0): this skips the decay of the zero-lag
-    peak and the small ripples that noise adds on the flanks of the peak.
-
-    Returns (period, height), period in seconds and height = C(period) /
-    C(0), between 0 and 1: how strongly the signal repeats itself one
-    cycle later (rhythmicity). Returns (NaN, NaN) if there is no such peak
-    up to the largest lag (no oscillation, or max_lag shorter than one
-    cycle). A signal without any oscillation still shows small positive
-    ripples after the zero crossing, with heights of a few percent for
-    recordings of a few seconds, so a low height means "no clear rhythm":
-    check C itself (a real oscillation shows a sequence of peaks at
-    multiples of the period) or set min_height.
+    The peak is the maximum of the first positive lobe of C after its first
+    zero crossing; it must be higher than min_height C(0). This skips the
+    decay of the peak at tau = 0 and the ripples noise adds on its flanks.
+    Returns (NaN, NaN) if there is no such peak up to the largest lag (no
+    oscillation, or max_lag shorter than one cycle). A signal without any
+    oscillation still has positive ripples after the zero crossing, of a
+    few percent for recordings of a few seconds, so a low height means no
+    clear rhythm: check C for a sequence of peaks at multiples of the
+    period, or set min_height.
     """
     lags = np.asarray(lags)
     C = np.asarray(C)

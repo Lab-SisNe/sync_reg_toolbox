@@ -15,8 +15,8 @@ run `help(measures.<module>)`.
 ## Setup
 
 The code needs Python 3.12 with Brian 2, NumPy, SciPy and Matplotlib. A C++
-compiler is optional but makes Brian 2 much faster (without one it falls
-back to slower NumPy code generation).
+compiler is optional: without one, Brian 2 generates NumPy code instead of
+C++.
 
 With [micromamba](https://mamba.readthedocs.io) (no root access needed),
 from the repository root:
@@ -63,9 +63,10 @@ network/brian_data.py       Brian 2 output of run_brunel as plain arrays, the in
                             the measures
 measures/                   one module per measure (or family of measures), each with a
                             user guide; plain NumPy, no Brian 2
+helpers/                    code shared by the measures: spike times on the simulation
+                            grid (time_grid.py), populations of spike trains
+                            (trains.py) and signal processing (signals.py)
 pyproject.toml              package metadata for pip install -e .
-time_grid.py                helpers for spike times on the simulation grid (windows and
-                            bins in whole steps), used by measures/
 validation/                 one pipeline comparing every measure with Elephant,
                             PySpike and other references, and with theory
                             (validation matrix); see validation/README.md
@@ -128,16 +129,13 @@ delay D, inhibition g, and external Poisson drive eta = nu_ext / nu_thr.
   connected one-to-one. A `PoissonGroup` cannot be used: it emits at most
   one spike per time step, and C_E·ν_ext·dt = η, so for η ≥ 1 it would fire
   at every step (a regular 10 kHz drive). Each source draws instead a
-  Poisson number n of spikes per step, and its target jumps by nJ
-  (validated by `figures/fig_external_input.py`).
-- `REGIMES` holds (g, η, D) of the four anchor regimes of the manuscript,
-  all with D = 2 ms: `'SR'` (1.6, 1.4), `'AR'` (4.0, 3.4), `'AI'`
-  (6.0, 1.8) and `'SI'` (6.8, 3.6). Each is the run of the D = 2 ms grid
-  farthest from the borders of its region on the maps of
-  `figures/grid_gradient.py` (below). The earlier NEST network (fixed
-  in-degree, inputs not blocked while refractory) had (1.6, 1.8),
-  (4.0, 3.4), (6.4, 2.0) and (6.8, 3.4); all four fall in the same regime
-  on the grid of this one.
+  Poisson number n of spikes per step, and its target jumps by nJ.
+- `REGIMES` holds (g, η, D) of the four anchor regimes, all with
+  D = 2 ms: `'SR'` (3.1, 0.8), `'AR'` (2.9, 2.5), `'AI'` (6.0, 1.8) and
+  `'SI'` (6.8, 3.6), each well inside its region of the regime map of
+  `figures/grid_gradient.py` (below). AI and SI are the runs of the
+  D = 2 ms grid farthest from the borders of their regions; SR and AR were
+  chosen by simulating points inside their regions.
 
 It returns a dict with the spike monitors (`spE`, `spI`), population-rate
 monitors (`rateE`, `rateI`), synapses (`S_E`, `S_I`), and the parameters.
@@ -160,7 +158,6 @@ in s, `v_E` and `v_I` in mV, one row per recorded cell).
 phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8 and
 η = 0.2, 0.4, …, 4. All 400 runs use the same synapses and initial
 potentials (seed 12345) and otherwise the defaults (2 s, N = 12500).
-A run takes 30 s (AI) to 100 s (SR, ~10⁷ spikes) and about 1.5 GB;
 `--jobs` runs several at a time:
 
 ```bash
@@ -168,15 +165,14 @@ micromamba run -p ./.micromamba python network/grid.py --jobs 4
 ```
 
 `--delay 2` runs the same grid with D = 2 ms, the delay of Brunel's
-Fig. 2C, in `data/grid_D2/`; the anchor regimes (`REGIMES`) are found on
-it.
+Fig. 2C, in `data/grid_D2/`; the anchor regimes (`REGIMES`) are chosen on
+its regime map.
 
 Each run goes to its own file, `data/grid/g<g>_eta<eta>.npz`, which
 holds the neuron of each spike in time order (uint16) and the number of
 spikes in each time step (uint16), plus the in-degrees and the shortest ISI
-of the run (checked against the refractory period). That is 2 bytes per
-spike before compression; very regular runs compress to under 1 bit per
-spike. Runs already stored are skipped, so an interrupted grid resumes
+of the run (checked against the refractory period). Runs already stored
+are skipped, so an interrupted grid resumes
 where it stopped. `data/grid/summary.csv` lists the mean E and I rates of
 every run. `load_run` turns a stored run back into the plain data of
 `brunel_data` (without the synapses), so the measures work on it:
@@ -188,14 +184,14 @@ data = regime_run('AI')   # an anchor regime: its stored run of the D = 2 ms gri
 ```
 
 `regime_run(name)` returns the run of an anchor regime in the same form:
-the stored grid run when it is there, else the same simulation again
-(same seed, same spikes).
+the stored grid run when there is one (AI and SI), else the same
+simulation again (same seed, same spikes).
 
 `figures/grid_regimes.py` computes the measures of every run of a grid:
 CV2 and L_V for regularity, and the PLV of each neuron to the network
 rhythm (corrected for chance with the pairwise phase consistency) and the
-spectral entropy of the network rate for synchrony. They are computed once,
-in about 3 minutes, and cached in `metrics.csv` in the grid's folder
+spectral entropy of the network rate for synchrony. They are computed once
+and cached in `metrics.csv` in the grid's folder
 (`--grid data/grid_D2` for D = 2 ms).
 
 ### Regimes from the maps, and the anchor regimes
@@ -211,8 +207,10 @@ split in two groups at the widest gap between their medians of the two
 maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
 weak border inside one regime, e.g. between two SR pieces, does not create
 a new region). In each region, the run farthest from every border is
-its most representative example; on the D = 2 ms grid these are the four
-anchor regimes (`REGIMES`), marked on the map. Panels E and F show how
+its most representative example; on the D = 2 ms grid these are the AI
+and SI anchor regimes, and SR and AR were chosen by simulating points
+inside their regions. All four (`REGIMES`) are marked on the map. Panels
+E and F show how
 fast the maps of each axis change, and G the regimes. The script prints
 the borders and the runs farthest from them. It reads the cached `metrics.csv`; `--sigma` changes the
 smoothing.
@@ -225,8 +223,7 @@ micromamba run -p ./.micromamba python figures/grid_gradient.py --grid data/grid
 
 Every script in `figures/` writes its figure as PDF and PNG to
 `figures/output/`.
-The figures of the four regimes use the anchor regimes, each from its run
-of the D = 2 ms grid (`regime_run`):
+The figures of the four regimes use the anchor regimes (`regime_run`):
 
 | Script | Figure |
 |---|---|
@@ -273,11 +270,12 @@ Every function that selects spikes in [t_start, t_end) or bins spike
 times also takes an optional `dt`, the step of the grid: `FR`, `ISI_hist`,
 `ISI_CV`, `CV2`, `LV`, `FF`, `cross_correlation`, `pearson`, `STTC`,
 `victor_purpura`, `van_rossum`, `spike_distances` and `pop_rate`. Given
-`dt`, they compare times in whole steps (helpers in `time_grid.py`), which
+`dt`, they compare times in whole steps (`helpers/time_grid.py`), which
 is exact. Without it, they compare floats (with the margins above). For
 dt = 0.1 ms both give the same results on grid data. With other steps, or
 edges computed by arithmetic, a spike exactly on a window edge can fall on
-the wrong side of a float comparison (see `time_grid.py`); `dt` avoids it.
+the wrong side of a float comparison (see `helpers/time_grid.py`); `dt`
+avoids it.
 `pop_rate_kernel`, `synchrony_index`, `PLV` and `LFP` place spikes on the
 samples of the signals they compute, so they work in steps already.
 `kuramoto` uses every spike, inside the window or not (a phase needs a
@@ -294,14 +292,14 @@ spike times.
 
 | Level | Measure | Module | Main functions |
 |---|---|---|---|
-| (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate_population`, `mean_firing_rate` |
+| (i) single neuron | Firing rate (per neuron and mean) | `FR.py` | `firing_rate`, `firing_rate_population`, `mean_firing_rate` |
 | | ISI distribution (per neuron or pooled) | `ISI_hist.py` | `isis`, `pooled_isis`, `isi_histogram` |
-| | CV of interspike intervals | `ISI_CV.py` | `isi_cv_population` |
-| | Local coefficient of variation CV₂ | `CV2.py` | `cv2_population` |
-| | Local variation L_V | `LV.py` | `lv_population` |
-| | Fano factor of spike counts F(w) | `FF.py` | `fano_factor_population` |
+| | CV of interspike intervals | `ISI_CV.py` | `isi_cv`, `isi_cv_population` |
+| | Local coefficient of variation CV₂ | `CV2.py` | `cv2`, `cv2_population` |
+| | Local variation L_V | `LV.py` | `lv`, `lv_population` |
+| | Fano factor of spike counts F(w) | `FF.py` | `fano_factor`, `fano_factor_population` |
 | (ii) pairwise | Cross-correlogram R_ij(τ) | `cross_correlation.py` | `cross_correlogram`, `cross_correlogram_pairs` |
-| | Binned Pearson correlation | `pearson.py` | `binned_counts`, `pearson`, `pearson_pairs` |
+| | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_pairs` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_pairs` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_pairs` |
 | | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs` |
@@ -310,13 +308,13 @@ spike times.
 | (iv) population / cross-level | Binned population rate | `pop_rate.py` | `binned_rate` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate` |
 | | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_signals`, `synchrony_index_voltage` |
-| | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_profile`, `spike_phase` |
+| | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_profile`, `neuron_phase` |
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
 | | Spike-to-population PLV | `PLV.py` | `plv_population` |
-| | Spike-to-population pairwise phase consistency (PPC, own spikes left out of r(t)) | `PPC.py` | `ppc_population`, `spike_phases_population`, `ppc_pairs` |
+| | Spike-to-population pairwise phase consistency (PPC, own spikes left out of r(t)) | `PPC.py` | `ppc_population`, `ppc_population_exact`, `spike_phases_population`, `ppc_pairs` |
 | (v) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
@@ -337,8 +335,8 @@ synchrony index χ and the synaptic-current LFP proxy have no reference
 implementation.
 
 It writes the validation matrix, a figure of example curves (PSD, spike
-phases, coherence) and a CSV to `validation/output/`, in
-3 to 5 minutes. It needs Elephant, PySpike, specparam, statsmodels,
+phases, coherence) and a CSV to `validation/output/`. It needs Elephant,
+PySpike, specparam, statsmodels,
 antropy, neurolib and Spynal (the last two installed with `--no-deps`,
 see `validation/README.md`), which explains the method and lists the
 differences found.

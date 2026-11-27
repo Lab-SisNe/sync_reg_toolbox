@@ -2,14 +2,13 @@ from brian2 import *
 import numpy as np
 
 
-# (g, eta, D) of the four anchor regimes of the manuscript, all with
-# D = 2 ms: synchronous regular, asynchronous regular, asynchronous
-# irregular and synchronous irregular. Each is the run of a (g, eta) grid
-# of D = 2 ms farthest from every border of its region on the maps of
-# figures/grid_gradient.py (the lines where CV2 and L_V, or PLV and
-# spectral entropy, change fastest), which prints this selection, on the
-# grid of this network (network/grid.py --delay 2, data/grid_D2). SI: g =
-# 6.4, 6.8 and 7.2 at eta = 3.6 tie, the middle one is taken.
+# (g, eta, D) of the four anchor regimes, all with D = 2 ms: synchronous
+# regular, asynchronous regular, asynchronous irregular and synchronous
+# irregular, each well inside its region of the regime map of the
+# D = 2 ms grid (figures/grid_gradient.py). AI and SI are the runs of the
+# grid farthest from the borders of their regions (for SI, g = 6.4, 6.8
+# and 7.2 at eta = 3.6 are equally far; the middle one is taken); SR and AR
+# were chosen by simulating points inside their regions.
 REGIMES = {'SR': dict(g=3.1, eta=0.8, D=2.0*ms),
            'AR': dict(g=2.9, eta=2.5, D=2.0*ms),
            'AI': dict(g=6.0, eta=1.8, D=2.0*ms),
@@ -24,8 +23,7 @@ def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
     Source k is network neuron offset + k; targets are network neurons
     0 .. n_post-1. Each target ranks the sources by a uniform random key and
     takes the C smallest; its own key is set above all others. The pairs
-    are returned sorted by source, so that the synapses of each source are
-    contiguous in memory (spike propagation is several times faster).
+    are returned sorted by source.
     """
     if C > n_pre - 1:
         raise ValueError("the in-degree C must be smaller than the source "
@@ -66,41 +64,34 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
 
     Refractory period: v is clamped at V_r and every input arriving during
     it, recurrent or external, is lost (on_pre multiplies the jump by
-    not_refractory_post). The threshold is not tested while refractory.
-    Brian keeps a neuron refractory while timestep(t - lastspike, dt) <
-    timestep(tau_ref, dt), the half-open interval [0, tau_ref) after the
-    spike. tau_ref = 2.1 ms (= 2 ms + dt) makes it the closed interval
-    [0, 2 ms] of Brunel (2000) and NEST: an input arriving exactly 2 ms
-    after the spike, as with D = 2 ms, is lost. With 2 ms it would be
-    kept, and the SR regime would lock into one volley every D + dt. The
-    shortest ISI is tau_ref/dt = 21 steps.
+    not_refractory_post). Brian keeps a neuron refractory over the
+    half-open interval [0, tau_ref) after a spike, so tau_ref = 2.1 ms
+    (2 ms + dt) gives the closed interval [0, 2 ms] of Brunel (2000) and
+    NEST: an input arriving exactly 2 ms after a spike, as with D = 2 ms,
+    is lost. The shortest ISI is tau_ref/dt = 21 steps.
 
-    External input: one Poisson source per neuron, at rate C_E*nu_ext (the
-    superposition of C_E external afferents at nu_ext), connected one-to-one
-    with weight J. A PoissonGroup emits at most one spike per time step
-    (probability rate*dt), and here rate*dt = eta for the defaults
-    (C_E*nu_thr = 10 kHz, dt = 0.1 ms), so it would fire at every step for
-    eta >= 1: a regular drive of 10 kHz instead of Poisson at C_E*nu_ext.
-    Each source therefore draws a Poisson number n of spikes per step and
-    its target jumps by n*J, as with NEST's poisson_generator.
+    External input: one Poisson source per neuron at rate C_E nu_ext (C_E
+    external afferents at nu_ext), connected one-to-one with weight J. A
+    PoissonGroup emits at most one spike per step, with probability
+    rate dt = eta here (C_E nu_thr = 10 kHz, dt = 0.1 ms), so for eta >= 1
+    it would fire at every step. Each source draws instead a Poisson number
+    n of spikes per step, and its target jumps by n J, as with NEST's
+    poisson_generator.
 
-    record_v : if True, the membrane potential v of the first v_fraction
-               of the E and of the I neurons (at least one of each) is
-               recorded at every time step, and the result has two more
-               entries, vE and vI (StateMonitor, .t and .v of shape
-               (n_recorded, n_steps)), e.g. for
-               measures.synchrony_index.synchrony_index_voltage. The cells
-               are wired at random, so the first ones are a random sample.
+    record_v : record the membrane potential of the first v_fraction of the
+               E and of the I neurons (at least one of each) at every step,
+               as vE and vI (StateMonitor). The cells are wired at random,
+               so the first ones are a random sample.
 
-    The four anchor regimes are obtained with run_brunel(**REGIMES[name]).
+    Returns a dict of Brian monitors, synapses and parameters;
+    network.brian_data.brunel_data turns it into the plain arrays the
+    measures take. run_brunel(**REGIMES[name]) runs an anchor regime.
     """
     if connectivity not in ('bernoulli', 'fixed_indegree'):
         raise ValueError("connectivity must be 'bernoulli' or "
                          "'fixed_indegree'")
 
     seed(n_seed)
-
-    # Reset session
     start_scope()
 
     NE = int(0.8*N)
@@ -138,13 +129,12 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
         pre, post = fixed_indegree(NI, N, CI, NE, rng)
         S_I.connect(i=pre, j=post)
 
-    # Threshold external rate for delta-like voltage jumps.
-    # For the canonical Brunel parameterization, each neuron
-    # receives CE external excitatory afferents of weight J.
+    # external rate that brings the mean potential to threshold, with C_E
+    # external afferents of weight J per neuron (Brunel 2000)
     nu_thr = (V_th - V_L)/(J*CE*tau_m)
     nu_ext = eta*nu_thr
 
-    # n spikes of source k in this time step, drawn before the threshold
+    # n: spikes of external source k in this step, drawn before the threshold
     rate_ext = CE*nu_ext
     P = NeuronGroup(N, 'n : 1', threshold='n > 0')
     P.run_regularly('n = poisson(rate_ext*dt)', when='start')

@@ -6,11 +6,10 @@ procedure to every measure and puts our value next to that of an
 independent implementation and next to its analytical value.
 
 ```bash
-micromamba run -p ./.micromamba python validation/run_validation.py   # 3-5 min
+micromamba run -p ./.micromamba python validation/run_validation.py
 ```
 
-Run it from the repository root; it needs about 4 GB of memory (the
-traces given to neurolib, see below). It writes to `validation/output/`:
+Run it from the repository root. It writes to `validation/output/`:
 
 - `validation_matrix.pdf` and `.png`: the matrix of results, with a
   raster of each case below its name;
@@ -107,7 +106,7 @@ Elephant modules are abbreviated: `st.` = `elephant.statistics`, `corr.` = `elep
 | L_V | `LV.lv_population` | `st.lv` | mean |
 | Fano factor (w = 100 ms) | `FF.fano_factor_population` | `st.fanofactor` × n/(n − 1), windows cut with `time_slice` half a step earlier | mean |
 | Cross-correlogram | `cross_correlation.cross_correlogram` | `corr.cross_correlation_histogram` | normalized CCG in the 1 ms bin at τ = 0 |
-| Pearson ρ (5 ms) | `pearson.pearson` + `binned_counts` | `corr.correlation_coefficient` | mean |
+| Pearson ρ (5 ms) | `pearson.pearson` + `helpers.trains.binned_counts` | `corr.correlation_coefficient` | mean |
 | STTC (5 ms) | `STTC.sttc` | `corr.spike_time_tiling_coefficient` | mean |
 | Victor–Purpura (q = 100/s) | `victor_purpura.victor_purpura` | `dis.victor_purpura_distance` | d/(n_A + n_B) |
 | van Rossum (τ = 10 ms) | `van_rossum.van_rossum` | `dis.van_rossum_distance` / √2 | d/√n̄ |
@@ -254,13 +253,10 @@ is not centred; Elephant centres kernels on their median by default.
     step k at sample 2k. On the 0.1 ms grid, two spikes of a neuron one
     step apart (one interval in 500 at 20 Hz) would form a flat peak of
     two samples, which `find_peaks` counts once. Its output is read every
-    second sample, at the times k·0.1 ms of ours. The traces
-    (500 × 400 000 samples) take 1.6 GB, and neurolib makes a copy of the
-    same size for the phases;
+    second sample, at the times k·0.1 ms of ours;
   - `distance=None` and `prominence=None`, so that no peak is filtered
     out: with the defaults (10 samples and 5) it would drop spikes closer
-    than 10 samples, and every peak of height 1, i.e. all of them.
-    Computing prominences would also take about a minute per case;
+    than 10 samples, and every peak of height 1, i.e. all of them;
   - the comparison window is [0.5, 19.5) s, where every neuron has fired
     before and fires after. neurolib takes the first and the last sample
     of each trace as spikes: it ramps the phase of a neuron from the start

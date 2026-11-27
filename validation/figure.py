@@ -2,7 +2,8 @@
 The two validation figures.
 
 validation_matrix: one row per measure, one column per case. On top, the
-    name of each case and a raster of 20 of its neurons (200 ms). Below,
+    name of each case and a raster of 20 of its neurons (200 ms, from
+    t = 1 s). Below,
     each cell shows our value (bold), the same number from the reference
     implementation (ref) and the analytical value (theory). The left column
     names the reference implementation.
@@ -28,7 +29,7 @@ from comparisons import (BIN_RATE, N_SINGLE, PLV_BAND, coherence_check,
                          psd_welch, signals)
 from expected import AnyMultiple, welch_segments
 from expected import spike_plv as expected_spike_plv
-from measures.PLV import instantaneous_phase, spike_phases
+from measures.PLV import instantaneous_phase, phase_at_spikes
 
 FONT = 7
 CELL = '#f2f2f2'
@@ -225,8 +226,8 @@ def make_curves_figure(cases, path):
     for key, color, label in shown:
         case = by_key[key]
         _, _, other_half = signals(case)
-        phase = instantaneous_phase(other_half, 1 / BIN_RATE, PLV_BAND)
-        phases = np.concatenate([spike_phases(t, phase, BIN_RATE)
+        phase = instantaneous_phase(other_half, BIN_RATE, PLV_BAND)
+        phases = np.concatenate([phase_at_spikes(t, phase, BIN_RATE)
                                  for t in case.trains[:N_SINGLE]])
         ax.hist(phases, bins=bins, density=True, histtype='step', color=color,
                 lw=0.9, label=label)

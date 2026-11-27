@@ -46,7 +46,7 @@ sttc,Pairwise,antiphase,D,-0.2,-0.2,corr.spike_time_tiling_coefficient,0,-0.2
 sttc,Pairwise,rhythmic,E,-0.00913163,-0.00760961,corr.spike_time_tiling_coefficient,0.187,-0.0116913
 vp,Pairwise,poisson,A,0.738423,0.738423,dis.victor_purpura_distance,2.13e-15,
 vp,Pairwise,identical,B,0,0,dis.victor_purpura_distance,0,0
-vp,Pairwise,jittered,C,0.110768,0.110768,dis.victor_purpura_distance,9.14e-15,
+vp,Pairwise,jittered,C,0.110768,0.110768,dis.victor_purpura_distance,8.44e-15,
 vp,Pairwise,antiphase,D,1,1,dis.victor_purpura_distance,0,1
 vp,Pairwise,rhythmic,E,0.738854,0.738854,dis.victor_purpura_distance,1.43e-15,
 vr,Pairwise,poisson,A,1.00124,1.00124,dis.van_rossum_distance / $\sqrt{2}$,1.86e-15,1

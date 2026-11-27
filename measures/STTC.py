@@ -1,14 +1,11 @@
-# Returns the spike-time tiling coefficient STTC of two spike trains and of
-# random pairs of cells
-
 """
 Spike-time tiling coefficient (STTC) - user guide
 =================================================
 
 Metric
-    Coincidence measure of two spike trains A and B within +-Delta that
-    corrects for the coincidences expected from their firing rates (Cutts
-    and Eglen 2014):
+    Coincidence of two spike trains A and B within +-Delta, corrected for
+    the coincidences expected from their firing rates (Cutts and Eglen
+    2014):
         STTC = 1/2 [ (P_A - T_B) / (1 - P_A T_B) + (P_B - T_A) / (1 - P_B T_A) ]
     P_A: fraction of the spikes of A within Delta of a spike of B;
     T_A: fraction of the recording within Delta of a spike of A.
@@ -24,7 +21,7 @@ Functions
         STTC of two sorted, non-empty trains
     sttc_pairs(trains, delta_t, t_start, t_end, n_pairs=500, seed=None,
                dt=None)
-        STTC of random pairs of spiking neurons of a population
+        STTC of random pairs of neurons of a population
 
 Example
     from measures.STTC import sttc, sttc_pairs
@@ -34,62 +31,47 @@ Example
 
 Notes
     trains is a list of spike-time arrays, one per neuron. Times, delta_t
-    and dt in seconds. A spike counts as coincident when it is at most
-    delta_t away from a spike of the other train, |t_a - t_b| <= delta_t.
-    Unlike binned correlations, STTC does not grow with the firing rates;
-    sweep delta_t, since coordination can appear only at coarser time
-    scales.
+    and dt in seconds. A spike is coincident when it is at most delta_t
+    from a spike of the other train, |t_a - t_b| <= delta_t. Unlike binned
+    correlations, STTC does not grow with the firing rates; sweep delta_t,
+    since coordination can appear only at coarser time scales.
 
-    Simulators record spike times on a grid of step dt (0.1 ms by
-    default in Brian 2). When delta_t is a multiple of dt, many pairs are
-    exactly delta_t apart, and the float difference of their times falls
-    slightly above or below delta_t depending on rounding. Pass dt to
-    compare times as whole steps of dt, which is exact. Without dt, delta_t
-    is widened by ROUNDING_MARGIN = 1 ns, far below any simulation step;
-    on grid data both give the same result.
-
-    Leave dt out for spike times that are not on a grid (continuous
-    times, or jittered or recorded data): with dt, such times raise a
-    ValueError.
+    On a simulation grid of step dt, when delta_t is a multiple of dt many
+    pairs are exactly delta_t apart, and float rounding puts their
+    difference on either side of delta_t. Given dt, times are compared in
+    whole steps, which is exact. Without dt, delta_t is widened by
+    ROUNDING_MARGIN = 1 ns, far below any simulation step; on grid data
+    both give the same result. Leave dt out for times off a grid: with dt
+    they raise a ValueError.
 """
 
 import numpy as np
 
-from time_grid import grid_steps, in_window
+from helpers.time_grid import grid_steps
+from helpers.trains import active_trains, draw_pairs
 
 ROUNDING_MARGIN = 1e-9      # s, added to delta_t when no grid is given
 
 
 def tiling_fraction(ts, delta_t, t_start, t_end):
-    """T_A: fraction of [t_start, t_end) covered by ±delta_t around the
-    (sorted) spikes times. Overlapping tiles are counted once and tiles are
-    clipped at the recording edges.
-    """
-    # maximum theoretical time covered: 2*delta_t per spike
-    covered = 2 * len(ts) * delta_t
-
-    # subtract overlaps between consecutive spikes
+    """T_A: fraction of [t_start, t_end) within +-delta_t of the sorted
+    spike times ts. Overlapping tiles count once, and tiles are cut at the
+    edges of the recording."""
+    covered = 2 * len(ts) * delta_t              # 2 delta_t per spike ...
     diffs = np.diff(ts)
-    covered -= np.sum(2 * delta_t - diffs[diffs < 2 * delta_t])
-
-    # correct for the edges of the recording
-    if ts[0] - t_start < delta_t:
+    covered -= np.sum(2 * delta_t - diffs[diffs < 2 * delta_t])  # ... minus overlaps
+    if ts[0] - t_start < delta_t:                # ... minus what lies outside
         covered -= t_start - (ts[0] - delta_t)
     if t_end - ts[-1] < delta_t:
         covered -= ts[-1] + delta_t - t_end
-
     return covered / (t_end - t_start)
 
 
 def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
-    """P_A: fraction of spikes in ts_a within ±delta_t of any spike in
-    ts_b, |t_a - t_b| <= delta_t.
-
-    With dt, the times must lie on a grid of step dt and are compared in
-    whole steps: |i_a - i_b| <= floor(delta_t / dt). Without dt, the window
-    is delta_t + ROUNDING_MARGIN, so pairs exactly delta_t apart always
-    count (see the module notes).
-    """
+    """P_A: fraction of the spikes in ts_a with a spike of ts_b at most
+    delta_t away. With dt the times are compared in whole steps,
+    |k_a - k_b| <= floor(delta_t / dt); without it the window is
+    delta_t + ROUNDING_MARGIN (see the module notes)."""
     if dt is None:
         a = np.asarray(ts_a, dtype=float)
         b = np.asarray(ts_b, dtype=float)
@@ -105,14 +87,13 @@ def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
 
 
 def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
-    """STTC (eq. 1.16) between two sorted, non-empty spike trains. dt: step
-    of the grid of the spike times, if any (see coincidence_fraction)."""
+    """STTC of two sorted, non-empty spike trains in [t_start, t_end)."""
     P_A = coincidence_fraction(ts_a, ts_b, delta_t, dt)
     P_B = coincidence_fraction(ts_b, ts_a, delta_t, dt)
     T_A = tiling_fraction(ts_a, delta_t, t_start, t_end)
     T_B = tiling_fraction(ts_b, delta_t, t_start, t_end)
-    # the denominators vanish only when P = T = 1, where the numerator
-    # also vanishes; take that term as 0
+    # a denominator vanishes only when P = T = 1, where its numerator
+    # vanishes too: that term is taken as 0
     den_a = 1 - P_A * T_B
     den_b = 1 - P_B * T_A
     term_a = (P_A - T_B) / den_a if den_a != 0 else 0.0
@@ -122,32 +103,12 @@ def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
 
 def sttc_pairs(trains, delta_t, t_start, t_end, n_pairs=500, seed=None,
                dt=None):
-    """STTC (eq. 1.16) of n_pairs random pairs of neurons of a population,
-    according to Cutts and Eglen (2014).
-
-    Pairs of distinct neurons are drawn among those with at least one
-    spike in [t_start, t_end) (seconds); delta_t and dt (the step of the
-    spike-time grid, optional; given, the window and the coincidences are
-    computed in whole steps) are also in seconds. Returns an array with
-    one STTC value per pair (NaN if fewer than two cells spiked).
-    """
+    """STTC of n_pairs random pairs of distinct neurons that spike in
+    [t_start, t_end). NaN if fewer than two neurons spike."""
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
-    # spike trains in the window, of the neurons that spiked in it
-    windowed = []
-    for ts in trains:
-        ts = np.asarray(ts, dtype=float)
-        ts = np.sort(ts[in_window(ts, t_start, t_end, dt)])
-        if len(ts):
-            windowed.append(ts)
-
-    if len(windowed) < 2:
+    trains = active_trains(trains, t_start, t_end, dt)
+    if len(trains) < 2:
         return np.full(n_pairs, np.nan)
-
-    rng = np.random.default_rng(seed)
-    values = np.empty(n_pairs)
-    for k in range(n_pairs):
-        a, b = rng.choice(len(windowed), size=2, replace=False)
-        values[k] = sttc(windowed[a], windowed[b], delta_t, t_start, t_end,
-                         dt)
-    return values
+    return np.array([sttc(trains[a], trains[b], delta_t, t_start, t_end, dt)
+                     for a, b in draw_pairs(len(trains), n_pairs, seed)])

@@ -1,5 +1,3 @@
-# Returns the normalized spectral entropy of a power spectral density
-
 """
 Spectral entropy - user guide
 =============================
@@ -8,13 +6,12 @@ Metric
     Normalized Shannon entropy of a power spectrum over N_f frequency bins,
         p_k = S(f_k) / sum_j S(f_j),    H_S = -sum_k p_k log p_k / log N_f
     between 0 and 1: 1 = flat spectrum (broadband, e.g. asynchronous
-    activity), close to 0 = power concentrated in a narrow peak (rhythmic,
-    synchronous activity).
+    activity), close to 0 = power in a narrow peak (rhythmic, synchronous
+    activity).
 
 Functions
     spectral_entropy(f, psd, f_min=None, f_max=None)
-        H_S of a spectrum (e.g. from PSD.psd), restricted to
-        f_min <= f <= f_max
+        H_S of a spectrum (e.g. from PSD.psd), over f_min <= f <= f_max
 
 Example
     from measures.PSD import psd
@@ -32,17 +29,9 @@ import numpy as np
 
 
 def spectral_entropy(f, psd, f_min=None, f_max=None):
-    """Normalized spectral entropy H_S (eqs. 1.31-1.32) of a PSD.
-
-    f, psd       : frequencies and power, e.g. as returned by PSD.psd
-    f_min, f_max : keep only the bins with f_min <= f <= f_max (Hz);
-                   None means no bound on that side
-
-    The selected N_f bins are normalized to p_k = S(f_k) / sum_j S(f_j)
-    and H_S = -sum_k p_k log(p_k) / log(N_f), with 0 log 0 = 0. H_S is 1
-    for a flat spectrum and 0 when all power sits in a single bin.
-    Returns NaN if the selected bins have zero total power.
-    """
+    """H_S of the bins with f_min <= f <= f_max (Hz; None: no bound), with
+    0 log 0 = 0. 1 for a flat spectrum, 0 when all the power is in one bin;
+    NaN if the bins have no power."""
     f = np.asarray(f)
     psd = np.asarray(psd)
     keep = np.ones(len(f), dtype=bool)

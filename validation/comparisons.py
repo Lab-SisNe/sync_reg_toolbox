@@ -48,7 +48,7 @@ from measures.ISI_hist import isi_histogram as our_isi_histogram
 from measures.kuramoto import kuramoto_profile
 from measures.LFP import lfp_proxy, lfp_rate_proxy, phenomenological_lfp
 from measures.LV import lv_population
-from measures.pearson import binned_counts, pearson as our_pearson
+from measures.pearson import pearson as our_pearson
 from measures.PLV import plv_population, plv_signal_pair
 from measures.pop_rate import binned_rate as our_binned_rate
 from measures.pop_rate_kernel import kernel_rate as our_kernel_rate
@@ -62,6 +62,7 @@ from measures.synchrony_index import (synchrony_index as our_synchrony_index,
                                       synchrony_index_voltage)
 from measures.van_rossum import van_rossum as our_van_rossum
 from measures.victor_purpura import victor_purpura as our_victor_purpura
+from helpers.trains import binned_counts
 from network.brian_data import network_rate
 
 # --- reference implementations --------------------------------------------
@@ -623,7 +624,7 @@ def continuous_plv(case):
     sig.hilbert for the phases, then ph.phase_locking_value, which averages
     over trials: the time samples are passed as the trials."""
     _, first, second_half = signals(case)
-    ours = plv_signal_pair(first, second_half, 1 / BIN_RATE, PLV_BAND)
+    ours = plv_signal_pair(first, second_half, BIN_RATE, PLV_BAND)
     phase_1 = np.angle(elephant_phase(first).magnitude)
     phase_2 = np.angle(elephant_phase(second_half).magnitude)
     ref = ph.phase_locking_value(phase_1, phase_2)[0]

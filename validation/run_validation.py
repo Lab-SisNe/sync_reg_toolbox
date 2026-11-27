@@ -16,9 +16,7 @@ applied.
 
 Writes validation/output/validation_results.csv and two figures,
 validation_matrix and validation_curves (.pdf and .png), and prints a
-summary.
-
-Run from the repository root (3 to 5 minutes, about 4 GB of memory):
+summary. Run from the repository root:
     python validation/run_validation.py
 """
 

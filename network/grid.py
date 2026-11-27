@@ -15,8 +15,6 @@
 #   and the parameters of the run (g, eta, N, NE, dt, simtime, n_seed, ...),
 #   the in-degree of every neuron (indegree_E, indegree_I, uint16) and the
 #   shortest ISI of the run in time steps (min_isi_steps).
-# That is 2 bytes per spike before compression (16 with float times and
-# int64 indices); very regular runs compress to under 1 bit per spike.
 #
 # Runs already stored are skipped, so an interrupted grid is resumed by
 # running the script again. At the end, data/grid/summary.csv lists the
@@ -259,7 +257,7 @@ if __name__ == '__main__':
     parser.add_argument('--delay', type=float, default=1.5,
                         help='synaptic delay D (ms), default 1.5')
     parser.add_argument('--jobs', type=int, default=1,
-                        help='runs in parallel, default 1 (each needs ~1.5 GB)')
+                        help='runs in parallel, default 1')
     parser.add_argument('--out', default=None,
                         help=f'output folder, default {OUT_DIR} for D = 1.5 '
                              f'ms and {OUT_DIR}_D<D> otherwise')

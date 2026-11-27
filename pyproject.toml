@@ -15,5 +15,4 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = ["time_grid"]
-packages = ["measures", "network"]
+packages = ["measures", "network", "helpers"]

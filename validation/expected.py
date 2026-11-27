@@ -108,8 +108,8 @@ def mean_resultant(c, n):
 
 
 def rhythm_mean_arrow(t, n_s=2000, n_x=801, s_max=0.8):
-    """Mean arrow c(t) = E[exp(2 pi i A / (A + B))] of the spike phase
-    (kuramoto.py) of a neuron of the rhythmic case at time t, with A the
+    """Mean arrow c(t) = E[exp(2 pi i A / (A + B))] of the phase
+    (kuramoto.neuron_phase) of a neuron of the rhythmic case at time t, with A the
     time since its last spike and B the time to its next one. For a
     Poisson process A and B are independent, with densities
         p_A(a) = lam(t - a) exp(-Lam(t - a, t)),
