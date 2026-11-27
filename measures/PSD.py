@@ -6,9 +6,9 @@ Metric
     S_yy(f): how the variance of a continuous signal y(t) (e.g. a
     population rate or an LFP proxy) is distributed over frequencies. The
     raw periodogram |y~(f)|^2 / T is too noisy, so it is averaged:
-    - Welch: periodograms of overlapping, Hann-windowed segments
+    - Welch (1967): periodograms of overlapping, Hann-windowed segments
       (resolution 1 / segment length);
-    - multitaper (Thomson): the whole signal multiplied by K orthogonal
+    - multitaper (Thomson 1982): the whole signal multiplied by K orthogonal
       Slepian tapers (resolution +-W, K = 2TW - 1).
     f_peak, the dominant oscillation frequency, is the frequency of the
     largest spectral peak in a chosen range.

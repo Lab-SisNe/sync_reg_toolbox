@@ -3,8 +3,8 @@ Cross-correlogram - user guide
 ==============================
 
 Metric
-    Cross-correlation function of two spike trains x_i, x_j (sums of Dirac
-    deltas):
+    Cross-correlation function (Perkel, Gerstein and Moore 1967) of two
+    spike trains x_i, x_j (sums of Dirac deltas):
         R_ij(tau) = 1/T int_0^T x_i(t) x_j(t + tau) dt
     the number of spike pairs separated by t_j - t_i = tau, per unit time
     (Hz^2). A peak at tau = 0 means near-coincident spikes, a peak at

@@ -14,7 +14,9 @@ Metric
     and an estimate can be slightly negative.
 
     Spike-spike version, between neurons i and j: the mean cosine over all
-    M_i M_j pairs of one spike of i and one of j,
+    M_i M_j pairs of one spike of i and one of j, which is the estimator
+    PPC_1 of Vinck et al. (2012, J Comput Neurosci 33:53) with the two
+    neurons in place of two trials,
         PPC_ij = Re(S_i conj(S_j)) / (M_i M_j),   S_i = sum_k exp(i theta_ik).
     Its expected value is PLV_i PLV_j cos(phi_i - phi_j), with phi the
     preferred phases: high when both neurons lock at the same phase,

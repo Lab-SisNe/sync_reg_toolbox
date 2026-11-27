@@ -3,7 +3,8 @@ Spectral entropy - user guide
 =============================
 
 Metric
-    Normalized Shannon entropy of a power spectrum over N_f frequency bins,
+    Normalized Shannon entropy of a power spectrum (Inouye et al. 1991)
+    over N_f frequency bins,
         p_k = S(f_k) / sum_j S(f_j),    H_S = -sum_k p_k log p_k / log N_f
     between 0 and 1: 1 = flat spectrum (broadband, e.g. asynchronous
     activity), close to 0 = power in a narrow peak (rhythmic, synchronous

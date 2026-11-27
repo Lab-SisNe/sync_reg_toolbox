@@ -254,7 +254,7 @@ style. Changing a value there changes it in every figure.
 
 | Script | Figure |
 |---|---|
-| `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram of Brunel (2000), Fig. 2C |
+| `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram adapted from Brunel (2000), Fig. 2C |
 | `fig_regimes.py` | the four anchor regimes: raster, rate, ISI histogram and PSD of the excitatory neurons |
 | `fig_isi_measures.py` | distributions of CV, CV₂ and L_V across the excitatory neurons of the four regimes |
 | `fig_correlations.py` | mean Pearson ρ and STTC of pairs of excitatory neurons against the time scale Δ (0.1–20 ms) |
@@ -284,4 +284,4 @@ The grid figures read the measures of `grid_metrics.py` (above).
 
 The source code in this repository is licensed under the MIT License (see [LICENSE](LICENSE)).
 
-Figures, documentation, and other non-code materials in this repository are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated. For details, see https://creativecommons.org/licenses/by/4.0/.
+Figures, documentation, and other non-code materials in this repository are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated. For details, see https://creativecommons.org/licenses/by/4.0/. The phase diagram in panel C of `Fig_network` is adapted from Brunel (2000), Fig. 2C, and is excluded from this license.

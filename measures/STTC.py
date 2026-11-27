@@ -36,6 +36,12 @@ Notes
     correlations, STTC does not grow with the firing rates; sweep delta_t,
     since coordination can appear only at coarser time scales.
 
+    When every spike of A is within delta_t of a spike of B and the tiles
+    of B cover the whole recording (P_A = T_B = 1), the first term is 0/0.
+    It is taken as 1, its value for P_A = 1 and any T_B < 1, as in
+    Elephant. This happens when B fires at intervals shorter than 2 delta_t
+    throughout the recording.
+
     Spike times on a simulation grid of step dt (pass dt): time is then
     counted in steps. A spike is coincident with the spikes within
     K = floor(delta_t / dt) steps of it, so its tile in T covers those
@@ -59,7 +65,8 @@ def tiling_fraction(ts, delta_t, t_start, t_end, dt=None):
     """T_A: fraction of [t_start, t_end) within +-delta_t of the sorted
     spike times ts. Overlapping tiles count once, and tiles are cut at the
     edges of the recording. With dt, in steps: each tile covers the 2K + 1
-    steps k_s - K .. k_s + K, K = floor(delta_t / dt)."""
+    steps k_s - K .. k_s + K, K = floor(delta_t / dt). Computed as in the
+    reference code of Cutts and Eglen (2014)."""
     if dt is None:
         covered = 2 * len(ts) * delta_t          # 2 delta_t per spike ...
         diffs = np.diff(ts)
@@ -107,12 +114,12 @@ def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
     P_B = coincidence_fraction(ts_b, ts_a, delta_t, dt)
     T_A = tiling_fraction(ts_a, delta_t, t_start, t_end, dt)
     T_B = tiling_fraction(ts_b, delta_t, t_start, t_end, dt)
-    # a denominator vanishes only when P = T = 1, where its numerator
-    # vanishes too: that term is taken as 0
+    # a denominator vanishes only when P = T = 1, where the term is 0/0:
+    # it is taken as 1 (see the module notes)
     den_a = 1 - P_A * T_B
     den_b = 1 - P_B * T_A
-    term_a = (P_A - T_B) / den_a if den_a != 0 else 0.0
-    term_b = (P_B - T_A) / den_b if den_b != 0 else 0.0
+    term_a = (P_A - T_B) / den_a if den_a != 0 else 1.0
+    term_b = (P_B - T_A) / den_b if den_b != 0 else 1.0
     return 0.5 * (term_a + term_b)
 
 

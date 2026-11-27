@@ -10,7 +10,8 @@ Metric
     - Spike-to-population PLV of neuron i, with phi_pop the phase of a
       population signal at its M_i spike times:
           PLV_i = | 1/M_i sum_k exp(i phi_pop(t_ik)) |
-    - PLV of two continuous signals x, y (amplitudes ignored):
+    - PLV of two continuous signals x, y (Lachaux et al. 1999), amplitudes
+      ignored:
           PLV = | <exp(i (phi_x(t) - phi_y(t)))>_t |
 
 Functions

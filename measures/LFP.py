@@ -10,8 +10,8 @@ Metric
       causal exponential kernels of unit area,
           k_X(t) = exp(-t/tau_X) Theta(t) / tau_X,   S_X = s_X * k_X,
           L(t) = w_E S_E(t) + w_I S_I(t);
-    - synaptic currents: the E and I synaptic currents received by a random
-      sample of N_s neurons,
+    - synaptic currents, after Mazzoni et al. (2008, 2015): the E and I
+      synaptic currents received by a random sample of N_s neurons,
           L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)],
       rebuilt exactly from the spikes and the connectivity of a network
       with delta synapses (pulses of J and -gJ after a delay), in mV/ms,
@@ -50,9 +50,11 @@ Notes
     is a pair of index arrays (pre, post), one entry per synapse: pre
     indexes trains_E (trains_I), post the network's neurons. Times in
     seconds, J in mV. All proxies are sampled every dt from t = 0, as
-    PLV.plv_population expects. Report tau_X, w_X and N_s. For the current
-    proxy, w_E = w_I = 1 gives the net input E - |I|, and w_I = -1 gives
-    |E| + |I|; external input is not included. A proxy built from the
+    PLV.plv_population expects. The default tau_X and w_X are illustrative,
+    not calibrated to biophysics: report the values used, and N_s. For the
+    current proxy, w_E = w_I = 1 gives the net input E - |I|, and w_I = -1
+    gives |E| + |I|, the proxy of Mazzoni et al. (2008); external input is
+    not included. A proxy built from the
     population rate is coherent with that rate by construction.
 """
 

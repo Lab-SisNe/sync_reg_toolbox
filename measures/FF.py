@@ -4,7 +4,7 @@ Fano factor of spike counts (F) - user guide
 
 Metric
     Variability of a neuron's spike count n(k) in consecutive windows k of
-    width w:
+    width w (Fano 1947):
         F(w) = Var_k[n(k)] / E_k[n(k)]
     with the sample variance (n - 1 normalization) over the windows.
     1 = Poisson (at any w), < 1 = more regular, > 1 = bursty or

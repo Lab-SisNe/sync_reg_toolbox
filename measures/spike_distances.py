@@ -39,7 +39,8 @@ Example
 Notes
     trains is a list of spike-time arrays, one per neuron. Times in
     seconds; spikes must lie in [t_start, t_end]. Values agree with
-    PySpike 0.9, including its treatment of the edges (auxiliary_spikes).
+    PySpike 0.9 (Mulansky and Kreuz 2016), whose treatment of the edges
+    this module follows (auxiliary_spikes).
     Two trains with the same rate but shifted spikes have D_I = 0 and
     D_S > 0: the two distances are complementary. dt (optional, in the
     *_pairs functions) is the step of the grid the spike times lie on;

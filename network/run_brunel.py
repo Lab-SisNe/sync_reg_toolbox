@@ -46,7 +46,10 @@ def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
 def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False,
                v_fraction=0.02, connectivity='bernoulli'):
-    """Brunel (2000) network of LIF neurons with delta synapses.
+    """Brunel (2000) network of LIF neurons with delta synapses. The
+    construction follows the example Brunel_2000.py of Brian 2
+    (examples/frompapers) and neurodynex3.brunel_model of the Neuronal
+    Dynamics exercises.
 
     Each input spike makes v jump by J (excitatory) or -g*J (inhibitory)
     after the delay D.

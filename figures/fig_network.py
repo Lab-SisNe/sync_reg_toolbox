@@ -3,7 +3,8 @@
 #      and -gJ, connection probability epsilon, delay D
 #   B  what J, -gJ and D mean: the membrane-potential jump caused by one
 #      excitatory or inhibitory spike after the delay D
-#   C  the (g, eta) plane with the phase diagram of Brunel (2000), Fig. 2C
+#   C  the (g, eta) plane with the phase diagram adapted from Brunel (2000),
+#      Fig. 2C
 #      (D = 2 ms): regions of the SR, AR, AI and SI regimes, with colors
 #      blending gradually across the borders between them
 #
