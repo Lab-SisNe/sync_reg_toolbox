@@ -262,7 +262,7 @@ style. Changing a value there changes it in every figure.
 | `fig_lfp_proxy.py` | from spikes to a continuous signal in SI: raster, filtered E and I activity, LFP proxy and their PSDs |
 | `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ |
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
-| `fig_ppc.py` | spike-to-population phase locking in SR, AI and SI: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV |
+| `fig_ppc.py` | spike-to-population phase locking in SR, AI and SI: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, spike-spike PPC_ij of pairs against sqrt(PPC_i PPC_j) |
 | `fig_ppc_pairs.py` | spike-spike PPC_ij between pairs of neurons in SR, AI and SI: its distribution, against sqrt(PPC_i PPC_j), and the neurons' preferred phases |
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI, for the E or the I neurons |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI, for the E or the I neurons |
