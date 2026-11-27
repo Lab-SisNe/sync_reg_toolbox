@@ -15,8 +15,8 @@ with the option that matches our definition (e.g. ddof=1), or its output is
 converted exactly, and the docstring says so. The LFP proxies and the
 spike-population PLV are the exception: there Elephant keeps its defaults
 (apart from a causal, non-centred kernel for the filtered-spikes proxy), and
-the remaining differences are shown. Our functions are called as they are
-(see README.md for the differences).
+the remaining differences are shown. Our functions are called as they
+are.
 
 At the end, CHECKS lists all of them with the number shown in the matrix
 (the summary).
