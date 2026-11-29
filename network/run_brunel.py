@@ -5,12 +5,16 @@ import numpy as np
 # (g, eta, D) of the four anchor regimes, all with D = 2 ms: synchronous
 # regular, asynchronous regular, asynchronous irregular and synchronous
 # irregular, each well inside its region of the regime map of the
-# D = 2 ms grid (figures/grid_gradient.py). AI and SI are the runs of the
-# grid farthest from the borders of their regions (for SI, g = 6.4, 6.8
-# and 7.2 at eta = 3.6 are equally far; the middle one is taken); SR and AR
-# were chosen by simulating points inside their regions.
-REGIMES = {'SR': dict(g=3.1, eta=0.8, D=2.0*ms),
-           'AR': dict(g=2.9, eta=2.5, D=2.0*ms),
+# D = 2 ms grid (figures/fig_grid_regimes.py), and all four runs of that
+# grid. AI and AR are the runs farthest from the borders of their regions,
+# and SI one of the two farthest (g = 6.8 and 7.2 at eta = 3.6 on the
+# PLV map; 6.8 is kept). The runs farthest from the borders of the SR
+# region (g <= 2.4) are deterministic: every neuron fires at the same few
+# exact ISIs and the rate has a line spectrum. SR is the run farthest from
+# the borders among those with noisy volleys (g = 3.2, eta = 0.8 .. 1.6:
+# each neuron in about every second volley of the ~476 Hz rhythm).
+REGIMES = {'SR': dict(g=3.2, eta=1.0, D=2.0*ms),
+           'AR': dict(g=4.0, eta=3.4, D=2.0*ms),
            'AI': dict(g=6.0, eta=1.8, D=2.0*ms),
            'SI': dict(g=6.8, eta=3.6, D=2.0*ms)}
 
@@ -43,9 +47,10 @@ def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
 
 
 
-def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
+def run_brunel(g=5.0, eta=2.0, simtime=5.5*second, N=12500, epsilon=0.1,
                J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False,
-               v_fraction=0.02, connectivity='bernoulli'):
+               v_fraction=0.02, v_populations=('E', 'I'),
+               connectivity='bernoulli'):
     """Brunel (2000) network of LIF neurons with delta synapses. The
     construction follows the example Brunel_2000.py of Brian 2
     (examples/frompapers) and neurodynex3.brunel_model of the Neuronal
@@ -82,9 +87,13 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     poisson_generator.
 
     record_v : record the membrane potential of the first v_fraction of the
-               E and of the I neurons (at least one of each) at every step,
-               as vE and vI (StateMonitor). The cells are wired at random,
-               so the first ones are a random sample.
+               neurons of each population in v_populations ('E', 'I'; at
+               least one cell each) at the start of every step, as a
+               StateMonitor would, into float32 arrays in mV: v_E, v_I,
+               shape (n_cells, n_steps), and their times t_v (s). float32
+               halves the memory of a StateMonitor (all 10000 E cells for
+               5.5 s: 2.2 GB). The cells are wired at random, so the first
+               ones are a random sample.
 
     Returns a dict of Brian monitors, synapses and parameters;
     network.brian_data.brunel_data turns it into the plain arrays the
@@ -149,11 +158,22 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
     spI = SpikeMonitor(I)
     rateE = PopulationRateMonitor(E)
     rateI = PopulationRateMonitor(I)
+    v_record = {}
     if record_v:
-        nE_v = max(1, int(round(v_fraction*NE)))
-        nI_v = max(1, int(round(v_fraction*NI)))
-        vE = StateMonitor(E, 'v', record=np.arange(nE_v))
-        vI = StateMonitor(I, 'v', record=np.arange(nI_v))
+        n_steps = int(round(float(simtime/defaultclock.dt)))
+        for name in v_populations:
+            group, n_cells = {'E': (E, NE), 'I': (I, NI)}[name]
+            n_v = max(1, int(round(v_fraction*n_cells)))
+            v_record[name] = (group, n_v,
+                              np.empty((n_v, n_steps), dtype=np.float32))
+        step = [0]
+
+        @network_operation(when='start')
+        def record_membrane_potential():
+            k = step[0]
+            for group, n_v, buffer in v_record.values():
+                buffer[:, k] = group.v_[:n_v]*1e3       # V -> mV
+            step[0] = k + 1
 
     run(simtime)
 
@@ -163,5 +183,7 @@ def run_brunel(g=5.0, eta=2.0, simtime=2*second, N=12500, epsilon=0.1,
                   connectivity=connectivity,
                   tau_m=tau_m, tau_ref=tau_ref)
     if record_v:
-        result.update(vE=vE, vI=vI)
+        result['t_v'] = np.arange(n_steps)*float(defaultclock.dt/second)
+        for name, (group, n_v, buffer) in v_record.items():
+            result['v_' + name] = buffer
     return result

@@ -28,10 +28,12 @@ from brian2 import second
 
 from measures.PSD import peak_frequency, psd
 from network.brian_data import brunel_data
+from network.grid import regime_run
 from network.run_brunel import REGIMES, run_brunel
 
 # --- simulation -----------------------------------------------------------------
-SIMTIME = 2.0              # s, duration of every simulation
+SIMTIME = 5.5              # s, duration of every simulation: T_START of
+                           # warm-up, then 5 s analysed
 NETWORK_SEED = 12345       # seed of the network: synapses, initial potentials
                            # and external drive
 ORDER = ('AR', 'AI', 'SI', 'SR')   # order of the regimes in the figures
@@ -39,11 +41,18 @@ ORDER = ('AR', 'AI', 'SI', 'SR')   # order of the regimes in the figures
 GRID_DIR = 'data/grid_D2'  # grid of the grid figures (network/grid.py --delay 2)
 
 # --- analysis ---------------------------------------------------------------
-T_START = 0.2              # s, initial transient left out of every analysis
-SEGMENT = 0.25             # s, Welch segment of every PSD (4 Hz resolution)
+T_START = 0.5              # s, initial transient left out of every analysis
+# Every PSD is that of a rate sampled every dt = 0.1 ms, the simulation step
+# (Nyquist frequency 5 kHz), never of a rate in 1 ms bins (Nyquist 500 Hz,
+# below the ~476 Hz of SR and the ~950 Hz rhythms of g < 3)
+SEGMENT = 0.5              # s, Welch segment of every PSD (2 Hz resolution)
+PSD_F_MAX = 2000           # Hz, upper limit of the frequency axis of the PSDs
 F_PEAK_RANGE = (5, 1000)   # Hz, where the dominant frequency is looked for
 HALF_BAND = 10.0           # Hz, phases are taken in f_peak +- HALF_BAND
-ENTROPY_RANGE = (10, 500)  # Hz, frequency range of the spectral entropy
+ENTROPY_RANGE = (10, 1000) # Hz, frequency range of the spectral entropy, up
+                           # to the top of F_PEAK_RANGE: the fast rhythms of
+                           # the strongly driven runs (~950 Hz at g < 3), to
+                           # which the PLV is measured, count as peaks
 STTC_DELTA = 5e-3          # s, STTC coincidence window and Pearson bin
 DELTA_SWEEP = np.round(np.linspace(0.1, 20, 51), 1) * 1e-3
                            # s, the same when swept (whole simulation steps)
@@ -72,19 +81,18 @@ _runs = {}
 
 
 def simulate(name, **options):
-    """The anchor regime name (network.run_brunel.REGIMES) simulated for
-    SIMTIME with NETWORK_SEED, as the plain data of
-    network.brian_data.brunel_data. options go to run_brunel (e.g.
-    record_v=True; they do not change the spikes). Runs without options are
-    kept for the next call."""
+    """The anchor regime name (network.run_brunel.REGIMES), SIMTIME long
+    with NETWORK_SEED, as the plain data of network.brian_data.brunel_data.
+    Without options, the run stored in data/anchors/<name>.npz
+    (network.grid.regime_run: simulated and stored on the first call, the
+    synapses left out). options go to run_brunel (e.g. record_v=True; they
+    do not change the spikes) and simulate the regime again."""
     if options:
         return brunel_data(run_brunel(**REGIMES[name],
                                       simtime=SIMTIME * second,
                                       n_seed=NETWORK_SEED, **options))
     if name not in _runs:
-        _runs[name] = brunel_data(run_brunel(**REGIMES[name],
-                                             simtime=SIMTIME * second,
-                                             n_seed=NETWORK_SEED))
+        _runs[name] = regime_run(name, SIMTIME, NETWORK_SEED)
     return _runs[name]
 
 

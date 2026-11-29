@@ -57,9 +57,9 @@ def chi2_curve(chi_of_first, n):
 def analyse(name):
     """chi^2 curves of the membrane potentials of all E cells ('V') and of
     the filtered spike trains of the E cells that fire ('S')."""
-    data = simulate(name, record_v=True, v_fraction=1.0)
+    data = simulate(name, record_v=True, v_fraction=1.0, v_populations=('E',))
     dt, t_end = data['dt'], data['t_end']
-    v = data['v_E'][:, data['t_v'] >= T_START]
+    v = data['v_E'][:, int(np.searchsorted(data['t_v'], T_START)):]   # a view
     firing = active_trains(data['trains_E'], T_START, t_end, dt)
     rate = sum(len(ts) for ts in data['trains_E']) / len(data['trains_E']) \
         / t_end

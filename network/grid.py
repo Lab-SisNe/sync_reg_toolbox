@@ -2,10 +2,11 @@
 # covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, ..., 8
 # and eta = 0.2, 0.4, ..., 4 (20 x 20 runs). Every run uses the same network
 # (same seed: same synapses and initial potentials); all other parameters
-# are the defaults of run_brunel (N = 12500, 2 s, dt = 0.1 ms, D = 1.5 ms,
-# J = 0.1 mV).
+# are the defaults of run_brunel (N = 12500, 5.5 s, dt = 0.1 ms, J = 0.1 mV),
+# with D = 2 ms, the delay of Brunel (2000), Fig. 2C, unless --delay says
+# otherwise.
 #
-# The spikes of each run are stored in data/grid/g<g>_eta<eta>.npz
+# The spikes of each run are stored in data/grid_D<D>/g<g>_eta<eta>.npz
 # (np.savez_compressed):
 #   i       neuron of each spike, in time order (uint16; E cells
 #           0 .. NE-1, then I cells NE .. N-1)
@@ -17,22 +18,23 @@
 #   shortest ISI of the run in time steps (min_isi_steps).
 #
 # Runs already stored are skipped, so an interrupted grid is resumed by
-# running the script again. At the end, data/grid/summary.csv lists the
+# running the script again. At the end, data/grid_D<D>/summary.csv lists the
 # mean E and I rates of every run.
 #
 # Run from the repository root:
-#   python network/grid.py                (full grid, D = 1.5 ms)
-#   python network/grid.py --delay 2      (D = 2 ms, in data/grid_D2)
+#   python network/grid.py                (full grid, D = 2 ms, in data/grid_D2)
+#   python network/grid.py --delay 1.5    (D = 1.5 ms, in data/grid_D1.5)
 #   python network/grid.py --jobs 4       (4 runs in parallel)
 #   python network/grid.py --help         (simulation time, seed, ...)
 #
 # load_run returns a stored run as the plain data of
 # network.brian_data.brunel_data, which the functions in measures/ take:
 #   from network.grid import load_run
-#   data = load_run('data/grid/g5.2_eta2.0.npz')
+#   data = load_run('data/grid_D2/g6.0_eta1.8.npz')
 # regime_run(name) is the run of an anchor regime (REGIMES of
-# run_brunel.py), in the same form: the stored grid run, or the same
-# simulation again.
+# run_brunel.py), in the same form. Each anchor is simulated once and
+# stored in data/anchors/<name>.npz (same format); later calls load it.
+#   python network/grid.py --anchors      (only the four anchor regimes)
 
 import argparse
 import csv
@@ -49,38 +51,66 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 G_VALUES = np.round(0.4*np.arange(1, 21), 1)        # 0.4, 0.8, ..., 8.0
 ETA_VALUES = np.round(0.2*np.arange(1, 21), 1)      # 0.2, 0.4, ..., 4.0
-OUT_DIR = 'data/grid'      # for D = 1.5 ms; data/grid_D<D> otherwise
-T_START = 0.2              # s, transient left out of the rates in summary.csv
+OUT_DIR = 'data/grid'      # the grid with delay D goes to data/grid_D<D>
+ANCHOR_DIR = 'data/anchors'   # the runs of the anchor regimes
+T_START = 0.5              # s, transient left out of the rates in summary.csv
+                           # (T_START of figures/settings.py)
 
 
 def grid_dir(D):
     """Folder of the grid with delay D (ms)."""
-    return OUT_DIR if D == 1.5 else f'{OUT_DIR}_D{D:g}'
+    return f'{OUT_DIR}_D{D:g}'
 
 
 def run_path(out_dir, g, eta):
     return os.path.join(out_dir, f'g{g:.1f}_eta{eta:.1f}.npz')
 
 
-def regime_run(name):
-    """The run of an anchor regime (network.run_brunel.REGIMES), as the
-    plain data of network.brian_data.brunel_data: the stored grid run if
-    there is one with the seed and length of run_brunel's defaults (the
-    same simulation), else simulated again."""
-    from network.brian_data import brunel_data
+def anchor_path(name):
+    return os.path.join(ROOT, ANCHOR_DIR, f'{name}.npz')
+
+
+def stored_matches(path, g, eta, D, simtime, n_seed):
+    """Whether the run stored in path has these parameters (D in ms,
+    simtime in s)."""
+    if not os.path.exists(path):
+        return False
+    with np.load(path) as f:
+        return (np.isclose(float(f['g']), g) and np.isclose(float(f['eta']), eta)
+                and np.isclose(float(f['D_ms']), D)
+                and np.isclose(float(f['simtime']), simtime)
+                and int(f['n_seed']) == n_seed)
+
+
+def regime_run(name, simtime=None, n_seed=None):
+    """The run of an anchor regime (network.run_brunel.REGIMES), simtime
+    (s) long with seed n_seed (default: those of run_brunel), as the plain
+    data of network.brian_data.brunel_data (without the synapses). The run
+    is stored in data/anchors/<name>.npz the first time and loaded from
+    there afterwards; a stored run with other parameters is replaced."""
     from network.run_brunel import REGIMES, run_brunel
+    defaults = inspect.signature(run_brunel).parameters
+    if simtime is None:
+        simtime = float(defaults['simtime'].default/second)
+    if n_seed is None:
+        n_seed = defaults['n_seed'].default
     params = REGIMES[name]
-    path = os.path.join(ROOT, run_path(grid_dir(float(params['D']/ms)),
-                                       params['g'], params['eta']))
-    if os.path.exists(path):
-        defaults = inspect.signature(run_brunel).parameters
-        with np.load(path) as f:
-            same = (int(f['n_seed']) == defaults['n_seed'].default
-                    and np.isclose(float(f['simtime']),
-                                   float(defaults['simtime'].default/second)))
-        if same:
-            return load_run(path)
-    return brunel_data(run_brunel(**params))
+    g, eta, D = params['g'], params['eta'], float(params['D']/ms)
+    path = anchor_path(name)
+    if not stored_matches(path, g, eta, D, simtime, n_seed):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        line = run_one((g, eta, simtime, D, n_seed, path))
+        print(f"anchor {name}: {line}", flush=True)
+        if 'FAILED' in line:
+            raise RuntimeError(f"anchor {name}: {line}")
+    return load_run(path)
+
+
+def anchor_one(args):
+    """Simulate and store one anchor regime (for the --anchors pool)."""
+    name, simtime, n_seed = args
+    regime_run(name, simtime, n_seed)
+    return name
 
 
 def min_isi_steps(result, dt):
@@ -117,7 +147,7 @@ def save_run(path, result, simtime, n_seed, wall_time, shortest):
     k = np.round(t/dt).astype(np.int64)
     order = np.lexsort((i, k))                      # by time step, then neuron
     counts = np.bincount(k, minlength=n_steps)
-    tmp = path + '.tmp'
+    tmp = f'{path}.{os.getpid()}.tmp'     # one per process
     with open(tmp, 'wb') as f:
         np.savez_compressed(
             f, i=i[order].astype(np.uint16), counts=counts.astype(np.uint16),
@@ -194,7 +224,7 @@ def run_one(args):
         return f"g = {g:.1f}, eta = {eta:.1f}: FAILED ({error!r})"
 
 
-def run_grid(g_values, eta_values, simtime, out_dir, n_seed, D=1.5, jobs=1):
+def run_grid(g_values, eta_values, simtime, out_dir, n_seed, D=2.0, jobs=1):
     """Simulate every (g, eta) pair not yet stored in out_dir, with delay
     D (ms), jobs runs at a time."""
     os.makedirs(out_dir, exist_ok=True)
@@ -250,26 +280,40 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description='20 x 20 (g, eta) grid of simulations of the Brunel '
                     'network')
-    parser.add_argument('--simtime', type=float, default=2.0,
-                        help='simulated time per run (s), default 2')
+    parser.add_argument('--simtime', type=float, default=5.5,
+                        help='simulated time per run (s), default 5.5')
     parser.add_argument('--seed', type=int, default=12345,
                         help='seed of every run, default 12345')
-    parser.add_argument('--delay', type=float, default=1.5,
-                        help='synaptic delay D (ms), default 1.5')
+    parser.add_argument('--delay', type=float, default=2.0,
+                        help='synaptic delay D (ms), default 2')
     parser.add_argument('--jobs', type=int, default=1,
                         help='runs in parallel, default 1')
     parser.add_argument('--out', default=None,
-                        help=f'output folder, default {OUT_DIR} for D = 1.5 '
-                             f'ms and {OUT_DIR}_D<D> otherwise')
+                        help=f'output folder, default {OUT_DIR}_D<D>')
+    parser.add_argument('--anchors', action='store_true',
+                        help=f'only the anchor regimes (REGIMES), stored in '
+                             f'{ANCHOR_DIR}')
     args = parser.parse_args()
+    if args.anchors:
+        from network.run_brunel import REGIMES
+        todo = [(name, args.simtime, args.seed) for name in REGIMES]
+        with multiprocessing.get_context('spawn').Pool(
+                min(args.jobs, len(todo)), maxtasksperchild=1) as pool:
+            for name in pool.imap_unordered(anchor_one, todo):
+                print(f"anchor {name} stored in {anchor_path(name)}",
+                      flush=True)
+        raise SystemExit
     out = args.out or grid_dir(args.delay)
-    # a resumed grid must not mix delays
+    # a resumed grid must not mix delays or durations
     stored = glob.glob(os.path.join(out, 'g*_eta*.npz'))
     if stored:
         with np.load(stored[0]) as f:
             if not np.isclose(float(f['D_ms']), args.delay):
                 raise SystemExit(f"{out} holds runs with D = "
                                  f"{float(f['D_ms']):g} ms; use another --out")
+            if not np.isclose(float(f['simtime']), args.simtime):
+                raise SystemExit(f"{out} holds runs of "
+                                 f"{float(f['simtime']):g} s; use another --out")
     run_grid(G_VALUES, ETA_VALUES, args.simtime, out, args.seed, args.delay,
              args.jobs)
     write_summary(out)

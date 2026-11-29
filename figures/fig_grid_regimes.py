@@ -49,18 +49,18 @@
 # representative example; the script prints these runs (all of them when
 # several are equally far). The anchor regimes (REGIMES of
 # network/run_brunel.py) are marked on the map of their delay: on the
-# D = 2 ms grid, AI and SI are such runs, and SR and AR were chosen by
-# simulating points inside their regions.
+# D = 2 ms grid, AI, AR and SI are such runs, and SR is the run farthest
+# from the borders among the SR runs with noisy volleys (the farther ones,
+# g <= 2.4, are deterministic; see REGIMES).
 #
 # Uses the measures of grid_metrics.py (metrics.csv, computed first if
 # missing).
 #
 # Run from the repository root:
 #   python figures/fig_grid_regimes.py                  (GRID_DIR, D = 2 ms)
-#   python figures/fig_grid_regimes.py --grid data/grid (D = 1.5 ms)
 #   python figures/fig_grid_regimes.py --sigma 1.5      (other scale)
 # Writes figures/output/Fig_grid_regimes.svg and .pdf (with a suffix for
-# another grid or scale, e.g. _sigma1.5).
+# another scale, e.g. _sigma1.5).
 
 import argparse
 
@@ -480,13 +480,11 @@ if __name__ == '__main__':
         description='Regimes of the (g, eta) grid separated along the '
                     'steepest changes of the CV2, LV, PLV and spectral '
                     'entropy maps')
-    parser.add_argument('--grid', default=gr.GRID_DIR,
-                        help=f'folder of the grid, default {gr.GRID_DIR}')
     parser.add_argument('--sigma', type=float, default=SIGMA,
                         help=f'smoothing in grid steps, default {SIGMA:g}')
     args = parser.parse_args()
-    m = gr.read_metrics(args.grid)
-    D = gr.grid_delay(args.grid)
+    m = gr.read_metrics()
+    D = gr.grid_delay()
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
     fig = plot(m, D, args.sigma, a)
@@ -518,7 +516,5 @@ if __name__ == '__main__':
         print(f"  {name}: " + ', '.join(f"g {g:g} eta {eta:g}"
                                        for g, eta in runs)
               + f" ({depth:.2f}){mark}")
-    suffix = gr.suffix(args.grid)
-    if args.sigma != SIGMA:
-        suffix += f'_sigma{args.sigma:g}'
+    suffix = '' if args.sigma == SIGMA else f'_sigma{args.sigma:g}'
     save(fig, f'Fig_grid_regimes{suffix}')

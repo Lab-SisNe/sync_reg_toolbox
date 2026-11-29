@@ -5,7 +5,7 @@
 # Dashed: H_S = H_REFERENCE.
 #
 # Run from the repository root:
-#   python figures/fig_grid_sttc_entropy.py         (GRID_DIR; --grid: other)
+#   python figures/fig_grid_sttc_entropy.py         (GRID_DIR, D = 2 ms)
 # Writes figures/output/Fig_grid_sttc_entropy.svg and .pdf (with a suffix
 # for another grid).
 
@@ -41,10 +41,8 @@ def plot(m, codes):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='STTC against spectral entropy over a (g, eta) grid')
-    parser.add_argument('--grid', default=gr.GRID_DIR,
-                        help=f'folder of the grid, default {gr.GRID_DIR}')
-    args = parser.parse_args()
-    m = gr.read_metrics(args.grid)
+        description='STTC against spectral entropy over the (g, eta) grid')
+    parser.parse_args()
+    m = gr.read_metrics()
     codes = run_codes(m, analyse(m, SIGMA))
-    save(plot(m, codes), f'Fig_grid_sttc_entropy{gr.suffix(args.grid)}')
+    save(plot(m, codes), 'Fig_grid_sttc_entropy')

@@ -33,9 +33,11 @@ The dict of brunel_data (and of network.grid.load_run) holds
     synapses_E,          synapses as (pre, post) index arrays: pre indexes
     synapses_I           trains_E (trains_I), post the network neurons
                          (simulated runs only)
-    t_v, v_E, v_I        sample times (s) and membrane potentials (mV) of
-                         the recorded cells, shape (n_cells, n_samples)
-                         (only with run_brunel(..., record_v=True))
+    t_v, v_E, v_I        sample times (s) and membrane potentials (mV,
+                         float32) of the recorded cells, shape (n_cells,
+                         n_samples) (only with run_brunel(...,
+                         record_v=True); v_E or v_I only for the
+                         populations in v_populations)
 """
 
 import numpy as np
@@ -77,8 +79,7 @@ def brunel_data(result):
         for name in ('E', 'I'):
             S = result['S_' + name]
             data['synapses_' + name] = (np.asarray(S.i), np.asarray(S.j))
-    if 'vE' in result:
-        data['t_v'] = np.asarray(result['vE'].t / second)
-        data['v_E'] = np.asarray(result['vE'].v / mV)
-        data['v_I'] = np.asarray(result['vI'].v / mV)
+    for key in ('t_v', 'v_E', 'v_I'):      # plain arrays already (no copy)
+        if key in result:
+            data[key] = result[key]
     return data

@@ -33,7 +33,7 @@ PROMINENCE = 0.5           # least prominence of a volley, as a fraction of
 # per regime: kernel width (s) and shortest time between volleys (s), set
 # by the period of its rhythm, and upper limit of the rate axis (Hz)
 COLUMNS = {'SI': dict(h=1e-3, min_distance=4e-3, r_max=400),
-           'SR': dict(h=0.2e-3, min_distance=1e-3, r_max=2500)}
+           'SR': dict(h=0.2e-3, min_distance=1e-3, r_max=3000)}
 
 
 def volleys(trains, dt, h, min_distance):
@@ -69,7 +69,7 @@ def plot(results):
             ax_raster.plot(ts, np.full(len(ts), k), 'o', color=color,
                            markersize=1, markeredgewidth=0)
         ax_raster.set_ylim(0, N_RASTER)
-        ax_raster.set_ylabel('neuron')
+        ax_raster.set_ylabel('neuron index')
         g, eta = REGIMES[name]['g'], REGIMES[name]['eta']
         D = float(REGIMES[name]['D'] / ms)
         ax_raster.set_title(f'{name}: $g$ = {g:g}, $\\eta$ = {eta:g}, '

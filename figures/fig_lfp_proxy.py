@@ -24,7 +24,7 @@ from settings import SEGMENT, T_START, panel_labels, save, simulate, style
 REGIME = 'SI'
 TAU_E, TAU_I = 5e-3, 10e-3     # s, kernels of S_E and S_I (as phenomenological_lfp)
 N_E, N_I = 100, 25             # neurons in the raster
-WINDOW = (0.2, 0.6)            # s, time window of A-C
+WINDOW = (T_START, T_START + 0.4)   # s, time window of A-C
 E_COLOR, I_COLOR, L_COLOR = 'C0', 'C3', 'purple'
 
 
@@ -59,7 +59,7 @@ def plot(res):
             ax_raster.plot(ts, np.full(len(ts), offset + k), 'o', color=color,
                            markersize=1, markeredgewidth=0)
     ax_raster.set_ylim(0, N_E + N_I)
-    ax_raster.set_ylabel('neuron')
+    ax_raster.set_ylabel('neuron index')
 
     show = (res['t'] >= WINDOW[0]) & (res['t'] < WINDOW[1])
     t = res['t'][show]

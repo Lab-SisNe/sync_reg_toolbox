@@ -17,14 +17,13 @@
 #               of excitatory neurons (window and bin STTC_DELTA)
 # Runs with a mean rate below RATE_Q are quiescent and get no other measure.
 #
-# The measures are computed once and stored in metrics.csv in the grid's
-# folder; read_metrics reads them, and fine_map interpolates them between
+# The measures are computed once and stored in metrics.csv in GRID_DIR
+# (settings.py, the D = 2 ms grid); read_metrics reads them, and fine_map interpolates them between
 # the grid points.
 #
 # Run from the repository root:
-#   python figures/grid_metrics.py                     (GRID_DIR, D = 2 ms)
-#   python figures/grid_metrics.py --grid data/grid    (D = 1.5 ms)
-# Writes metrics.csv in the grid's folder (--recompute: again).
+#   python figures/grid_metrics.py
+# Writes metrics.csv in GRID_DIR (--recompute: again).
 
 import argparse
 import csv
@@ -48,8 +47,7 @@ G_LIM, ETA_LIM = (0, 8), (0, 4)
 
 # --- measures of every run --------------------------------------------------
 
-def metrics_path(grid_dir):
-    return os.path.join(grid_dir, 'metrics.csv')
+METRICS_PATH = os.path.join(GRID_DIR, 'metrics.csv')
 
 
 def run_metrics(path):
@@ -93,9 +91,10 @@ def run_metrics(path):
     return row
 
 
-def compute_metrics(grid_dir, processes=4):
-    paths = sorted(glob.glob(os.path.join(grid_dir, 'g*_eta*.npz')))
-    with Pool(processes) as pool:
+def compute_metrics(processes=2):
+    paths = sorted(glob.glob(os.path.join(GRID_DIR, 'g*_eta*.npz')))
+    # a fresh worker per run: a run of high rate takes up to 3.5 GB
+    with Pool(processes, maxtasksperchild=1) as pool:
         rows = []
         for n, row in enumerate(pool.imap_unordered(run_metrics, paths), 1):
             rows.append(row)
@@ -104,34 +103,25 @@ def compute_metrics(grid_dir, processes=4):
                   f"PLV {row['plv']:.2f}, SE {row['se']:.2f}, "
                   f"STTC {row['sttc']:.2f}", flush=True)
     rows.sort(key=lambda row: (row['g'], row['eta']))
-    with open(metrics_path(grid_dir), 'w', newline='') as f:
+    with open(METRICS_PATH, 'w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
 
 
-def read_metrics(grid_dir):
-    """The measures of every run of a grid, {field: array}; computed first
+def read_metrics():
+    """The measures of every run of the grid, {field: array}; computed first
     if metrics.csv is missing."""
-    if not os.path.exists(metrics_path(grid_dir)):
-        compute_metrics(grid_dir)
-    with open(metrics_path(grid_dir)) as f:
+    if not os.path.exists(METRICS_PATH):
+        compute_metrics()
+    with open(METRICS_PATH) as f:
         rows = list(csv.DictReader(f))
     return {key: np.array([float(row[key]) for row in rows]) for key in FIELDS}
 
 
-def suffix(grid_dir):
-    """Suffix of the figure files of a grid: '' for GRID_DIR, else the end
-    of the folder name (e.g. '_D1.5' for data/grid_D1.5)."""
-    if os.path.normpath(grid_dir) == os.path.normpath(GRID_DIR):
-        return ''
-    name = os.path.basename(os.path.normpath(grid_dir))
-    return '_' + (name[len('grid_'):] if name.startswith('grid_') else name)
-
-
-def grid_delay(grid_dir):
-    """Synaptic delay D (ms) of the runs of a grid."""
-    path = glob.glob(os.path.join(grid_dir, 'g*_eta*.npz'))[0]
+def grid_delay():
+    """Synaptic delay D (ms) of the runs of the grid."""
+    path = glob.glob(os.path.join(GRID_DIR, 'g*_eta*.npz'))[0]
     with np.load(path) as f:
         return float(f['D_ms'])
 
@@ -162,17 +152,15 @@ def fine_map(m, values, method='linear'):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='measures of every run of a (g, eta) grid, stored in '
-                    'metrics.csv')
+        description='measures of every run of the (g, eta) grid, stored '
+                    'in metrics.csv')
     parser.add_argument('--recompute', action='store_true',
                         help='compute the measures again')
-    parser.add_argument('--processes', type=int, default=4)
-    parser.add_argument('--grid', default=GRID_DIR,
-                        help=f'folder of the grid, default {GRID_DIR}')
+    parser.add_argument('--processes', type=int, default=2)
     args = parser.parse_args()
-    if args.recompute or not os.path.exists(metrics_path(args.grid)):
-        compute_metrics(args.grid, args.processes)
-    m = read_metrics(args.grid)
-    print(f"{len(m['g'])} runs, D = {grid_delay(args.grid):g} ms, "
+    if args.recompute or not os.path.exists(METRICS_PATH):
+        compute_metrics(args.processes)
+    m = read_metrics()
+    print(f"{len(m['g'])} runs, D = {grid_delay():g} ms, "
           f"{np.sum(m['rate'] < RATE_Q)} quiescent; measures in "
-          f"{metrics_path(args.grid)}")
+          f"{METRICS_PATH}")

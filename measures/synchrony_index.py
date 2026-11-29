@@ -61,15 +61,23 @@ from helpers.signals import gaussian_kernel
 from helpers.trains import flatten
 
 
-def synchrony_index_signals(u):
+def synchrony_index_signals(u, block=500):
     """chi of N signals u, an array of shape (N, n_samples) on a common
     time grid. Independent signals of equal variance give chi^2 = 1/N.
-    NaN if no signal varies."""
-    u = np.asarray(u, dtype=float)
-    mean_var = u.var(axis=1).mean()          # 1/N sum_i var_t[u_i]
+    NaN if no signal varies. The signals are taken block at a time (in
+    float64), so that a large float32 u is never copied whole."""
+    u = np.asarray(u)
+    N = u.shape[0]
+    total = np.zeros(u.shape[1])             # sum_i u_i(t)
+    sum_var = 0.0                            # sum_i var_t[u_i]
+    for start in range(0, N, block):
+        x = u[start:start + block].astype(float)
+        sum_var += x.var(axis=1).sum()
+        total += x.sum(axis=0)
+    mean_var = sum_var / N
     if mean_var == 0:
         return np.nan
-    return np.sqrt(u.mean(axis=0).var() / mean_var)
+    return np.sqrt((total / N).var() / mean_var)
 
 
 def synchrony_index(trains, h, dt, t_start, t_end, block=500):

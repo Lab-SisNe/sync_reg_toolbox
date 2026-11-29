@@ -7,7 +7,7 @@
 # Quiescent runs are left out.
 #
 # Run from the repository root:
-#   python figures/fig_grid_lv_sttc.py              (GRID_DIR; --grid: other)
+#   python figures/fig_grid_lv_sttc.py              (GRID_DIR, D = 2 ms)
 # Writes figures/output/Fig_grid_lv_sttc.svg and .pdf (with a suffix for
 # another grid).
 
@@ -48,10 +48,7 @@ def plot(m):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='L_V against rate, CV and CV2 over a (g, eta) grid, '
+        description='L_V against rate, CV and CV2 over the (g, eta) grid, '
                     'colored by STTC')
-    parser.add_argument('--grid', default=gr.GRID_DIR,
-                        help=f'folder of the grid, default {gr.GRID_DIR}')
-    args = parser.parse_args()
-    save(plot(gr.read_metrics(args.grid)),
-         f'Fig_grid_lv_sttc{gr.suffix(args.grid)}')
+    parser.parse_args()
+    save(plot(gr.read_metrics()), 'Fig_grid_lv_sttc')

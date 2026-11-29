@@ -1,6 +1,6 @@
-# Figure: spike-to-population phase locking in the SR, AI and SI anchor
-# regimes (REGIMES of network/run_brunel.py, D = 2 ms), measured by the
-# pairwise phase consistency PPC (Vinck et al. 2010, measures/PPC.py).
+# Figure: spike-to-population phase locking in the four anchor regimes
+# (REGIMES of network/run_brunel.py, D = 2 ms), measured by the pairwise
+# phase consistency PPC (Vinck et al. 2010, measures/PPC.py).
 #
 # For every neuron i (E and I together), the phase of each of its spikes is
 # the Hilbert phase of the population rate of the other neurons, r_{-i}(t),
@@ -11,40 +11,66 @@
 #     rhythm, of period about D, is faster than the neurons fire (each fires
 #     every other cycle, in one of two clusters), so a band at the
 #     subharmonic would split the clusters and give a low PPC; at f_peak the
-#     PPC is close to 1.
+#     PPC is close to 1. AR has no rhythm: its f_peak is the top of a
+#     broad bump of the PSD, and its PPC is close to 0.
 # (B) Phase histogram of all the spikes of the network.
 # (C) Distribution across neurons of PPC_i (0 without locking: the PPC has
 #     no bias). Legend: median and, in parentheses, fraction of neurons
 #     significantly locked, Rayleigh test at P_LOCK, with Rayleigh
-#     Z = R^2/M = 1 + (M - 1) PPC.
+#     Z = R^2/M = 1 + (M - 1) PPC. With many spikes (AR, SR) even a small
+#     PPC is significant: the test says whether there is locking, PPC_i how
+#     strong it is.
 # (D) PPC_i against the ISI CV of the same neuron (grey: not significantly
 #     locked): neurons can fire irregularly (CV close to 1) and still be
-#     locked to the rhythm.
-# (E) Spike-spike PPC_ij of N_PAIRS random pairs of neurons (measures/PPC.py:
-#     mean of cos(theta_ik - theta_jl) over all pairs of one spike of i and
-#     one of j, phases in r_{-i,-j}(t)) against sqrt(PPC_i PPC_j), the value
-#     expected if both neurons had the same preferred phase (diagonal).
+#     locked to the rhythm, and regularly (AR) without being locked.
+# (E) Fraction of neurons significantly locked in the data and in two
+#     surrogates where the spikes keep no relation to the rhythm, with the
+#     same Rayleigh test: (i) every SURROGATE_SEGMENT of every train is
+#     shifted circularly, within the segment, by its own random amount (one
+#     shift of the whole train would only move the preferred phase of a
+#     neuron locked to a steady rhythm); (ii) the phases of the spikes are
+#     taken in the rate of an independent realization of the same regime
+#     (seed INDEPENDENT_SEED: other synapses, initial potentials and
+#     external input). A calibrated test gives P_LOCK (dashed). With a
+#     steady rhythm and regular neurons (SR), the spikes of one segment or
+#     of the whole run stay at a fixed phase of any rhythm of that period,
+#     so neither surrogate can remove the locking there.
 #
 # Run from the repository root:
 #   python figures/fig_ppc.py
 # Writes figures/output/Fig_ppc.svg and .pdf.
 
+import os
+
 import matplotlib.pyplot as plt
 import numpy as np
+from brian2 import ms
+from matplotlib.patches import Patch
 
+from helpers.signals import analytic_signal
+from helpers.time_grid import bins
+from helpers.trains import flatten
 from measures.ISI_CV import isi_cv_population
-from measures.PPC import ppc_pairs, ppc_values, spike_phases_population
-from settings import (COLORS, EDGE, FONTSIZE, N_PAIRS, SEED, T_START,
-                      network_psd, panel_labels, phase_band, save, simulate,
-                      style)
+from measures.PPC import ppc_values, spike_phases_population
+from network.run_brunel import REGIMES
+from settings import (COLORS, EDGE, FONTSIZE, NETWORK_SEED, ORDER, SEED,
+                      SIMTIME, T_START, network_psd, panel_labels, phase_band,
+                      save, simulate, style)
 
-REGIMES_SHOWN = ('SR', 'AI', 'SI')
+REGIMES_SHOWN = ORDER      # AR, AI, SI, SR
 F_MAX = 600                # Hz, upper limit of panel A
 P_LOCK = 0.05              # significance of the Rayleigh test
 PHASE_BINS = np.linspace(-np.pi, np.pi, 37)
 PPC_BINS = np.linspace(-0.2, 1.0, 61)
 PHASE_TICKS = ([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi],
                ['$-\\pi$', '$-\\pi/2$', '0', '$\\pi/2$', '$\\pi$'])
+SURROGATE_SEGMENT = 0.2    # s, pieces of a train shifted independently (E)
+INDEPENDENT_SEED = NETWORK_SEED + 1     # realization of the control (E)
+INDEPENDENT_DIR = os.path.join('data', 'anchors', 'independent')
+SURROGATES = {'data': 'data',
+              'shift': f'segments of {SURROGATE_SEGMENT * 1e3:g} ms shifted',
+              'independent': 'rate of an independent run'}
+HATCHES = {'data': None, 'shift': '//////', 'independent': '....'}
 
 
 def rayleigh_p(ppc_i, M):
@@ -55,6 +81,76 @@ def rayleigh_p(ppc_i, M):
     with np.errstate(invalid='ignore'):
         return np.minimum(1, np.exp(np.sqrt(1 + 4 * M + 4 * (M ** 2 - R2))
                                     - (1 + 2 * M)))
+
+
+def independent_run(name):
+    """An independent realization of an anchor regime: the same g, eta, D
+    and SIMTIME with seed INDEPENDENT_SEED, stored in
+    INDEPENDENT_DIR/<name>.npz the first time and loaded afterwards."""
+    from network.grid import ROOT, load_run, run_one, stored_matches
+    p = REGIMES[name]
+    g, eta, D = p['g'], p['eta'], float(p['D'] / ms)
+    path = os.path.join(ROOT, INDEPENDENT_DIR, f'{name}.npz')
+    if not stored_matches(path, g, eta, D, SIMTIME, INDEPENDENT_SEED):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        line = run_one((g, eta, SIMTIME, D, INDEPENDENT_SEED, path))
+        print(f'independent run of {name}: {line}', flush=True)
+        if 'FAILED' in line:
+            raise RuntimeError(f'independent run of {name}: {line}')
+    return load_run(path)
+
+
+def spike_samples(data):
+    """Neuron index (E then I) and sample from T_START of every spike in
+    [T_START, t_end), the number of samples and of neurons."""
+    trains = data['trains_E'] + data['trains_I']
+    dt = data['dt']
+    k0 = int(round(T_START / dt))
+    n_steps = int(round(data['t_end'] / dt)) - k0
+    idx, t = flatten(trains)
+    n = bins(t, 0.0, dt) - k0
+    inside = (n >= 0) & (n < n_steps)
+    return idx[inside], n[inside], n_steps, len(trains)
+
+
+def population_signal(data, band):
+    """Analytic signal of the spike counts of all the neurons of a run in
+    bins of dt from T_START, band-passed in band (as in measures.PPC)."""
+    idx, n, n_steps, _ = spike_samples(data)
+    counts = np.bincount(n, minlength=n_steps).astype(float)
+    return analytic_signal(counts, data['dt'], band)
+
+
+def locking(idx, theta, N):
+    """PPC of every neuron and whether its phases are significantly
+    non-uniform (Rayleigh test at P_LOCK)."""
+    ppc_i = ppc_values(idx, theta, N)
+    M = np.bincount(idx, minlength=N)
+    return ppc_i, rayleigh_p(ppc_i, M) < P_LOCK
+
+
+def surrogates(data, band):
+    """{kind: (PPC of every neuron, locked)} of the two surrogates of
+    panel E. shift: every SURROGATE_SEGMENT of every train shifted
+    circularly within the segment by an independent random amount (SEED),
+    phases in the rate of the run itself; independent: the spikes
+    unchanged, phases in the rate of independent_run."""
+    dt = data['dt']
+    idx, n, n_steps, N = spike_samples(data)
+    e = int(round(EDGE / dt))
+    L = int(round(SURROGATE_SEGMENT / dt))
+    start = (n // L) * L
+    length = np.minimum(L, n_steps - start)
+    rng = np.random.default_rng(SEED)
+    offset = rng.integers(0, L, size=(N, -(-n_steps // L)))
+    moved = start + (n - start + offset[idx, n // L]) % length
+    z = population_signal(data, band)
+    keep = (moved >= e) & (moved < n_steps - e)
+    out = {'shift': locking(idx[keep], np.angle(z[moved[keep]]), N)}
+    z = population_signal(independent_run(data['name']), band)
+    keep = (n >= e) & (n < n_steps - e)
+    out['independent'] = locking(idx[keep], np.angle(z[n[keep]]), N)
+    return out
 
 
 def spike_phases(data, band):
@@ -75,32 +171,33 @@ def analyse(name):
     ppc_i = ppc_values(idx, theta, N)
     trains = data['trains_E'] + data['trains_I']
     cv = isi_cv_population(trains, T_START, dt=data['dt'])
-    pairs, ppc_ij = ppc_pairs(trains, data['dt'], T_START, data['t_end'], band,
-                              n_pairs=N_PAIRS, seed=SEED, edge=EDGE)
-    i, j = pairs.T
-    expected = np.sqrt(np.clip(ppc_i[i], 0, None) * np.clip(ppc_i[j], 0, None))
     d = dict(f=f, S=S, f_peak=f_peak, band=band, theta=theta, ppc=ppc_i,
-             locked=rayleigh_p(ppc_i, M) < P_LOCK, cv=cv, ppc_ij=ppc_ij,
-             expected=expected)
+             locked=rayleigh_p(ppc_i, M) < P_LOCK, cv=cv)
     n_ok = np.isfinite(ppc_i).sum()
-    ok = np.isfinite(ppc_ij) & np.isfinite(expected)
+    d['fraction'] = {'data': d['locked'].sum() / n_ok}
+    for kind, (ppc_s, locked_s) in surrogates(dict(data, name=name),
+                                              band).items():
+        ok = np.isfinite(ppc_s)
+        d['fraction'][kind] = locked_s[ok].mean()
+        print(f"{name}, surrogate {kind}: PPC median "
+              f"{np.median(ppc_s[ok]):.4f}, locked {locked_s[ok].mean():.1%} "
+              f"of {ok.sum()} neurons")
     print(f"{name}: f_peak {f_peak:.0f} Hz, band {band[0]:.0f}-{band[1]:.0f} Hz, "
           f"spikes/neuron {np.median(M):.0f}, "
-          f"PPC median {np.nanmedian(ppc_i):.3f}, "
+          f"PPC median {np.nanmedian(ppc_i):.3f} "
+          f"(10-90%: {np.nanpercentile(ppc_i, 10):.3f}.."
+          f"{np.nanpercentile(ppc_i, 90):.3f}), "
           f"locked {d['locked'].sum() / n_ok:.0%} of {n_ok} neurons, "
-          f"CV median {np.nanmedian(cv):.2f}, "
-          f"PPC_ij median {np.median(ppc_ij[ok]):.3f} ({ok.sum()} pairs, "
-          f"{np.mean(ppc_ij[ok] > 0):.0%} > 0), "
-          f"sqrt(PPC_i PPC_j) median {np.median(expected[ok]):.3f}")
+          f"CV median {np.nanmedian(cv):.2f}")
     return d
 
 
 def plot(data):
-    fig = plt.figure(figsize=(7.2, 4.8))
-    grid = fig.add_gridspec(2, 6)
-    axA, axB = fig.add_subplot(grid[0, :3]), fig.add_subplot(grid[0, 3:])
-    axC, axD, axE = (fig.add_subplot(grid[1, 2 * k:2 * k + 2])
-                     for k in range(3))
+    fig = plt.figure(figsize=(7.2, 7.2))
+    grid = fig.add_gridspec(3, 2, height_ratios=[1, 1, 0.75])
+    axA, axB = fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1])
+    axC, axD = fig.add_subplot(grid[1, 0]), fig.add_subplot(grid[1, 1])
+    axE = fig.add_subplot(grid[2, :])
     axes = (axA, axB, axC, axD, axE)
 
     for name, d in data.items():
@@ -148,10 +245,24 @@ def plot(data):
                              f"({d['locked'].sum() / x.size:.0%})")
     axC.axvline(0, color='0.6', lw=0.6, ls='--')
     axC.set_xlim(PPC_BINS[0], PPC_BINS[-1])
-    axC.set_ylim(0, 1.15 * axC.get_ylim()[1])    # room for the legend
+    # a peak far above the others (AR: many spikes per neuron, so a narrow
+    # distribution) would flatten them: the axis is cut, its height written
+    # next to it
+    peaks = {name: np.histogram(d['ppc'][np.isfinite(d['ppc'])], PPC_BINS,
+                                density=True)[0] for name, d in data.items()}
+    order = sorted(peaks, key=lambda n: peaks[n].max())
+    top = peaks[order[-1]].max()
+    if len(order) > 1 and top > 2 * peaks[order[-2]].max():
+        top = 1.4 * peaks[order[-2]].max()
+        k = np.argmax(peaks[order[-1]])
+        x = 0.5 * (PPC_BINS[k] + PPC_BINS[k + 1])
+        axC.annotate(f'{order[-1]}: {peaks[order[-1]][k]:.0f}', (x, top),
+                     xytext=(x + 0.12, 0.92 * top), ha='left', va='center',
+                     arrowprops=dict(arrowstyle='->', lw=0.6))
+    axC.set_ylim(0, top)
     axC.set_xlabel('PPC$_i$')
     axC.set_ylabel('probability density')
-    axC.legend(frameon=False, loc='upper left', title='median (locked)',
+    axC.legend(frameon=False, loc='upper right', title='median (locked)',
                title_fontsize=FONTSIZE, alignment='left')
 
     for name, d in data.items():
@@ -173,18 +284,32 @@ def plot(data):
     axD.set_ylabel('PPC$_i$')
     axD.legend(frameon=False, loc='upper right', markerscale=0.8)
 
-    for name, d in data.items():
-        ok = np.isfinite(d['ppc_ij']) & np.isfinite(d['expected'])
-        axE.scatter(d['expected'][ok], d['ppc_ij'][ok], s=2,
-                    color=COLORS[name], alpha=0.3, lw=0, rasterized=True)
-    axE.plot([0, 1], [0, 1], color='0.4', lw=0.6, ls='--')
-    axE.text(0.6, 0.48, 'same preferred\nphase', color='0.4', ha='left',
-             va='top')
-    axE.axhline(0, color='0.6', lw=0.6, ls=':')
-    axE.set_xlim(0, 1.0)
-    axE.set_ylim(PPC_BINS[0], 1.05)
-    axE.set_xlabel('$\\sqrt{\\mathrm{PPC}_i\\,\\mathrm{PPC}_j}$')
-    axE.set_ylabel('PPC$_{ij}$')
+    names = list(data)
+    x = np.arange(len(names))
+    width = 0.27
+    for k, kind in enumerate(SURROGATES):
+        values = [100 * data[n]['fraction'][kind] for n in names]
+        colors = [COLORS[n] for n in names]
+        axE.bar(x + (k - 1) * width, values, width,
+                color=colors if kind == 'data' else 'w', edgecolor=colors,
+                lw=0.8, hatch=HATCHES[kind])
+        for xi, v in zip(x + (k - 1) * width, values):
+            axE.text(xi, v + 2, f'{v:.0f}%' if v >= 10 else f'{v:.1f}%',
+                     ha='center', va='bottom', fontsize=FONTSIZE - 1)
+    axE.axhline(100 * P_LOCK, color='0.4', lw=0.6, ls='--')
+    axE.text(len(names) - 0.45, 100 * P_LOCK + 1, f'{100 * P_LOCK:g}%',
+             color='0.4', va='bottom', ha='left')
+    axE.set_xticks(x, names)
+    axE.set_xlim(-0.6, len(names) - 0.2)
+    axE.set_ylim(0, 112)
+    axE.set_yticks([0, 25, 50, 75, 100])
+    axE.set_ylabel('significantly locked (%)')
+    axE.legend(handles=[Patch(facecolor='0.55' if kind == 'data' else 'w',
+                              edgecolor='0.35', hatch=HATCHES[kind],
+                              label=label)
+                        for kind, label in SURROGATES.items()],
+               frameon=False, loc='lower center', bbox_to_anchor=(0.5, 1.0),
+               ncols=3, handlelength=1.4, borderaxespad=0.1)
 
     for ax in axes:
         style(ax)
