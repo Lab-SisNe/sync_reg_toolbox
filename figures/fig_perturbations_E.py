@@ -45,7 +45,7 @@ P_DELETE = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
 SIGMA_JITTER = np.array([0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]) * 1e-3   # s
 N_OBS = np.array([10, 30, 100, 300, 1000, 3000])  # and the whole population
 T_OBS = np.arange(0.3, SIMTIME - T_START + 1e-9, 0.3)                  # s
-YLIM = {'A': (0.5, 2.5), 'B': (0.5, 5.0), 'C': (0.5, 2.0), 'D': (0.5, 2.0)}
+YLIM = {'A': (-2.0, 4.0), 'B': (-4, 2.5), 'C': (-6, 6.0), 'D': (-6, 1.5)}
 
 
 def pairs_of(neurons):
@@ -128,17 +128,17 @@ def run(population):
 
 
 def plot(data, n_neurons):
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.2))
+    fig, axes = plt.subplots(2, 2, figsize=(3.5, 3.46))
     axes = axes.ravel()
     n_obs = np.append(N_OBS[N_OBS < n_neurons], n_neurons)
     # title, x values, x label, x scale and x ticks (None: automatic)
-    panels = [('random spike deletion', P_DELETE, '$p$', 'linear', None),
-              ('temporal jitter', SIGMA_JITTER * 1e3,
+    panels = [('Random spike deletion', P_DELETE, '$p$', 'linear', None),
+              ('Temporal jitter', SIGMA_JITTER * 1e3,
                r'$\sigma_{jitter}$ (ms)', 'log', [0.1, 0.5, 2, 10]),
-              ('neuronal subsampling', n_obs, r'$N_{obs}$', 'log',
-               [10, 100, 1000, n_neurons]),
-              ('observation window duration', T_OBS * 1e3, '$T$ (ms)',
-               'linear', [300, 900, 1500])]
+              ('Neuronal subsampling', n_obs, r'$N_{obs}$', 'log',
+               [10, 100, 1000, 10000]),
+              ('Observation window duration', T_OBS * 1e3, '$T$ (ms)',
+               'linear', [0, 2500, 5000])]
     for ax, key, (title, x, xlabel, xscale, xticks) in zip(axes, 'ABCD',
                                                            panels):
         for name in REGIMES_SHOWN:
@@ -158,14 +158,15 @@ def plot(data, n_neurons):
         if xticks is not None:
             ax.set_xticks(xticks)
         ax.set_ylim(*YLIM[key])
-        ax.yaxis.set_major_locator(MultipleLocator(1.0 if key == 'B' else 0.5))
+        #ax.yaxis.set_major_locator(MultipleLocator(1.0 if key == 'B' else 0.5))
+        ax.yaxis.set_major_locator(MultipleLocator(2))
         for axis in (ax.xaxis, ax.yaxis):
             if axis.get_scale() == 'log':
                 axis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'))
                 axis.set_minor_locator(NullLocator())
         ax.set_title(title)
         ax.set_xlabel(xlabel)
-        ax.set_ylabel('relative value')
+        ax.set_ylabel('Relative value')
         style(ax)
 
     # one column per measure, one row per regime

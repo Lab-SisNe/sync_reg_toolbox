@@ -41,8 +41,8 @@ REGIMES_SHOWN = {'AI': 'o', 'SI': 's'}     # regime: marker
 H_KERNEL = 0.5e-3          # s, width of the Gaussian kernel on the spikes
 N_CELLS = np.array([1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000,
                     10000])
-SIGNALS = {'V': 'membrane potential',
-           'S': f'spike trains ($h$ = {H_KERNEL * 1e3:g} ms)'}
+SIGNALS = {'V': 'Membrane potential',
+           'S': f'Spike trains ($h$ = {H_KERNEL * 1e3:g} ms)'}
 N_INF = 1e12               # N of the tick labelled infinity, at 1/N ~ 0
 
 
@@ -109,7 +109,7 @@ def plot(data):
         axN.xaxis.set_minor_locator(NullLocator())
         axN.set_ylim(0, 1.05)
         axN.set_title(title)
-        axN.set_xlabel('number of recorded neurons $N$')
+        axN.set_xlabel('Number of recorded neurons $N$')
 
         axX.set_xlim(0, 1.02)
         axX.set_yscale('log')
@@ -127,7 +127,7 @@ def plot(data):
         style(axN)
         style(axX)
 
-    axes[0, 0].set_ylabel('synchrony $\\chi$ (E cells)')
+    axes[0, 0].set_ylabel('Synchrony $\\chi$ (E cells)')
     axes[1, 0].set_ylabel('$\\chi^2$')
     handles = [Line2D([], [], color=COLORS[name], marker=marker,
                       markersize=3.5, lw=1, label=name)
@@ -135,7 +135,7 @@ def plot(data):
     handles.append(Line2D([], [], color='0.4', marker='*', markersize=9,
                           ls='none', label='$\\chi^2_\\infty$'))
     handles.append(Line2D([], [], color='0.4', lw=0.8, ls='--',
-                          label='theoretical curve'))
+                          label='Theoretical curve'))
     fig.legend(handles=handles, frameon=False, ncol=4, loc='lower center',
                bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(h_pad=2.0, rect=(0, 0.04, 1, 1))

@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 
 import grid_metrics as gr
 from fig_grid_regimes import COLORS, REGIME_NAMES, SIGMA, analyse, run_codes
-from settings import ORDER, save, style
+from settings import ORDER, save, MARKERS, style
 
 H_REFERENCE = 0.7
 
@@ -25,8 +25,8 @@ def plot(m, codes):
     ax.axvline(H_REFERENCE, color='k', ls='--', lw=0.8, alpha=0.6)
     for name in ORDER:
         sel = codes == REGIME_NAMES.index(name)
-        ax.scatter(m['se'][sel], m['sttc'][sel], s=4, color=COLORS[name],
-                   label=name, clip_on=False)
+        ax.scatter(m['se'][sel], m['sttc'][sel], s=2, color=COLORS[name],
+                   marker=MARKERS[name],label=name, clip_on=False)
     ax.set_xlim(0, 1)
     ax.set_ylim(-1, 1)
     ax.set_xlabel('$H_S$')

@@ -123,9 +123,9 @@ def plot(results, f_peak, band):
 
     # A, B: summaries against the group size
     for ax, key, ylabel, title in (
-            (axA, 'C', '$C_{12}(f_{peak})$', f'coherence at {f_peak:.0f} Hz'),
-            (axB, 'peak', 'peak probability density',
-             f'phase differences, {band_label}')):
+            (axA, 'C', '$C_{12}(f_{peak})$', f'Coherence at {f_peak:.0f} Hz'),
+            (axB, 'peak', 'Peak probability density',
+             f'Phase differences, {band_label}')):
         for name in REGIMES_SHOWN:
             s, color = results[name]['sizes'], COLORS[name]
             ax.errorbar(SIZES, np.nanmean(s[key], axis=1),
@@ -137,13 +137,13 @@ def plot(results, f_peak, band):
         ax.set_xticks(SIZES, [str(n) for n in SIZES])
         ax.minorticks_off()
         ax.set_title(title)
-        ax.set_xlabel('neurons per group $n$')
+        ax.set_xlabel('Neurons per group $n$')
         ax.set_ylabel(ylabel)
-    axA.plot([], [], color='0.4', lw=0.6, ls=':', label='time-shifted control')
+    axA.plot([], [], color='0.4', lw=0.6, ls=':', label='Time-shifted control')
     axA.set_ylim(0, 1.02)
     axA.legend(frameon=False, loc='best')
     axB.axhline(1 / (2 * np.pi), color='0.6', lw=0.6, ls='--',
-                label='uniform')
+                label='Uniform')
     axB.set_ylim(bottom=0)
     axB.legend(frameon=False, loc='best')
 
@@ -163,22 +163,22 @@ def plot(results, f_peak, band):
         axC.plot(d['f'][sel], d['C_shift'][sel], color=COLORS[name], lw=0.6,
                  ls=':')
     axC.plot([], [], color='0.4', lw=0.6, ls=':',
-             label=f'time-shifted control, $n$ = {n_max}')
+             label=f'Time-shifted control, $n$ = {n_max}')
     axC.set_xlim(0, F_MAX)
     axC.set_ylim(0, 1.02)
-    axC.set_title('coherence between disjoint E groups')
-    axC.set_xlabel('frequency (Hz)')
+    axC.set_title('Coherence between disjoint E groups')
+    axC.set_xlabel('Frequency (Hz)')
     axC.set_ylabel('$C_{12}(f)$')
     axC.legend(frameon=False, loc='best')
 
     axD.axhline(1 / (2 * np.pi), color='0.6', lw=0.6, ls='--',
-                label='uniform')
+                label='Uniform')
     axD.set_xlim(-np.pi, np.pi)
     axD.set_xticks([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi],
                    ['$-\\pi$', '$-\\pi/2$', '0', '$\\pi/2$', '$\\pi$'])
-    axD.set_title(f'phase differences, {band_label}')
+    axD.set_title(f'Phase differences, {band_label}')
     axD.set_xlabel('$\\phi_1(t) - \\phi_2(t)$ (rad)')
-    axD.set_ylabel('probability density')
+    axD.set_ylabel('Probability density')
     axD.legend(frameon=False, loc='upper right')
 
     for ax in axes.ravel():

@@ -67,9 +67,9 @@ PHASE_TICKS = ([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi],
 SURROGATE_SEGMENT = 0.2    # s, pieces of a train shifted independently (E)
 INDEPENDENT_SEED = NETWORK_SEED + 1     # realization of the control (E)
 INDEPENDENT_DIR = os.path.join('data', 'anchors', 'independent')
-SURROGATES = {'data': 'data',
-              'shift': f'segments of {SURROGATE_SEGMENT * 1e3:g} ms shifted',
-              'independent': 'rate of an independent run'}
+SURROGATES = {'data': 'Data',
+              'shift': f'Segments of {SURROGATE_SEGMENT * 1e3:g} ms shifted',
+              'independent': 'Rate of an independent run'}
 HATCHES = {'data': None, 'shift': '//////', 'independent': '....'}
 
 
@@ -207,7 +207,7 @@ def plot(data):
                      label=f"{name}: $f_{{peak}}$ = {d['f_peak']:.0f} Hz")
         axA.axvspan(*d['band'], color=c, alpha=0.15, lw=0)
     axA.set_xlim(0, F_MAX)
-    axA.set_xlabel('frequency (Hz)')
+    axA.set_xlabel('Frequency (Hz)')
     axA.set_ylabel('PSD of r(t) (Hz$^2$/Hz)')
     axA.legend(frameon=False)
 
@@ -215,11 +215,11 @@ def plot(data):
         axB.hist(d['theta'], bins=PHASE_BINS, density=True, histtype='step',
                  color=COLORS[name], lw=1, label=name)
     axB.axhline(1 / (2 * np.pi), color='0.6', lw=0.6, ls='--',
-                label='uniform')
+                label='Uniform')
     axB.set_xlim(-np.pi, np.pi)
     axB.set_xticks(*PHASE_TICKS)
-    axB.set_xlabel('spike phase in $r_{-i}(t)$ (rad)')
-    axB.set_ylabel('probability density')
+    axB.set_xlabel('Spike phase in $r_{-i}(t)$ (rad)')
+    axB.set_ylabel('Probability density')
     # SR's sharp peak would flatten AI and SI: the axis is cut, its height
     # written next to it
     top = max(np.histogram(d['theta'], PHASE_BINS, density=True)[0].max()
@@ -261,8 +261,8 @@ def plot(data):
                      arrowprops=dict(arrowstyle='->', lw=0.6))
     axC.set_ylim(0, top)
     axC.set_xlabel('PPC$_i$')
-    axC.set_ylabel('probability density')
-    axC.legend(frameon=False, loc='upper right', title='median (locked)',
+    axC.set_ylabel('Probability density')
+    axC.legend(frameon=False, loc='upper right', title='Median (locked)',
                title_fontsize=FONTSIZE, alignment='left')
 
     for name, d in data.items():
@@ -273,7 +273,7 @@ def plot(data):
                         alpha=0.15, lw=0, rasterized=True)
         axD.plot(np.median(d['cv'][ok]), np.median(d['ppc'][ok]), 'o',
                  color=COLORS[name], mec='w', mew=0.8, ms=6)
-    axD.plot([], [], 'o', color='0.3', mec='w', mew=0.8, ms=6, label='median')
+    axD.plot([], [], 'o', color='0.3', mec='w', mew=0.8, ms=6, label='Median')
     axD.scatter([], [], s=6, color='0.6', label=f'p > {P_LOCK:g}')
     axD.axvline(1, color='0.6', lw=0.6, ls='--')
     axD.text(1.02, 0.02, 'Poisson', transform=axD.get_xaxis_transform(),
@@ -303,7 +303,7 @@ def plot(data):
     axE.set_xlim(-0.6, len(names) - 0.2)
     axE.set_ylim(0, 112)
     axE.set_yticks([0, 25, 50, 75, 100])
-    axE.set_ylabel('significantly locked (%)')
+    axE.set_ylabel('Significantly locked (%)')
     axE.legend(handles=[Patch(facecolor='0.55' if kind == 'data' else 'w',
                               edgecolor='0.35', hatch=HATCHES[kind],
                               label=label)

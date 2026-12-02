@@ -38,9 +38,9 @@ def plot(data):
     fig, axes = plt.subplots(1, 2, figsize=(4.0, 1.4))
     delta_ms = DELTA_SWEEP * 1e3
     for ax, key, xlabel, ylabel, ylim in (
-            (axes[0], 'rho', r'bin width $\Delta t$ (ms)',
+            (axes[0], 'rho', r'Bin width $\Delta t$ (ms)',
              r'$\overline{\rho}$', (0, 1)),
-            (axes[1], 'sttc', r'coincidence window $\Delta$ (ms)',
+            (axes[1], 'sttc', r'Coincidence window $\Delta$ (ms)',
              r'$\overline{\mathrm{STTC}}$', (-1, 1))):
         for name in ORDER:
             ax.plot(delta_ms, data[name][key], color=COLORS[name], label=name,
