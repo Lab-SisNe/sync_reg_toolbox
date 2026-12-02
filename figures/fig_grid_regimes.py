@@ -95,7 +95,7 @@ REGIME_NAMES = ['Q', 'SR', 'AR', 'AI', 'SI']
 COLORS = {'Q': '0.88', **REGIME_COLORS}
 AXIS_OF = {key: axis for axis, keys in AXES.items() for key in keys}
 NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': 'PLV',
-         'se': 'spectral entropy'}
+         'se': 'Spectral entropy'}
 PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'PLV', 'se': 'entropy'}
 HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se': -1}    # sign of the irregular or
                                                   # synchronous side
@@ -397,7 +397,7 @@ def gradient_map(ax, fig, b, quiet, vmax, steps):
     the borders (white).
     steps: the grid steps along g and eta."""
     show_map(ax, fig, np.where(quiet, np.nan, b['rate']), 'viridis',
-             'change per grid step', vmin=0, vmax=vmax)
+             'Change per grid step', vmin=0, vmax=vmax)
     d_g, d_eta = 2*steps[0], 2*steps[1]
     g = np.arange(G_LIM[0] + d_g/2, G_LIM[1], d_g)
     eta = np.arange(ETA_LIM[0] + d_eta/2, ETA_LIM[1], d_eta)
@@ -446,11 +446,11 @@ def plot(m, D, sigma, a):
     ax_cv2.set_title('CV$_2$', fontsize=FONTSIZE)
     ax_lv.set_title('$L_V$', fontsize=FONTSIZE)
     ax_plv.set_title('PLV', fontsize=FONTSIZE)
-    ax_se.set_title('spectral entropy', fontsize=FONTSIZE)
-    ax_grad_r.set_title('gradient of CV$_2$ and $L_V$', fontsize=FONTSIZE)
-    ax_grad_s.set_title('gradient of PLV and spectral entropy',
+    ax_se.set_title('Spectral entropy', fontsize=FONTSIZE)
+    ax_grad_r.set_title('Gradient of CV$_2$ and $L_V$', fontsize=FONTSIZE)
+    ax_grad_s.set_title('Gradient of PLV and spectral entropy',
                         fontsize=FONTSIZE)
-    ax_reg.set_title('regimes', fontsize=FONTSIZE)
+    ax_reg.set_title('Regimes', fontsize=FONTSIZE)
     for ax in [*axes.ravel(), ax_reg]:
         ax.set_xlim(*G_LIM)
         ax.set_ylim(*ETA_LIM)
@@ -458,14 +458,14 @@ def plot(m, D, sigma, a):
         ax.set_yticks([0, 1, 2, 3, 4])
         style(ax)
     for ax in (ax_grad_r, ax_grad_s, ax_reg):
-        ax.set_xlabel(r'relative inhibition $g$')
+        ax.set_xlabel(r'Relative inhibition $g$')
     for ax in axes[:2].ravel():
         ax.tick_params(labelbottom=False)
     for ax in (*axes[:, 0], ax_reg):
-        ax.set_ylabel(r'external drive $\eta$')
+        ax.set_ylabel(r'External drive $\eta$')
     fig.tight_layout(h_pad=1.2, w_pad=1.5)
     fig.canvas.draw()
-    for ax, name in zip(axes[0], ('regularity', 'synchrony')):
+    for ax, name in zip(axes[0], ('Regularity', 'Synchrony')):
         box = ax.get_position()
         fig.text((box.x0 + box.x1)/2, box.y1 + 0.035, name, ha='center',
                  va='bottom', fontsize=FONTSIZE + 1, fontweight='bold')

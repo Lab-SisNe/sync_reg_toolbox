@@ -69,7 +69,7 @@ def plot(results):
             ax_raster.plot(ts, np.full(len(ts), k), 'o', color=color,
                            markersize=1, markeredgewidth=0)
         ax_raster.set_ylim(0, N_RASTER)
-        ax_raster.set_ylabel('neuron index')
+        ax_raster.set_ylabel('Neuron index')
         g, eta = REGIMES[name]['g'], REGIMES[name]['eta']
         D = float(REGIMES[name]['D'] / ms)
         ax_raster.set_title(f'{name}: $g$ = {g:g}, $\\eta$ = {eta:g}, '

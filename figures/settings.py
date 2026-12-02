@@ -64,6 +64,7 @@ EDGE = 0.1                 # s, spikes this close to either end of the window
 
 # --- plots ------------------------------------------------------------------
 COLORS = {'SR': 'k', 'AR': 'C1', 'AI': 'C0', 'SI': 'C3'}
+MARKERS = {'AI': 'o', 'AR': '^', 'SI': 's', 'SR': 'D'}
 RASTER_START = 0.5         # s, start of the raster and rate windows
 FONTSIZE = 8
 FORMATS = ('svg', 'pdf')

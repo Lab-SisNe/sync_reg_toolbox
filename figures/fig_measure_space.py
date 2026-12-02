@@ -149,7 +149,7 @@ def grid_sttc(m, processes=2):
             for g, eta, rate in zip(m['g'], m['eta'], m['rate'])
             if rate >= gr.RATE_Q and key(g, eta) not in rows]
     if todo:
-        print(f'mean STTC at {len(DELTAS)} windows for {len(todo)} runs ...')
+        print(f'Mean STTC at {len(DELTAS)} windows for {len(todo)} runs ...')
         with Pool(processes, maxtasksperchild=1) as pool:
             for row in pool.imap_unordered(run_sttc, todo):
                 rows[key(row['g'], row['eta'])] = row
@@ -224,7 +224,7 @@ def draw(ax, x, y, p, names, near, active, kw, ylabel, delta, zoom):
         ax.yaxis.set_major_locator(FixedLocator(ZOOM_TICKS))
     ax.yaxis.set_major_formatter(FormatStrFormatter('%g'))
     ax.yaxis.set_minor_formatter(NullFormatter())
-    ax.set_xlabel(f'mean STTC ($\\Delta$ = {delta * 1e3:g} ms)')
+    ax.set_xlabel(f'Mean STTC ($\\Delta$ = {delta * 1e3:g} ms)')
     ax.set_ylabel(ylabel)
     style(ax)
 
@@ -256,7 +256,7 @@ def measure_row(ax, ax_b, m, x, names, near, active, kw, key, delta):
         if core.any():
             print(f"  {n} {core.sum()}: STTC {x[core].min():.3f} .. "
                   f"{x[core].max():.3f}, {key} {y[core].min():.4f} .. "
-                  f"{y[core].max():.2f}, median power "
+                  f"{y[core].max():.2f}, Median power "
                   f"{np.nanmedian(p[core]):.2f}")
 
 
@@ -277,8 +277,8 @@ def terms_panels(ax_g, ax_h, terms):
                   va='top', ha='right', transform=ax_g.get_xaxis_transform())
     ax_g.set_xlim(0, si['deltas'][-1] * 1e3)
     ax_g.set_ylim(0, None)
-    ax_g.set_xlabel('coincidence window $\\Delta$ (ms)')
-    ax_g.set_ylabel('fraction (mean over pairs)')
+    ax_g.set_xlabel('Coincidence window $\\Delta$ (ms)')
+    ax_g.set_ylabel('Fraction (mean over pairs)')
     ax_g.legend(frameon=False, loc='lower right', ncols=2,
                 handlelength=1.6, columnspacing=0.8)
 
@@ -293,7 +293,7 @@ def terms_panels(ax_g, ax_h, terms):
     ax_h.axvline(0, color='0.4', lw=0.6, ls='--')
     ax_h.set_xlim(DIFF_BINS[0], DIFF_BINS[-1])
     ax_h.set_xlabel('P $-$ T (pairs of SI)')
-    ax_h.set_ylabel('probability density')
+    ax_h.set_ylabel('Probability density')
     ax_h.legend(frameon=False, loc='upper right', handlelength=1.4)
     for ax in (ax_g, ax_h):
         style(ax)
@@ -326,7 +326,7 @@ def plot(m, names, near, sttc, terms, key='cv'):
     kinds = [('AI', 'o', 4, 1), ('AR', '^', 4, 1), ('SI', 's', 4, 1),
              ('SR', 'D', 3.5, 1)]
     if STAR_ALPHA > 0:
-        kinds.append(('transitional', '*', 6.5, STAR_ALPHA))
+        kinds.append(('Transitional', '*', 6.5, STAR_ALPHA))
     handles = [plt.Line2D([], [], ls='', marker=mk, mfc='0.8', mec='k',
                           mew=0.4, ms=ms, alpha=alpha, label=lb)
                for lb, mk, ms, alpha in kinds]
@@ -336,7 +336,7 @@ def plot(m, names, near, sttc, terms, key='cv'):
     cbar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=CMAP),
                         ax=[a for row in rows for a in row], pad=0.02,
                         fraction=0.03, aspect=40)
-    cbar.set_label('oscillatory power (fraction)')
+    cbar.set_label('Oscillatory power (fraction)')
     cbar.outline.set_linewidth(0.5)
     terms_panels(ax_g, ax_h, terms)
     axes = [a for row in rows for a in row] + [ax_g, ax_h]

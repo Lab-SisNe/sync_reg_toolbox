@@ -59,7 +59,7 @@ def plot(res):
             ax_raster.plot(ts, np.full(len(ts), offset + k), 'o', color=color,
                            markersize=1, markeredgewidth=0)
     ax_raster.set_ylim(0, N_E + N_I)
-    ax_raster.set_ylabel('neuron index')
+    ax_raster.set_ylabel('Neuron index')
 
     show = (res['t'] >= WINDOW[0]) & (res['t'] < WINDOW[1])
     t = res['t'][show]
@@ -67,7 +67,7 @@ def plot(res):
               label=rf'$S_E(t)$, $\tau_E$ = {TAU_E * 1e3:g} ms')
     ax_S.plot(t, res['S_I'][show], color=I_COLOR,
               label=rf'$S_I(t)$, $\tau_I$ = {TAU_I * 1e3:g} ms')
-    ax_S.set_ylabel('filtered rate (Hz)')
+    ax_S.set_ylabel('Filtered rate (Hz)')
     low, high = ax_S.get_ylim()
     ax_S.set_ylim(low, high + 0.5 * (high - low))     # room for the legend
     ax_S.legend(ncols=2, frameon=False, loc='upper center')
@@ -77,7 +77,7 @@ def plot(res):
     for ax in (ax_raster, ax_S, ax_L):
         ax.set_xlim(*WINDOW)
 
-    for key, color, label in (('r', E_COLOR, 'excitatory rate $r_E(t)$'),
+    for key, color, label in (('r', E_COLOR, 'Excitatory rate $r_E(t)$'),
                               ('L', L_COLOR, 'LFP proxy $L(t)$')):
         f, S = res['spectra'][key]
         ax_psd.loglog(f[1:], S[1:], color=color, label=label)

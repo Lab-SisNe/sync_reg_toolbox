@@ -71,7 +71,7 @@ def draw_column(axes, res, opt, color, label):
                        markersize=2, markeredgewidth=0)
     ax_raster.set_ylim(0, N_RASTER)
     ax_raster.set_title(label, color=color)
-    ax_raster.set_ylabel('neuron index')
+    ax_raster.set_ylabel('Neuron index')
 
     # B: rate of the E population, in bins of dt (light) and of rate_bin
     for t_m, r, kw in ((res['t_fine'], res['r_fine'], dict(alpha=0.3)),
