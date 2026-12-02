@@ -107,7 +107,7 @@ def network_panel(ax, rng):
                                 boxstyle='round,pad=0.008', facecolor='white',
                                 edgecolor=EXT_COLOR, lw=1, clip_on=False))
     ax.text((x0 + x1) / 2, (y0 + y1) / 2,
-            'external Poisson input to every neuron:\n'
+            'External Poisson input to every neuron:\n'
             r'$C_E$ sources at $\nu_{ext} = \eta\,\nu_{thr}$, weight $+J$',
             ha='center', va='center', fontsize=FONTSIZE - 1.5,
             color=EXT_COLOR)
@@ -118,7 +118,7 @@ def network_panel(ax, rng):
                                      shrinkA=1, shrinkB=0))
 
     ax.text(0.54, 0.02,
-            r'each neuron: $C_E = \epsilon N_E$ excitatory and '
+            r'Each neuron: $C_E = \epsilon N_E$ excitatory and '
             r'$C_I = \epsilon N_I$' '\n'
             r'inhibitory recurrent inputs, all with delay $D$',
             ha='center', va='bottom', fontsize=FONTSIZE - 1)
@@ -164,12 +164,12 @@ def psp_panel(ax_e, ax_i):
         ax.set_ylabel(r'$\Delta V_i$', fontsize=FONTSIZE)
     ax_e.set_ylim(-0.3, 2.0)
     ax_i.set_ylim(-1.9, 1.35)
-    ax_i.set_xlabel('time (schematic)', fontsize=FONTSIZE)
+    ax_i.set_xlabel('Time (schematic)', fontsize=FONTSIZE)
     # titles centered over the whole panel, y label included, to keep clear
     # of the y label of panel C
-    ax_e.set_title('presynaptic excitatory spike', fontsize=FONTSIZE,
+    ax_e.set_title('Presynaptic excitatory spike', fontsize=FONTSIZE,
                    color=E_COLOR, x=0.4)
-    ax_i.set_title('presynaptic inhibitory spike', fontsize=FONTSIZE,
+    ax_i.set_title('Presynaptic inhibitory spike', fontsize=FONTSIZE,
                    color=I_COLOR, x=0.4)
 
 
@@ -270,8 +270,8 @@ def grid_panel(ax):
     ax.set_ylim(0, top)
     ax.set_xticks([0, 2, 4, 6, 8])
     ax.set_yticks([0, 1, 2, 3, 4])
-    ax.set_xlabel(r'relative inhibition $g$')
-    ax.set_ylabel(r'external drive $\eta = \nu_{ext} / \nu_{thr}$')
+    ax.set_xlabel(r'Relative inhibition $g$')
+    ax.set_ylabel(r'External drive $\eta = \nu_{ext} / \nu_{thr}$')
     style(ax)
 
 
