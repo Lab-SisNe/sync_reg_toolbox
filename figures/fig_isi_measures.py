@@ -4,8 +4,8 @@
 #   A  the coefficient of variation of the interspike intervals (CV_ISI)
 #   B  CV2, from consecutive pairs of intervals
 #   C  the local variation L_V
-# from the spikes after T_START. Neurons with fewer than 3 spikes are left
-# out.
+# from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20)
+# spikes are left out (helpers/trains).
 #
 # Run from the repository root:
 #   python figures/fig_isi_measures.py
@@ -26,7 +26,8 @@ MEASURES = {'CV': (r'$\mathrm{CV_{ISI}}$', isi_cv_population),
 
 
 def measure(name):
-    """The values of the E neurons with at least 3 spikes, per measure."""
+    """The values of the E neurons with at least MIN_SPIKES spikes, per
+    measure."""
     data = simulate(name)
     values = {key: f(data['trains_E'], T_START, dt=data['dt'])
               for key, (_, f) in MEASURES.items()}

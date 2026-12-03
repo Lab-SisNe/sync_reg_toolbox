@@ -133,8 +133,10 @@ The names of the functions say what they take: one spike train
 (`cv2(ts)`), two trains (`sttc(ts_a, ts_b, ...)`), a population with one
 value per neuron (`*_population`), random pairs of a population
 (`*_pairs`), or a whole population or signal (`binned_rate`, `psd`, ...).
-Measures that are undefined for a neuron (e.g. with fewer than 3 spikes)
-return NaN, so summarize with `np.nanmean` or `np.nanmedian`.
+Measures that are undefined for a neuron return NaN, so summarize with
+`np.nanmean` or `np.nanmedian`. The regularity measures (CV_ISI, CV₂,
+L_V) are NaN for a neuron with fewer than 20 spikes in the window
+(`MIN_SPIKES` in `helpers/trains.py`; `min_spikes=` changes it per call).
 
 | Level | Measure | Module | Main functions |
 |---|---|---|---|

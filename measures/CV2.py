@@ -9,9 +9,10 @@ Metric
     over its n - 1 intervals. 0 = periodic, 1 = Poisson.
 
 Functions
-    cv2(ts)
+    cv2(ts, min_spikes=MIN_SPIKES)
         CV2 of one sorted spike train
-    cv2_population(trains, t_start=0.0, t_end=None, dt=None)
+    cv2_population(trains, t_start=0.0, t_end=None, dt=None,
+                   min_spikes=MIN_SPIKES)
         CV2 of every neuron, from its spikes in [t_start, t_end)
 
 Example
@@ -20,7 +21,10 @@ Example
 
 Notes
     trains is a list of spike-time arrays, one per neuron (seconds).
-    Neurons with fewer than 3 spikes get NaN. A slow change of the rate
+    Neurons with fewer than min_spikes spikes in the window get NaN
+    (MIN_SPIKES = 20 by default, helpers/trains; never fewer than 3, the
+    least the formula needs), so that the measure is not dominated by the
+    few intervals of sparsely firing neurons. A slow change of the rate
     affects adjacent intervals almost equally, so CV2 stays low for regular
     firing with a drifting rate, where CV_ISI is inflated. dt (optional) is
     the step of the grid the spike times lie on; given, the window is
@@ -30,20 +34,22 @@ Notes
 
 import numpy as np
 
-from helpers.trains import window
+from helpers.trains import MIN_SPIKES, window
 
 
-def cv2(ts):
-    """CV2 of the sorted spike train ts; NaN with fewer than 3 spikes (no
-    pair of adjacent intervals)."""
-    I = np.diff(ts)
-    if len(I) < 2:
+def cv2(ts, min_spikes=MIN_SPIKES):
+    """CV2 of the sorted spike train ts; NaN with fewer than min_spikes
+    spikes (at least 3: no pair of adjacent intervals)."""
+    if len(ts) < max(min_spikes, 3):
         return np.nan
+    I = np.diff(ts)
     I_k, I_next = I[:-1], I[1:]
     return np.mean(2 * np.abs(I_next - I_k) / (I_next + I_k))
 
 
-def cv2_population(trains, t_start=0.0, t_end=None, dt=None):
+def cv2_population(trains, t_start=0.0, t_end=None, dt=None,
+                   min_spikes=MIN_SPIKES):
     """CV2 of every neuron, from its spikes in [t_start, t_end)."""
-    return np.array([cv2(window(ts, t_start, t_end, dt)) for ts in trains],
+    return np.array([cv2(window(ts, t_start, t_end, dt), min_spikes)
+                     for ts in trains],
                     dtype=float)

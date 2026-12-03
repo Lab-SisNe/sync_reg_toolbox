@@ -18,6 +18,11 @@ Functions
     binned_counts(ts, bin_size, t_start, n_bins, dt=None)
         spike counts of one train in consecutive bins
 
+Constants
+    MIN_SPIKES = 20
+        least number of spikes of a neuron in the window for its
+        regularity measures (CV_ISI, CV2, L_V); below it they are NaN
+
 Notes
     dt (optional) is the step of the grid the spike times lie on; given,
     windows and bins are computed in whole steps, otherwise with a margin
@@ -27,6 +32,8 @@ Notes
 import numpy as np
 
 from helpers.time_grid import bins, in_window
+
+MIN_SPIKES = 20            # least spikes of a neuron for CV_ISI, CV2, L_V
 
 
 def window(ts, t_start=0.0, t_end=None, dt=None):
