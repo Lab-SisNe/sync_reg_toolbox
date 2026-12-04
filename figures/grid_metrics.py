@@ -7,7 +7,7 @@
 #   f_peak      dominant frequency of the network rate
 #   plv         phase locking of the neurons to the network rhythm: the
 #               square root of their mean PPC (measures.PPC, own spikes left
-#               out of the rate; phases in f_peak +- HALF_BAND), an estimate
+#               out of the rate; phases in the band of phase_band), an estimate
 #               of the PLV without the bias of neurons with few spikes
 #   se          spectral entropy of the network rate in ENTROPY_RANGE
 #   power       fraction of the power of the network rate in F_PEAK_RANGE
@@ -61,8 +61,9 @@ def run_metrics(path):
     from measures.pearson import pearson_pairs
     from measures.spectral_entropy import spectral_entropy
     from network.grid import load_run
-    from settings import (EDGE, ENTROPY_RANGE, F_PEAK_RANGE, N_PAIRS, SEED,
-                          STTC_DELTA, T_START, network_psd, phase_band)
+    from settings import (EDGE, ENTROPY_RANGE, F_PEAK_RANGE, HALF_BAND,
+                          N_PAIRS, SEED, STTC_DELTA, T_START, network_psd,
+                          phase_band)
 
     data = load_run(path)
     trains = data['trains_E'] + data['trains_I']
@@ -80,7 +81,7 @@ def run_metrics(path):
     row['se'] = spectral_entropy(f, S, *ENTROPY_RANGE)
     row['f_peak'], band = phase_band(data)
     in_range = (f >= F_PEAK_RANGE[0]) & (f <= F_PEAK_RANGE[1])
-    in_band = (f >= band[0]) & (f <= band[1])
+    in_band = np.abs(f - row['f_peak']) <= HALF_BAND
     row['power'] = S[in_band].sum() / S[in_range].sum()
     ppc = ppc_population(trains, dt, T_START, t_end, band, edge=EDGE)
     row['plv'] = np.sqrt(max(np.nanmean(ppc), 0))

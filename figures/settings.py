@@ -49,10 +49,11 @@ SEGMENT = 0.5              # s, Welch segment of every PSD (2 Hz resolution)
 PSD_F_MAX = 2000           # Hz, upper limit of the frequency axis of the PSDs
 F_PEAK_RANGE = (5, 3500)   # Hz, where the dominant frequency is looked for: the
                            # volleys of most SR runs (g < 3) come at 1 to 3.5 kHz
-HALF_BAND = 10.0           # Hz, phases are taken in f_peak +- HALF_BAND
-ENTROPY_RANGE = (10, 1000) # Hz, frequency range of the spectral entropy: the
-                           # ~950 Hz lines of the strongly driven runs (g < 3)
-                           # count as peaks
+PHASE_BAND = 0.2           # phases are taken in f_peak +- this fraction of it: as
+                           # wide, relative to the rhythm, at 100 Hz as at 3 kHz
+HALF_BAND = 10.0           # Hz, the oscillatory power is that in f_peak +- HALF_BAND
+ENTROPY_RANGE = (10, 3500) # Hz, frequency range of the spectral entropy, up
+                           # to the top of F_PEAK_RANGE
 STTC_DELTA = 5e-3          # s, STTC coincidence window and Pearson bin
 DELTA_SWEEP = np.round(np.linspace(0.1, 20, 51), 1) * 1e-3
                            # s, the same when swept (whole simulation steps)
@@ -105,11 +106,11 @@ def network_psd(data):
 
 def phase_band(data):
     """f_peak, the dominant frequency of the whole-network rate in
-    F_PEAK_RANGE, and the band (f_peak - HALF_BAND, f_peak + HALF_BAND)
-    where phases are taken (its lower edge at least f_peak / 2)."""
+    F_PEAK_RANGE, and the band f_peak +- PHASE_BAND f_peak where phases
+    are taken."""
     f, S = network_psd(data)
     f_peak = peak_frequency(f, S, *F_PEAK_RANGE)
-    return f_peak, (max(f_peak - HALF_BAND, f_peak / 2), f_peak + HALF_BAND)
+    return f_peak, ((1 - PHASE_BAND) * f_peak, (1 + PHASE_BAND) * f_peak)
 
 
 def style(ax):

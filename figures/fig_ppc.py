@@ -4,8 +4,8 @@
 #
 # For every neuron i (E and I together), the phase of each of its spikes is
 # the Hilbert phase of the population rate of the other neurons, r_{-i}(t),
-# band-passed in f_peak +- HALF_BAND around the peak of the PSD of the rate
-# r(t) (settings; 0 = peak of the filtered rate).
+# band-passed in f_peak +- 20% (PHASE_BAND) around the peak of the PSD of the
+# rate r(t) (settings; 0 = peak of the filtered rate).
 #
 # (A) PSD of r(t); shaded: the band of each regime. SR is a control: its
 #     rhythm, of period about D, is faster than the neurons fire (each fires

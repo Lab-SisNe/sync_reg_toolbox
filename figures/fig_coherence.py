@@ -8,10 +8,10 @@
 # convolved with a unit-area exponential kernel of time constant TAU_E,
 # sampled every BIN (measures.LFP.filtered_population_activity), from
 # T_START on. f_peak is the dominant frequency of the whole-network rate of
-# the SI regime, and phases are taken in f_peak +- HALF_BAND (settings), with
-# EDGE dropped at each end of the phase series. Time-shifted control: L_2
-# circularly shifted by half the recording, which keeps the statistics of
-# each signal but breaks their alignment in time.
+# the SI regime, and phases are taken in f_peak +- 20% (PHASE_BAND of
+# settings), with EDGE dropped at each end of the phase series. Time-shifted
+# control: L_2 circularly shifted by half the recording, which keeps the
+# statistics of each signal but breaks their alignment in time.
 #
 # (A) C_12(f_peak) for n in SIZES: mean +- SD over N_DRAWS random pairs of
 #     groups. Dotted: time-shifted control.
