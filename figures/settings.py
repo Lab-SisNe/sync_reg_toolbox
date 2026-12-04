@@ -47,12 +47,12 @@ T_START = 0.5              # s, initial transient left out of every analysis
 # below the ~476 Hz of SR and the ~950 Hz rhythms of g < 3)
 SEGMENT = 0.5              # s, Welch segment of every PSD (2 Hz resolution)
 PSD_F_MAX = 2000           # Hz, upper limit of the frequency axis of the PSDs
-F_PEAK_RANGE = (5, 1000)   # Hz, where the dominant frequency is looked for
+F_PEAK_RANGE = (5, 3500)   # Hz, where the dominant frequency is looked for: the
+                           # volleys of most SR runs (g < 3) come at 1 to 3.5 kHz
 HALF_BAND = 10.0           # Hz, phases are taken in f_peak +- HALF_BAND
-ENTROPY_RANGE = (10, 1000) # Hz, frequency range of the spectral entropy, up
-                           # to the top of F_PEAK_RANGE: the fast rhythms of
-                           # the strongly driven runs (~950 Hz at g < 3), to
-                           # which the PLV is measured, count as peaks
+ENTROPY_RANGE = (10, 1000) # Hz, frequency range of the spectral entropy: the
+                           # ~950 Hz lines of the strongly driven runs (g < 3)
+                           # count as peaks
 STTC_DELTA = 5e-3          # s, STTC coincidence window and Pearson bin
 DELTA_SWEEP = np.round(np.linspace(0.1, 20, 51), 1) * 1e-3
                            # s, the same when swept (whole simulation steps)
