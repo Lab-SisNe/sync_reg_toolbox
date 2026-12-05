@@ -49,11 +49,7 @@ micromamba run -p ./.micromamba python validation/run_validation.py
 
 or activate it first with `micromamba activate ./.micromamba`. Run
 the scripts in `figures/` from the repository root: the grid figures read
-the grid from `data/` by a relative path. For Jupyter, register the environment as a kernel:
-
-```bash
-micromamba run -p ./.micromamba python -m ipykernel install --user --name sync_reg_measures
-```
+the grid from `data/` by a relative path.
 
 ## Repository layout
 
