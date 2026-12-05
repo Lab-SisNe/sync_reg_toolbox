@@ -172,6 +172,15 @@ connectivity='bernoulli')` simulates N leaky integrate-and-fire neurons
 transmission delay D, relative inhibition g, and external Poisson drive
 eta = nu_ext / nu_thr.
 
+The anchor regimes are four fixed parameter sets of the network (`REGIMES`
+in `network/run_brunel.py`), one typical example of each regime of Brunel
+(2000): synchronous regular (SR), asynchronous regular (AR), asynchronous
+irregular (AI) and synchronous irregular (SI). They are the reference
+points of the study: every figure that compares regimes uses these four
+runs, and the grid maps mark them. Each is a run of the (g, eta) grid
+below, well inside its region of the regime map (see
+`network/README.md`).
+
 ### The (g, eta) grid
 
 `network/grid.py` simulates the network on a 20 × 20 grid covering the

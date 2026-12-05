@@ -16,6 +16,14 @@ neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
 refractory period).
 
+The anchor regimes are four fixed parameter sets of the network (`REGIMES`
+in `network/run_brunel.py`), one typical example of each regime of Brunel
+(2000): synchronous regular (SR), asynchronous regular (AR), asynchronous
+irregular (AI) and synchronous irregular (SI). They are the reference
+points of the study: every figure that compares regimes uses these four
+runs, and the grid maps mark them. Each is a run of the grid, well inside
+its region of the regime map; how they are chosen is described below.
+
 ## Stored runs and anchor regimes
 
 Runs already stored are skipped, so an interrupted grid resumes where it
