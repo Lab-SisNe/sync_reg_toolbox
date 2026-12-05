@@ -1,22 +1,23 @@
 """
 Every measure of measures/ next to its reference implementation.
 
-For each measure there is one function, compute(case) -> (ours, reference),
-that applies our code and the reference to exactly the same input (the
-same spike trains, pairs or signal) and returns two arrays of the same
-shape. The references are Elephant and PySpike and, for measures these
+For each measure there is one function,
+compute(case) -> (sync_reg, reference), that applies the code from this
+toolbox and the reference to exactly the same input (the same spike
+trains, pairs or signal) and returns two arrays of the same shape. The
+references are Elephant and PySpike and, for measures these
 toolkits do not provide, statsmodels, antropy, specparam, neurolib
 (Kuramoto order parameter) and Spynal (PPC). The synchrony
 index chi and the synaptic-current LFP proxy have no reference
 implementation: their compute returns None as reference.
 
 Where the reference uses a different convention, the reference is called
-with the option that matches our definition (e.g. ddof=1), or its output is
-converted exactly, and the docstring says so. The LFP proxies and the
+with the option that matches the toolbox's definition (e.g. ddof=1), or its
+output is converted exactly, and the docstring says so. The LFP proxies and the
 spike-population PLV are the exception: there Elephant keeps its defaults
 (apart from a causal, non-centred kernel for the filtered-spikes proxy), and
-the remaining differences are shown. Our functions are called as they
-are.
+the remaining differences are shown. The toolbox functions are called as
+they are.
 
 At the end, CHECKS lists all of them with the number shown in the matrix
 (the summary).
@@ -34,34 +35,36 @@ from scipy.signal import welch
 
 from cases import DT, N, NU, T
 
-# --- our implementations (the code under test) ---------------------------
+# --- toolbox implementations (the code under test) -----------------------
 # Several take the name of the check that uses them below, so they are
-# imported as our_<name>.
+# imported as sync_reg_<name>.
 from measures.autocovariance import autocovariance, oscillation_period
-from measures.coherence import coherence as our_coherence
+from measures.coherence import coherence as sync_reg_coherence
 from measures.CV2 import cv2_population
-from measures.cross_correlation import cross_correlogram as our_cross_correlogram
+from measures.cross_correlation import (
+    cross_correlogram as sync_reg_cross_correlogram)
 from measures.FF import fano_factor_population
 from measures.FR import firing_rate_population
 from measures.ISI_CV import isi_cv_population
-from measures.ISI_hist import isi_histogram as our_isi_histogram
+from measures.ISI_hist import isi_histogram as sync_reg_isi_histogram
 from measures.kuramoto import kuramoto_profile
 from measures.LFP import lfp_proxy, lfp_rate_proxy, phenomenological_lfp
 from measures.LV import lv_population
-from measures.pearson import pearson as our_pearson
+from measures.pearson import pearson as sync_reg_pearson
 from measures.PLV import plv_population, plv_signal_pair
-from measures.pop_rate import binned_rate as our_binned_rate
-from measures.pop_rate_kernel import kernel_rate as our_kernel_rate
+from measures.pop_rate import binned_rate as sync_reg_binned_rate
+from measures.pop_rate_kernel import kernel_rate as sync_reg_kernel_rate
 from measures.PPC import ppc_pairs, ppc_population
 from measures.PSD import multitaper_psd, peak_frequency, psd
 from measures.spectral_entropy import spectral_entropy
-from measures.spike_distances import (isi_distance as our_isi_distance,
-                                      spike_distance as our_spike_distance)
-from measures.STTC import sttc as our_sttc
-from measures.synchrony_index import (synchrony_index as our_synchrony_index,
-                                      synchrony_index_voltage)
-from measures.van_rossum import van_rossum as our_van_rossum
-from measures.victor_purpura import victor_purpura as our_victor_purpura
+from measures.spike_distances import (
+    isi_distance as sync_reg_isi_distance,
+    spike_distance as sync_reg_spike_distance)
+from measures.STTC import sttc as sync_reg_sttc
+from measures.synchrony_index import (
+    synchrony_index as sync_reg_synchrony_index, synchrony_index_voltage)
+from measures.van_rossum import van_rossum as sync_reg_van_rossum
+from measures.victor_purpura import victor_purpura as sync_reg_victor_purpura
 from helpers.trains import binned_counts
 from network.brian_data import network_rate
 
@@ -115,7 +118,7 @@ LFP_P, LFP_J, LFP_G, LFP_D = 0.1, 0.1, 5.0, 2e-3  # connection prob., J (mV), g,
 
 
 # --- adapters: the same spike trains in the format each code expects -------
-# (ours takes the list of spike-time arrays of the case as it is)
+# (sync_reg takes the list of spike-time arrays of the case as it is)
 
 def as_neo(train, shift=0.0):
     """neo.SpikeTrain on [0, T], what Elephant takes."""
@@ -137,7 +140,7 @@ def pairs(case):
 def population_rate(trains, bin_size=BIN_RATE):
     """Spikes per bin / (number of neurons * bin), in Hz. Counted on
     integer time steps, so a spike on a bin edge is never misplaced; this
-    is the input signal, shared by ours and the reference."""
+    is the input signal, shared by sync_reg and the reference."""
     steps_per_bin = int(round(bin_size / DT))
     n_bins = int(round(T / bin_size))
     steps = np.round(np.concatenate(trains) / DT).astype(int)
@@ -188,49 +191,51 @@ def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
 def firing_rate(case):
     """nu_i = n_i / T. Reference: Elephant st.mean_firing_rate."""
     trains = case.trains[:N_SINGLE]
-    ours = firing_rate_population(trains, 0.0, T, dt=DT)
+    sync_reg = firing_rate_population(trains, 0.0, T, dt=DT)
     ref = [st.mean_firing_rate(as_neo(t)).rescale('Hz').magnitude.item()
            for t in trains]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def isi_histogram(case):
     """Pooled ISI histogram (1 ms bins). Reference: Elephant st.isi, then
-    np.histogram. The ISIs are whole numbers of DT steps, so ours bins
+    np.histogram. The ISIs are whole numbers of DT steps, so sync_reg bins
     them in whole steps (dt=DT); np.histogram gets the edges moved half a
     step down, between grid points, where float rounding cannot move an
     ISI across an edge."""
     trains = case.trains[:N_SINGLE]
-    edges, ours = our_isi_histogram(trains, ISI_BIN, max_isi=ISI_MAX, dt=DT)
+    edges, sync_reg = sync_reg_isi_histogram(trains, ISI_BIN, max_isi=ISI_MAX,
+                                        dt=DT)
     isis = np.concatenate([st.isi(as_neo(t)).rescale('s').magnitude
                            for t in trains])
     ref, _ = np.histogram(isis, bins=edges - DT / 2)
-    return ours, ref
+    return sync_reg, ref
 
 
 def cv_isi(case):
     """CV of the ISIs. Reference: Elephant st.cv(st.isi(train), ddof=1).
-    Elephant's default (ddof=0) divides the variance by n, ours by n - 1."""
+    Elephant's default (ddof=0) divides the variance by n, sync_reg by
+    n - 1."""
     trains = case.trains[:N_SINGLE]
-    ours = isi_cv_population(trains, dt=DT)
+    sync_reg = isi_cv_population(trains, dt=DT)
     ref = [st.cv(st.isi(as_neo(t)).magnitude, ddof=1) for t in trains]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def cv2(case):
     """CV2. Reference: Elephant st.cv2(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = cv2_population(trains, dt=DT)
+    sync_reg = cv2_population(trains, dt=DT)
     ref = [st.cv2(st.isi(as_neo(t)).magnitude) for t in trains]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def lv(case):
     """L_V. Reference: Elephant st.lv(st.isi(train))."""
     trains = case.trains[:N_SINGLE]
-    ours = lv_population(trains, dt=DT)
+    sync_reg = lv_population(trains, dt=DT)
     ref = [st.lv(st.isi(as_neo(t)).magnitude) for t in trains]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def fano_factor(case):
@@ -239,10 +244,10 @@ def fano_factor(case):
     its list of spike trains (cut with neo's time_slice). time_slice keeps
     both ends of a window, so the windows are moved half a time step back:
     on the DT grid they then hold the same spikes as [t_k, t_k + w).
-    st.fanofactor divides the variance by n, ours by n - 1 (as CV_ISI):
+    st.fanofactor divides the variance by n, sync_reg by n - 1 (as CV_ISI):
     its values are multiplied by n / (n - 1), an exact conversion."""
     trains = case.trains[:N_SINGLE]
-    ours = fano_factor_population(trains, BIN_FANO, 0.0, T, dt=DT)
+    sync_reg = fano_factor_population(trains, BIN_FANO, 0.0, T, dt=DT)
     n = int(round(T / BIN_FANO))
     starts = np.arange(n) * BIN_FANO - DT / 2
     ref = []
@@ -251,7 +256,7 @@ def fano_factor(case):
         windows = [train.time_slice(a * pq.s, (a + BIN_FANO) * pq.s)
                    for a in starts]
         ref.append(st.fanofactor(windows) * n / (n - 1))
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 # =============================================================================
@@ -262,88 +267,90 @@ def cross_correlogram(case):
     """Cross-correlogram, normalized by nu_a nu_b (1 - |tau|/T) (1 = chance).
     Reference: Elephant corr.cross_correlation_histogram.
 
-    Elephant bins each train and then correlates the counts; we bin the
-    spike-time differences. The two agree exactly when the bin is the time
+    Elephant bins each train and then correlates the counts; sync_reg bins
+    the spike-time differences. The two agree exactly when the bin is the time
     step DT, so both are computed with bins of DT; the matrix then reads
     the 10 lags in [-0.5, 0.5) ms, i.e. a 1 ms bin centred on zero."""
     K = int(round(CCG_MAX_LAG / DT))
     lags = np.arange(-K, K + 1) * DT
-    ours, ref = [], []
+    sync_reg, ref = [], []
     for a, b in pairs(case):
-        ours.append(our_cross_correlogram(a, b, DT, CCG_MAX_LAG, 0.0, T,
-                                          normalize=True, dt=DT)[1])
+        sync_reg.append(sync_reg_cross_correlogram(
+            a, b, DT, CCG_MAX_LAG, 0.0, T, normalize=True, dt=DT)[1])
         binned = [conv.BinnedSpikeTrain(as_neo(x), bin_size=DT * pq.s,
                                         t_start=0 * pq.s, t_stop=T * pq.s)
                   for x in (a, b)]
         counts, _ = corr.cross_correlation_histogram(*binned, window=[-K, K])
         chance = (len(a) / T) * (len(b) / T) * (1 - np.abs(lags) / T)
         ref.append(counts.magnitude.ravel() / (T * DT) / chance)
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def pearson(case):
     """Binned Pearson correlation (5 ms bins). Reference: Elephant
     corr.correlation_coefficient on a conv.BinnedSpikeTrain."""
     n_bins = int(round(T / BIN_PEARSON))
-    ours, ref = [], []
+    sync_reg, ref = [], []
     for a, b in pairs(case):
-        ours.append(our_pearson(
+        sync_reg.append(sync_reg_pearson(
             binned_counts(a, BIN_PEARSON, 0.0, n_bins, dt=DT),
             binned_counts(b, BIN_PEARSON, 0.0, n_bins, dt=DT)))
         binned = conv.BinnedSpikeTrain([as_neo(a), as_neo(b)],
                                        bin_size=BIN_PEARSON * pq.s,
                                        t_start=0 * pq.s, t_stop=T * pq.s)
         ref.append(corr.correlation_coefficient(binned)[0, 1])
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def sttc(case):
     """STTC (Delta = 5 ms). Reference: Elephant
     corr.spike_time_tiling_coefficient. The spike times are on the DT grid,
-    so ours compares them in whole steps (dt=DT)."""
-    ours = [our_sttc(a, b, DELTA_STTC, 0.0, T, dt=DT) for a, b in pairs(case)]
+    so sync_reg compares them in whole steps (dt=DT)."""
+    sync_reg = [sync_reg_sttc(a, b, DELTA_STTC, 0.0, T, dt=DT)
+                for a, b in pairs(case)]
     ref = [corr.spike_time_tiling_coefficient(as_neo(a), as_neo(b),
                                               dt=DELTA_STTC * pq.s)
            for a, b in pairs(case)]
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def victor_purpura(case):
     """Victor-Purpura distance (q = 100/s). Reference: Elephant
     dis.victor_purpura_distance."""
-    ours = [our_victor_purpura(a, b, Q_VP) for a, b in pairs(case)]
+    sync_reg = [sync_reg_victor_purpura(a, b, Q_VP) for a, b in pairs(case)]
     ref = [dis.victor_purpura_distance([as_neo(a), as_neo(b)],
                                        cost_factor=Q_VP * pq.Hz)[0, 1]
            for a, b in pairs(case)]
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def van_rossum(case):
     """van Rossum distance (tau = 10 ms). Reference: Elephant
-    dis.van_rossum_distance, which integrates to infinity (ours is called
+    dis.van_rossum_distance, which integrates to infinity (sync_reg is called
     with t_end=np.inf) and normalizes by 2/tau instead of 1/tau (van Rossum
     2001): its values are divided by sqrt(2), an exact conversion."""
-    ours = [our_van_rossum(a, b, TAU_VR, np.inf) for a, b in pairs(case)]
+    sync_reg = [sync_reg_van_rossum(a, b, TAU_VR, np.inf)
+                for a, b in pairs(case)]
     ref = [dis.van_rossum_distance([as_neo(a), as_neo(b)],
                                    time_constant=TAU_VR * pq.s)[0, 1]
            / np.sqrt(2) for a, b in pairs(case)]
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def isi_distance(case):
     """ISI-distance on [0, T]. Reference: PySpike isi_distance."""
-    ours = [our_isi_distance(a, b, 0.0, T) for a, b in pairs(case)]
+    sync_reg = [sync_reg_isi_distance(a, b, 0.0, T) for a, b in pairs(case)]
     ref = [pyspike.isi_distance(as_pyspike(a), as_pyspike(b))
            for a, b in pairs(case)]
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 def spike_distance(case):
     """SPIKE-distance on [0, T]. Reference: PySpike spike_distance."""
-    ours = [our_spike_distance(a, b, 0.0, T) for a, b in pairs(case)]
+    sync_reg = [sync_reg_spike_distance(a, b, 0.0, T) for a, b in pairs(case)]
     ref = [pyspike.spike_distance(as_pyspike(a), as_pyspike(b))
            for a, b in pairs(case)]
-    return np.array(ours), np.array(ref)
+    return np.array(sync_reg), np.array(ref)
 
 
 # =============================================================================
@@ -353,28 +360,28 @@ def spike_distance(case):
 def binned_rate(case):
     """Population rate in 1 ms bins. Reference: Elephant st.time_histogram
     (output='rate')."""
-    _, ours = our_binned_rate(case.trains, BIN_RATE, 0.0, T, dt=DT)
+    _, sync_reg = sync_reg_binned_rate(case.trains, BIN_RATE, 0.0, T, dt=DT)
     ref = st.time_histogram([as_neo(t) for t in case.trains],
                             bin_size=BIN_RATE * pq.s, t_start=0 * pq.s,
                             t_stop=T * pq.s, output='rate')
-    return ours, ref.rescale('Hz').magnitude.ravel()
+    return sync_reg, ref.rescale('Hz').magnitude.ravel()
 
 
 def kernel_rate(case):
     """Population rate smoothed by a Gaussian kernel (h = 2 ms, cut at
     4h). Reference: Elephant st.instantaneous_rate (GaussianKernel,
     cutoff=4), averaged over the neurons."""
-    _, ours = our_kernel_rate(case.trains, H, DT, 0.0, T)
+    _, sync_reg = sync_reg_kernel_rate(case.trains, H, DT, 0.0, T)
     ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s),
                         cutoff=4.0)
-    return ours, ref
+    return sync_reg, ref
 
 
 def synchrony_index(case):
     """Synchrony index chi of the spike trains filtered by a Gaussian
     kernel (h = 2 ms). No reference implementation."""
-    ours = our_synchrony_index(case.trains, H, DT, 0.0, T)
-    return np.array([ours]), None
+    sync_reg = sync_reg_synchrony_index(case.trains, H, DT, 0.0, T)
+    return np.array([sync_reg]), None
 
 
 def filtered_signals(case):
@@ -393,8 +400,8 @@ def synchrony_index_signals(case):
     the filter onset). No reference implementation."""
     u = filtered_signals(case)
     t = np.arange(u.shape[1]) * DT_SIGNAL
-    ours = synchrony_index_voltage(t, u, t_start=T_SKIP)
-    return np.array([ours]), None
+    sync_reg = synchrony_index_voltage(t, u, t_start=T_SKIP)
+    return np.array([sync_reg]), None
 
 
 def kuramoto_check(case):
@@ -405,7 +412,7 @@ def kuramoto_check(case):
 
     neurolib finds the spikes as the peaks of each trace
     (scipy.signal.find_peaks) and ramps the phase linearly from 0 to 2 pi
-    between consecutive peaks, as ours; the first and the last sample of a
+    between consecutive peaks, as sync_reg; the first and the last sample of a
     trace count as peaks. To give it the same spikes and the same phases:
     - the traces are sampled every DT/2, with the spike of step k at sample
       2k: on the DT grid, two spikes of a neuron one step apart would form
@@ -413,61 +420,61 @@ def kuramoto_check(case):
     - distance=None and prominence=None, so that no peak is filtered out:
       the defaults (10 samples, 5) drop spikes closer than 10 samples and
       every peak of height 1;
-    - its output is read every second sample, at the times k DT of ours;
+    - its output is read every second sample, at the times k DT of sync_reg;
     - the window starts and ends T_KURAMOTO from the ends of the trains,
       where every neuron has fired before and fires after. Outside it the
-      two differ by definition: ours leaves a neuron out before its first
+      two differ by definition: sync_reg leaves a neuron out before its first
       and from its last spike, neurolib ramps its phase from the first
       sample of the trace and up to the last one."""
     t_end = T - T_KURAMOTO
-    _, ours = kuramoto_profile(case.trains, DT, T_KURAMOTO, t_end)
+    _, sync_reg = kuramoto_profile(case.trains, DT, T_KURAMOTO, t_end)
     traces = np.zeros((N, 2 * int(round(T / DT))))
     for j, train in enumerate(case.trains):
         traces[j, 2 * np.round(train / DT).astype(int)] = 1.0
     ref = neurolib_kuramoto(traces, distance=None, prominence=None)
     k0, k1 = int(round(T_KURAMOTO / DT)), int(round(t_end / DT))
-    return ours, ref[2 * k0:2 * k1:2]
+    return sync_reg, ref[2 * k0:2 * k1:2]
 
 
 def autocovariance_check(case):
     """Autocovariance of the population rate, lags 0 .. 100 ms. Reference:
     statsmodels acovf (adjusted=False: divided by n, mean removed)."""
     x, _, _ = signals(case)
-    _, ours = autocovariance(x, BIN_RATE, MAX_LAG)
+    _, sync_reg = autocovariance(x, BIN_RATE, MAX_LAG)
     ref = acovf(x, adjusted=False, demean=True, fft=True,
                 nlag=int(round(MAX_LAG / BIN_RATE)))
-    return ours, ref
+    return sync_reg, ref
 
 
 def psd_welch(case):
     """PSD of the population rate by Welch (1 s Hann segments, 50%
     overlap). Reference: Elephant spec.welch_psd."""
     x, _, _ = signals(case)
-    _, ours = psd(x, BIN_RATE, SEGMENT)
+    _, sync_reg = psd(x, BIN_RATE, SEGMENT)
     _, ref = spec.welch_psd(x, fs=1 / BIN_RATE,
                             len_segment=int(round(SEGMENT / BIN_RATE)),
                             overlap=0.5)
-    return ours, np.asarray(ref)
+    return sync_reg, np.asarray(ref)
 
 
 def psd_multitaper(case):
     """PSD of the population rate by the multitaper method (W = 1 Hz, so
     2TW - 1 = 39 tapers). Reference: Elephant spec.multitaper_psd, given the
     mean-removed signal (it does not remove the mean itself). Elephant
-    doubles the Nyquist bin, ours does not (as scipy.signal.welch): the
+    doubles the Nyquist bin, sync_reg does not (as scipy.signal.welch): the
     Nyquist bin is left out. Remaining difference: Elephant uses periodic
-    Slepian tapers (dpss(sym=False)), ours symmetric ones (sym=True)."""
+    Slepian tapers (dpss(sym=False)), sync_reg symmetric ones (sym=True)."""
     x, _, _ = signals(case)
-    _, ours = multitaper_psd(x, BIN_RATE, MT_W)
+    _, sync_reg = multitaper_psd(x, BIN_RATE, MT_W)
     nw = T * MT_W
     _, ref = spec.multitaper_psd(x - x.mean(), fs=1 / BIN_RATE, nw=nw,
                                  num_tapers=int(np.floor(2 * nw)) - 1)
-    return ours[:-1], np.asarray(ref).ravel()[:-1]
+    return sync_reg[:-1], np.asarray(ref).ravel()[:-1]
 
 
 def welch_input(case):
     """The Welch PSD of the population rate (scipy.signal.welch), the input
-    of the spectral entropy and of f_peak, shared by ours and the
+    of the spectral entropy and of f_peak, shared by sync_reg and the
     reference."""
     x, _, _ = signals(case)
     return welch(x, fs=1 / BIN_RATE, nperseg=int(round(SEGMENT / BIN_RATE)))
@@ -476,10 +483,10 @@ def welch_input(case):
 def peak_frequency_check(case):
     """Dominant frequency f_peak in 5-495 Hz. Reference: specparam
     (formerly FOOOF) SpectralModel, the centre frequency of its strongest
-    peak; NaN if it finds no peak or cannot fit. Ours returns a bin of the
+    peak; NaN if it finds no peak or cannot fit. sync_reg returns a bin of the
     PSD (1 Hz apart), specparam the centre of a fitted Gaussian."""
     f, S = welch_input(case)
-    ours = peak_frequency(f, S, *F_RANGE)
+    sync_reg = peak_frequency(f, S, *F_RANGE)
     ref = np.nan
     try:
         model = SpectralModel(aperiodic_mode='fixed', verbose=False)
@@ -489,7 +496,7 @@ def peak_frequency_check(case):
             ref = peaks[np.argmax(peaks[:, 1]), 0]
     except Exception:          # e.g. zero power somewhere: log10(0)
         pass
-    return np.array([ours]), np.array([ref])
+    return np.array([sync_reg]), np.array([ref])
 
 
 def spectral_entropy_check(case):
@@ -498,17 +505,17 @@ def spectral_entropy_check(case):
     on the population rate itself."""
     x, _, _ = signals(case)
     f, S = welch_input(case)
-    ours = spectral_entropy(f, S)
+    sync_reg = spectral_entropy(f, S)
     ref = antropy.spectral_entropy(x, sf=1 / BIN_RATE, method='welch',
                                    nperseg=int(round(SEGMENT / BIN_RATE)),
                                    normalize=True)
-    return np.array([ours]), np.array([ref])
+    return np.array([sync_reg]), np.array([ref])
 
 
 def elephant_phase(x, sampling=BIN_RATE):
     """Analytic signal of x (a rate sampled every `sampling` seconds) with
-    Elephant: sig.butter (4th order, zero-phase sosfiltfilt, as ours) and
-    sig.hilbert without padding (as ours; Elephant pads to the next power
+    Elephant: sig.butter (4th order, zero-phase sosfiltfilt, as sync_reg) and
+    sig.hilbert without padding (as sync_reg; Elephant pads to the next power
     of 2 by default)."""
     signal = neo.AnalogSignal(x[:, None], units='Hz',
                               sampling_period=sampling * pq.s,
@@ -528,16 +535,16 @@ def spike_plv(case):
     + ph.mean_phase_vector, given the spike times as they are.
     spike_triggered_phase takes the sample int((t - t0) / dt), which for a
     spike exactly on a sample time can round down to the previous sample
-    (e.g. 0.595 / 0.005 = 118.99...); ours guards against this, so the two
+    (e.g. 0.595 / 0.005 = 118.99...); sync_reg guards against this, so the two
     differ for those spikes."""
     _, _, second_half = signals(case)
     trains = case.trains[:N_SINGLE]
-    ours = plv_population(trains, second_half, BIN_RATE, 0.0, T, PLV_BAND)
+    sync_reg = plv_population(trains, second_half, BIN_RATE, 0.0, T, PLV_BAND)
     hilbert = elephant_phase(second_half)
     phases, _, _ = ph.spike_triggered_phase(
         hilbert, [as_neo(t) for t in trains], interpolate=False)
     ref = [ph.mean_phase_vector(np.asarray(p).ravel())[1] for p in phases]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def rate_without(case, left_out):
@@ -555,7 +562,7 @@ def spynal_ppc(z, trains):
     at step k at sample k), one trial per train so that two spikes at the
     same step are both kept, and are pooled in one window over the whole
     recording. Spikes closer than PPC_EDGE to either end are left out, as
-    in ours. Returns (PPC, number of spikes)."""
+    in sync_reg. Returns (PPC, number of spikes)."""
     n_steps = len(z)
     edge = int(round(PPC_EDGE / DT))
     spikes = np.zeros((1, n_steps, len(trains)), dtype=bool)
@@ -575,18 +582,18 @@ def spike_ppc(case):
     the other N - 1 neurons, in bins of DT, band 120-160 Hz, without the
     spikes closer than PPC_EDGE to either end (ppc_population's defaults).
 
-    Ours bins all the spikes once and removes the neuron's own ones from
+    sync_reg bins all the spikes once and removes the neuron's own ones from
     the analytic signal through the impulse response of band-pass +
     Hilbert transform (see PPC.py). Reference: for every neuron, the rate
     of the other neurons is built anew and band-passed and
     Hilbert-transformed with Elephant (rate_without), and Spynal's
     spike_field_ppc takes that analytic signal and the neuron's spikes
     (spynal_ppc)."""
-    ours = ppc_population(case.trains, DT, 0.0, T, PLV_BAND,
+    sync_reg = ppc_population(case.trains, DT, 0.0, T, PLV_BAND,
                           edge=PPC_EDGE)[:N_SINGLE]
     ref = [spynal_ppc(rate_without(case, {i}), [case.trains[i]])[0]
            for i in range(N_SINGLE)]
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def pair_ppc(case):
@@ -605,7 +612,7 @@ def pair_ppc(case):
                = [M (M - 1) PPC_ij,pooled - M_i (M_i - 1) PPC_i
                   - M_j (M_j - 1) PPC_j] / (2 M_i M_j),   M = M_i + M_j."""
     pair_list = np.array([(2 * k, 2 * k + 1) for k in range(N_PAIRS)])
-    _, ours = ppc_pairs(case.trains, DT, 0.0, T, PLV_BAND, pairs=pair_list,
+    _, sync_reg = ppc_pairs(case.trains, DT, 0.0, T, PLV_BAND, pairs=pair_list,
                         edge=PPC_EDGE)
     ref = []
     for i, j in pair_list:
@@ -615,7 +622,7 @@ def pair_ppc(case):
         p_j, M_j = spynal_ppc(z, [case.trains[j]])
         ref.append((M * (M - 1) * both - M_i * (M_i - 1) * p_i
                     - M_j * (M_j - 1) * p_j) / (2 * M_i * M_j))
-    return ours, np.array(ref)
+    return sync_reg, np.array(ref)
 
 
 def continuous_plv(case):
@@ -624,22 +631,22 @@ def continuous_plv(case):
     sig.hilbert for the phases, then ph.phase_locking_value, which averages
     over trials: the time samples are passed as the trials."""
     _, first, second_half = signals(case)
-    ours = plv_signal_pair(first, second_half, BIN_RATE, PLV_BAND)
+    sync_reg = plv_signal_pair(first, second_half, BIN_RATE, PLV_BAND)
     phase_1 = np.angle(elephant_phase(first).magnitude)
     phase_2 = np.angle(elephant_phase(second_half).magnitude)
     ref = ph.phase_locking_value(phase_1, phase_2)[0]
-    return np.array([ours]), np.array([ref])
+    return np.array([sync_reg]), np.array([ref])
 
 
 def coherence_check(case):
     """Coherence between the rates of the two halves of the population
     (Welch, 1 s segments). Reference: Elephant spec.welch_coherence."""
     _, first, second_half = signals(case)
-    _, ours = our_coherence(first, second_half, BIN_RATE, SEGMENT)
+    _, sync_reg = sync_reg_coherence(first, second_half, BIN_RATE, SEGMENT)
     ref = spec.welch_coherence(first, second_half, fs=1 / BIN_RATE,
                                len_segment=int(round(SEGMENT / BIN_RATE)),
                                overlap=0.5)[1]
-    return ours, np.asarray(ref)
+    return sync_reg, np.asarray(ref)
 
 
 # =============================================================================
@@ -652,17 +659,17 @@ def lfp_phenomenological(case):
     Elephant st.instantaneous_rate with an ExponentialKernel and its default
     cutoff, not centred: the proxy is causal by definition, while Elephant
     centres kernels on their median by default. Elephant cuts the kernel
-    5 tau after each spike (dropping exp(-5) = 0.7% of its area); ours does
+    5 tau after each spike (dropping exp(-5) = 0.7% of its area); sync_reg does
     not cut it."""
-    ours, _, _ = phenomenological_lfp(case.trains[:NE], case.trains[NE:], DT,
-                                      T, TAU_E, TAU_I, W_E, W_I)
+    sync_reg, _, _ = phenomenological_lfp(case.trains[:NE], case.trains[NE:],
+                                          DT, T, TAU_E, TAU_I, W_E, W_I)
     S_E = elephant_rate(case.trains[:NE],
                         kernels.ExponentialKernel(sigma=TAU_E * pq.s),
                         center=False)
     S_I = elephant_rate(case.trains[NE:],
                         kernels.ExponentialKernel(sigma=TAU_I * pq.s),
                         center=False)
-    return ours, W_E * S_E + W_I * S_I
+    return sync_reg, W_E * S_E + W_I * S_I
 
 
 def lfp_network(case):
@@ -689,22 +696,23 @@ def lfp_synaptic(case):
     """Synaptic-current proxy |I_E| + |I_I| (w_E = 1, w_I = -1), averaged
     over all neurons of lfp_network. No reference implementation."""
     trains_E, trains_I, synapses_E, synapses_I = lfp_network(case)
-    ours = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, LFP_J, LFP_G,
-                     LFP_D, DT, LFP_T, w_E=1.0, w_I=-1.0, n_sample=None)
-    return ours, None
+    sync_reg = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, LFP_J,
+                         LFP_G, LFP_D, DT, LFP_T, w_E=1.0, w_I=-1.0,
+                         n_sample=None)
+    return sync_reg, None
 
 
 def lfp_rate(case):
     """Whole-network rate smoothed by a Gaussian (sigma = 2 ms). Reference:
     Elephant st.instantaneous_rate (GaussianKernel) with its defaults.
-    Ours (scipy.ndimage.gaussian_filter1d) cuts the kernel at 4 sigma and
+    sync_reg (scipy.ndimage.gaussian_filter1d) cuts the kernel at 4 sigma and
     rescales it to unit sum; Elephant cuts it at 5 sigma and does not
     rescale it. Compared 5 sigma away from the edges: there ndimage
     reflects the signal, while Elephant pads it with zeros."""
-    ours = lfp_rate_proxy(case_network_rate(case), DT, H)
+    sync_reg = lfp_rate_proxy(case_network_rate(case), DT, H)
     ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s))
     inside = slice(int(np.ceil(5 * H / DT)), -int(np.ceil(5 * H / DT)))
-    return ours[inside], ref[inside]
+    return sync_reg[inside], ref[inside]
 
 
 # =============================================================================
@@ -826,7 +834,7 @@ class Check:
     key: str                  # short name, used in expected.py and the CSV
     label: str                # row label in the figure
     group: str                # level of description
-    compute: Callable         # case -> (ours, reference)
+    compute: Callable         # case -> (sync_reg, reference)
     summary: Callable         # (output, case) -> the number in the matrix
     reference: str            # the reference (st., corr., dis., spec., ph. =
                               # Elephant modules)

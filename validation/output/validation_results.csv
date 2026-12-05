@@ -1,4 +1,4 @@
-measure,group,case,column,ours,reference,reference_tool,max_rel_difference,expected
+measure,group,case,column,sync_reg,reference,reference_tool,max_rel_difference,expected
 rate,Single neuron,poisson,A,20.0415,20.0415,st.mean_firing_rate,0,20
 rate,Single neuron,identical,B,19.5,19.5,st.mean_firing_rate,0,19.5
 rate,Single neuron,jittered,C,21.431,21.431,st.mean_firing_rate,0,21.45

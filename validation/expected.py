@@ -244,7 +244,7 @@ def pearson(case):
 
 
 def sttc(case):
-    # On the DT grid (ours is called with dt=DT) a tile covers the 2K + 1
+    # On the DT grid (sync_reg is called with dt=DT) a tile covers the 2K + 1
     # steps within Delta of a spike, a width 2 Delta + DT: half-width D.
     D = DELTA_STTC + DT / 2
     # rhythm: with Lambda(t) the expected number of B spikes in [t-D, t+D],

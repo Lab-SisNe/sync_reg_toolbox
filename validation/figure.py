@@ -3,18 +3,17 @@ The two validation figures.
 
 validation_matrix: one row per measure, one column per case. On top, the
     name of each case and a raster of 20 of its neurons (200 ms, from
-    t = 1 s). Below,
-    each cell shows our value (bold), the same number from the reference
-    implementation (ref) and the analytical value (theory). The left column
-    names the reference implementation.
+    t = 1 s). Below, each cell shows the toolbox value (bold), the same
+    number from the reference implementation (ref) and the analytical value
+    (theory). The left column names the reference implementation.
 
 validation_curves: the full curves behind three rows of the matrix, for
     the independent Poisson and the rhythmic (140 Hz) cases.
-    A  PSD of the population rate, ours (lines) and Elephant (dots),
+    A  PSD of the population rate, sync_reg (lines) and Elephant (dots),
        against the shot-noise floor 2 nu / N
     B  phase of the spikes relative to the rate of the other half of the
        population, against the density expected from the 140 Hz rhythm
-    C  coherence between the rates of the two halves, ours (lines) and
+    C  coherence between the rates of the two halves, sync_reg (lines) and
        Elephant (dots), against the bias 1/K_eff of unrelated signals
 """
 
@@ -166,7 +165,7 @@ def make_matrix_figure(cases, cells, path):
             box(0, y, REF_W, ROW_H)
             ax.text(REF_W / 2, y + ROW_H / 2, check.reference,
                     ha='center', va='center', fontsize=FONT - 2.3, color=INK)
-            # one cell per case: ours, reference, theory
+            # one cell per case: sync_reg, reference, theory
             for k, case in enumerate(cases):
                 cell = next(c for c in mine if c.case is case)
                 x = case_x(k) + CASE_W / 2
@@ -205,9 +204,9 @@ def make_curves_figure(cases, path):
     # --- A: PSD of the population rate ---------------------------------------
     ax = axes[0]
     for key, color, label in shown:
-        ours, ref = psd_welch(by_key[key])
-        f = np.arange(len(ours)) / (BIN_RATE * 2 * (len(ours) - 1))
-        ax.semilogy(f[1:], ours[1:], color=color, lw=0.7, label=label)
+        sync_reg, ref = psd_welch(by_key[key])
+        f = np.arange(len(sync_reg)) / (BIN_RATE * 2 * (len(sync_reg) - 1))
+        ax.semilogy(f[1:], sync_reg[1:], color=color, lw=0.7, label=label)
         dots = dot_bins(f, 1)
         ax.semilogy(f[dots], ref[dots], '.', color=INK, ms=1.2)
     ax.semilogy([], [], '.', color=INK, ms=3,
@@ -245,9 +244,9 @@ def make_curves_figure(cases, path):
     # --- C: coherence between the two halves ---------------------------------
     ax = axes[2]
     for key, color, label in shown:
-        ours, ref = coherence_check(by_key[key])
-        f = np.arange(len(ours)) / (BIN_RATE * 2 * (len(ours) - 1))
-        ax.plot(f, ours, color=color, lw=0.6, label=label)
+        sync_reg, ref = coherence_check(by_key[key])
+        f = np.arange(len(sync_reg)) / (BIN_RATE * 2 * (len(sync_reg) - 1))
+        ax.plot(f, sync_reg, color=color, lw=0.6, label=label)
         dots = dot_bins(f, 0)
         ax.plot(f[dots], ref[dots], '.', color=INK, ms=1.2)
     ax.plot([], [], '.', color=INK, ms=3,

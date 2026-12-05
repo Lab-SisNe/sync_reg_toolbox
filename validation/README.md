@@ -4,7 +4,7 @@ This folder checks every measure of `measures/` on synthetic spike trains
 whose answer is known in advance. For each measure and each data set,
 three values are put side by side:
 
-- ours, the value computed with this repository;
+- sync_reg, the value computed with this repository;
 - the reference, the same value computed with an established package on
   exactly the same input;
 - the expected value, derived from theory.
@@ -27,7 +27,7 @@ It writes to `validation/output/`:
 - `validation_curves` (PDF and PNG): the full curves behind a few rows of
   the matrix (power spectrum, spike phases, coherence);
 - `validation_results.csv`: all the values, and the largest difference
-  between our output and the reference output.
+  between the toolbox output and the reference output.
 
 ## The data sets
 
@@ -49,11 +49,11 @@ simulation, as simulated spikes are.
 
 ## The references
 
-Every measure is computed with our code and with a reference package on
-the same spike trains or signals. Where the package follows another
-convention (for example, the variance divided by n instead of n - 1), it
-is called with the option that matches our definition, or its output is
-converted.
+Every measure is computed with the toolbox code and with a reference
+package on the same spike trains or signals. Where the package follows
+another convention (for example, the variance divided by n instead of
+n - 1), it is called with the option that matches the toolbox's
+definition, or its output is converted.
 
 | Package | Measures |
 |---|---|
@@ -87,7 +87,7 @@ value is shown.
 | `run_validation.py` | the pipeline: every measure on every data set, then the CSV and the figures |
 | `figure.py` | the two figures |
 
-To add a measure, write a function that returns our output and the
+To add a measure, write a function that returns the toolbox output and the
 reference output in `comparisons.py`, add it to the list `CHECKS`, and
 add its expected values to `expected.py`.
 
