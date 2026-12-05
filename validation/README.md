@@ -91,13 +91,4 @@ To add a measure, write a function that returns the toolbox output and the
 reference output in `comparisons.py`, add it to the list `CHECKS`, and
 add its expected values to `expected.py`.
 
-## Installing the reference packages
 
-The environment of the main README (`environment.yml` and the `pip
-install --no-deps` command after it) includes every reference package,
-at the versions that produced `validation_results.csv`.
-
-neurolib and Spynal are installed without their dependencies: the
-functions used here need only NumPy, SciPy and, for neurolib, Numba
-(installed with antropy). Spynal lists PyTorch among its dependencies but
-does not need it for phase consistency.

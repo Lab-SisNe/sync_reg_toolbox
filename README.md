@@ -1,8 +1,7 @@
 # sync_reg_measures
 
 The toolbox sync_reg_measures brings together measures of regularity and synchrony of
-spiking neurons, with the aim of making them easy to learn and to use
-before moving on to larger toolboxes such as Elephant or PySpike. Each
+spiking neurons. Each
 measure is implemented in a short NumPy module whose code follows the
 equation it computes, and each module opens with a guide to the measure:
 what it captures, its equation, how to call it, and what to watch for when
@@ -63,7 +62,8 @@ network/run_brunel.py       the Brunel network in Brian 2, and REGIMES, its four
                             anchor regimes (SR, AR, AI, SI)
 network/brian_data.py       the Brian 2 output of run_brunel as plain arrays
 network/grid.py             a 20 x 20 grid of runs over (g, eta), stored in data/grid_D2/,
-                            and the anchor regimes, stored in data/anchors/
+                            and the anchor regimes, stored in data/anchors/;
+                            see network/README.md
 validation/                 every measure compared with established packages and
                             with theory; see validation/README.md
 figures/                    one script per figure, and settings.py, the settings they
@@ -187,64 +187,9 @@ micromamba run -p ./.micromamba python network/grid.py --jobs 4
 Each run goes to its own file, `data/grid_D2/g<g>_eta<eta>.npz`, with the
 neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
-refractory period). Runs already stored are skipped, so an interrupted
-grid resumes where it stopped, and `data/grid_D2/summary.csv` lists the
-mean E and I rates of every run. `load_run` turns a stored run into the plain
-data of `brunel_data` (without the synapses), and `regime_run(name)`
-returns an anchor regime in the same form. Each anchor is simulated once
-and stored in `data/anchors/<name>.npz`; later calls, and every figure
-(`simulate` in `figures/settings.py`), load it instead of simulating again
-(about 1 s instead of 1–4 min). A stored anchor whose g, η, D, seed or
-duration no longer match `REGIMES` and the settings is simulated again.
-To store the four anchors at once:
-
-```bash
-micromamba run -p ./.micromamba python network/grid.py --anchors --jobs 4
-```
-
-```python
-from network.grid import load_run, regime_run
-data = load_run('data/grid_D2/g6.0_eta1.8.npz')
-data = regime_run('AI')
-```
-
-`figures/grid_metrics.py` computes the measures of every run of the grid:
-the rate; CV_ISI, CV2 and L_V for regularity; the phase locking of the
-neurons to the network rhythm (the square root of their mean PPC) and the
-spectral entropy and the oscillatory power of the network rate for
-synchrony; and the mean STTC and Pearson correlation of pairs of
-excitatory neurons. They are computed once and cached in
-`data/grid_D2/metrics.csv`. Every grid script reads the D = 2 ms grid,
-`data/grid_D2/` (`GRID_DIR` in `figures/settings.py`).
-
-### Regimes from the maps, and the anchor regimes
-
-`figures/fig_grid_regimes.py` finds the regimes empirically, without
-thresholds on the measures: the borders between them are the lines where
-the maps of the measures change fastest. The two maps of each axis (CV2
-and L_V; PLV and spectral entropy) are smoothed over 2 grid steps and
-taken together as a two-color image, and a border is a ridge of its rate
-of change (multichannel edge detection). The borders of an axis cut the
-plane into pieces, and each piece is named by its own values: the pieces
-split in two groups at the widest gap between their medians of the two
-maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
-weak border inside one regime, e.g. between two SR pieces, does not create
-a new region). In each region, the run farthest from every border is
-its most representative example; on the D = 2 ms grid these are the AI,
-AR and SI anchor regimes (for SI, g = 6.8 and 7.2 at eta = 3.6 are
-equally far). The
-SR runs farthest from the borders (g <= 2.4) are deterministic, every
-neuron firing at a few exact ISIs, so the SR anchor is the run farthest
-from the borders among those with noisy volleys (g = 3.2, eta = 1.0).
-The four anchors are runs of the grid; all four (`REGIMES`) are marked on
-the map. Panels
-E and F show how fast the maps of each axis change, and G the regimes.
-The script prints the borders and the runs farthest from them. It reads
-the cached `metrics.csv`; `--sigma` changes the smoothing.
-
-```bash
-micromamba run -p ./.micromamba python figures/fig_grid_regimes.py
-```
+refractory period). Storing and loading runs and anchor regimes, the
+measures of the grid and the regimes found from them are described in
+`network/README.md`.
 
 ## Validation
 
@@ -275,19 +220,13 @@ style. Changing a value there changes it in every figure.
 | `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/anchors/independent/`) |
 | `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI, for the E or the I neurons |
 | `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI, for the E or the I neurons |
-| `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (above) |
+| `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `network/README.md`) |
 | `fig_grid_sttc_entropy.py` | STTC against spectral entropy for every run of the grid, colored by regime |
 | `fig_grid_lv_sttc.py` | L_V against rate, CV and CV₂ for every run of the grid, colored by STTC |
 | `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI anchors against the window |
 
-The grid figures read the measures of `grid_metrics.py` (above).
-
-## References
-
-- Brunel, N. (2000). Dynamics of sparsely connected networks of excitatory
-  and inhibitory spiking neurons. *J. Comput. Neurosci.* 8, 183–208.
-- Stimberg, M., Brette, R., Goodman, D. F. M. (2019). Brian 2, an intuitive
-  and efficient neural simulator. *eLife* 8, e47314.
+The grid figures read the measures of `grid_metrics.py` (see
+`network/README.md`).
 
 ## Licensing
 
