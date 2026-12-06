@@ -18,6 +18,6 @@ firing_state_metrics/
 sync_reg/sync_reg_results_mean.png
 sync_reg/sync_reg_results.png
 sync_reg/cv2_sttc_overlap.png
-sync_reg_measures.egg-info
+sync_reg_toolbox.egg-info
 checks/
 CLAUDE.md

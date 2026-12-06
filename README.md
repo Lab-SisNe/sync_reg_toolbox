@@ -1,6 +1,11 @@
-# sync_reg_measures
+# sync_reg_toolbox
 
-The toolbox sync_reg_measures brings together measures of regularity and synchrony of
+This toolbox is a companion piece to the chapter *A Practical Guide to
+Synchrony and Regularity Measures in Spiking Neural Networks*, by Pedro R.
+Pinheiro, Rafael F. Gigante, Thiago O. Bezerra and Antonio C. Roque, featured in *Lecture Notes in Computational Neuroscience – Volume 1*
+(SISSA Medialab/OAPEN).
+
+The toolbox sync_reg_toolbox brings together measures of regularity and synchrony of
 spiking neurons. Each
 measure is implemented in a short NumPy module whose code follows the
 equation it computes, and each module opens with a guide to the measure:

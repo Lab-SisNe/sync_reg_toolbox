@@ -1,7 +1,6 @@
 # Measures of every run of a (g, eta) grid (network/grid.py), read by the
-# grid figures (fig_grid_regimes.py, fig_grid_sttc_entropy.py,
-# fig_grid_lv_sttc.py, fig_measure_space.py). With the settings of
-# settings.py, from T_START on:
+# grid figures (fig_grid_regimes.py, fig_measure_space.py). With the
+# settings of settings.py, from T_START on:
 #   rate        mean firing rate of the network (Hz)
 #   cv, cv2, lv mean CV_ISI, CV2 and L_V of the neurons (regularity)
 #   f_peak      dominant frequency of the network rate
