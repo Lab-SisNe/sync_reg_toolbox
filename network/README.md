@@ -98,6 +98,9 @@ micromamba run -p ./.micromamba python figures/fig_grid_regimes.py
 
 `data/` is not in the repository. It holds the runs and the measures
 computed from them, which the figures read instead of simulating again.
+`fig_synchrony_index.py` is the exception: it needs the membrane
+potentials, which are not stored, so it simulates AI and SI again each
+time it runs, with the parameters and seed of `anchors/`.
 The `data/` folder of the figures of the chapter is on Zenodo
 ([doi:10.5281/zenodo.XXXXXXX](https://doi.org/10.5281/zenodo.XXXXXXX)). Every file can also
 be made again with the commands below; the same seed gives the same spikes.

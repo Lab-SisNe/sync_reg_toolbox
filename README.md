@@ -147,7 +147,7 @@ the window
 | | Binned Pearson correlation | `pearson.py` | `pearson`, `pearson_pairs` |
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_pairs` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_pairs` |
-| | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs` |
+| | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs`, `van_rossum_shift_pairs` |
 | (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_profile`, `spike_distance`, `spike_distance_pairs` |
 | (iv) population | Binned population rate | `pop_rate.py` | `binned_rate` |
@@ -222,16 +222,14 @@ style. Changing a value there changes it in every figure.
 | `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram adapted from Brunel (2000), Fig. 2C |
 | `fig_regimes.py` | the four anchor regimes: raster, rate, ISI histogram and PSD of the excitatory neurons |
 | `fig_isi_measures.py` | distributions of CV, CV₂ and L_V across the excitatory neurons of the four regimes |
-| `fig_correlations.py` | mean Pearson ρ and STTC of pairs of excitatory neurons against the time scale Δ (0.1–20 ms) |
+| `fig_correlations.py` | pairs of excitatory neurons against the time scale (0.1–20 ms): mean Pearson ρ against the bin width, mean STTC against the coincidence window Δ, and the van Rossum distance, normalized by that of circularly shifted trains, against its time constant τ_vR |
 | `fig_sr_si_volleys.py` | the volleys of SR and SI: raster and rate, volleys shaded |
 | `fig_lfp_proxy.py` | from spikes to a continuous signal in SI: raster, filtered E and I activity, LFP proxy and their PSDs |
-| `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ |
+| `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞; it simulates AI and SI again, recording the membrane potentials, instead of reading `data/anchors/` |
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
 | `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/anchors/independent/`) |
 | `fig_perturbations.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data (spike deletion, jitter, subsampling, window duration) and the mean STTC against the number of pairs it averages, in AI and SI, for the E and the I neurons (measures cached in `data/perturbations.npz`) |
 | `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `network/README.md`) |
-| `fig_grid_sttc_entropy.py` | STTC against spectral entropy for every run of the grid, colored by regime |
-| `fig_grid_lv_sttc.py` | L_V against rate, CV and CV₂ for every run of the grid, colored by STTC |
 | `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI anchors against the window |
 
 The grid figures read the measures of `grid_metrics.py` (see

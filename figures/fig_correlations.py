@@ -14,32 +14,22 @@
 # the spikes after T_START (the same pairs in B and C). Spike times lie on
 # the simulation grid, so all are computed in whole steps (dt).
 #
-# For SR, the pairs of C are also split into pairs of the same group and
-# of different groups of the two antiphase groups (sr_groups), printed and
-# plotted in a separate figure, Fig_correlations_SR_groups (not part of
-# Fig_correlations).
-#
 # Run from the repository root:
 #   python figures/fig_correlations.py
-# Writes figures/output/Fig_correlations.svg and .pdf, and
-# figures/output/Fig_correlations_SR_groups.svg and .pdf.
+# Writes figures/output/Fig_correlations.svg and .pdf.
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from helpers.trains import active_trains
 from measures.STTC import sttc_pairs
 from measures.pearson import pearson_pairs
-from measures.van_rossum import grid_filtered, van_rossum_shift_pairs
+from measures.van_rossum import van_rossum_shift_pairs
 from settings import (COLORS, DELTA_SWEEP, N_PAIRS, ORDER, SEED, T_START,
                       panel_labels, save, simulate, style)
 
 TAU_SWEEP = DELTA_SWEEP[DELTA_SWEEP > 0]   # tau_vR (s); d_vR needs tau > 0
 N_SHIFTS = 10                              # shifts per pair for d_shift
 MIN_SHIFT = 50e-3                          # shifts in [50 ms, T - 50 ms]
-SR = 'SR'                                  # regime with two antiphase groups
-GROUP_TAU = 1e-3        # traces (filtered at GROUP_TAU, sampled every
-GROUP_EVERY = 5         # GROUP_EVERY steps) correlated to find the groups
 
 # Inset of panel C: the mean curves (no bands) on a narrower y axis. box
 # is (x0, y0, width, height) in axes fractions, below the curves; ylim
@@ -48,37 +38,10 @@ INSETS = {'vr': dict(box=(0.42, 0.06, 0.56, 0.48), ylim=None)}
 INSET_FONTSIZE = 6
 
 
-def sr_groups(trains, pairs, t_end, dt):
-    """Same-group mask of the pairs of the two antiphase groups of SR.
-    The neurons of the pairs are split by the sign of their entry in the
-    leading eigenvector of the correlation matrix of their filtered traces
-    (within-group correlations positive, across-group negative). If that
-    eigenvector puts fewer than 10% of the neurons on one side (a common
-    mode), the second one is used. Returns the mask and the mean
-    correlation within and across groups as a check of the split."""
-    neurons = np.unique(pairs)
-    traces = np.array([grid_filtered(trains[i], GROUP_TAU, T_START, t_end,
-                                     dt)[::GROUP_EVERY] for i in neurons],
-                      dtype=np.float32)
-    corr = np.corrcoef(traces)
-    _, vectors = np.linalg.eigh(corr)
-    for v in (vectors[:, -1], vectors[:, -2]):
-        side = v > 0
-        if 0.1 <= side.mean() <= 0.9:
-            break
-    same_side = side[:, None] == side[None, :]
-    off_diag = ~np.eye(len(neurons), dtype=bool)
-    group = dict(zip(neurons, side))
-    same = np.array([group[a] == group[b] for a, b in pairs])
-    return same, dict(fraction=side.mean(),
-                      within=corr[same_side & off_diag].mean(),
-                      across=corr[~same_side].mean())
-
-
 def curves(name):
     """Mean Pearson rho and STTC over the pairs at every Delta in
     DELTA_SWEEP, and d_vR / d_shift of every pair at every tau in
-    TAU_SWEEP (with the same-group mask for SR)."""
+    TAU_SWEEP."""
     data = simulate(name)
     trains, dt, t_end = data['trains_E'], data['dt'], data['t_end']
     rho = [np.nanmean(pearson_pairs(trains, delta, T_START, t_end, N_PAIRS,
@@ -92,16 +55,7 @@ def curves(name):
     print(f'{name}: rho {rho[0]:.2f} .. {rho[-1]:.2f}, '
           f'STTC {sttc[0]:.2f} .. {sttc[-1]:.2f}, '
           f'd_vR/d_shift {vr_mean[0]:.2f} .. {vr_mean[-1]:.2f}', flush=True)
-    out = dict(rho=np.array(rho), sttc=np.array(sttc), vr=ratio)
-    if name == SR and len(vr['pairs']):
-        out['same'], info = sr_groups(active_trains(trains, T_START, t_end,
-                                                    dt), vr['pairs'], t_end, dt)
-        print(f'{name} groups: {info["fraction"]:.2f} of the neurons in one '
-              f'group; mean correlation of traces (tau = '
-              f'{GROUP_TAU * 1e3:g} ms) within {info["within"]:.2f}, across '
-              f'{info["across"]:.2f}; {out["same"].sum()} same-group and '
-              f'{(~out["same"]).sum()} different-group pairs', flush=True)
-    return out
+    return dict(rho=np.array(rho), sttc=np.array(sttc), vr=ratio)
 
 
 def band(ax, x, ratio, color, **kwargs):
@@ -186,44 +140,6 @@ def plot(data):
     return fig
 
 
-def plot_sr_groups(sr):
-    """d_vR / d_shift of SR for all pairs, same-group pairs and
-    different-group pairs (mean and interquartile range), and a table."""
-    tau_ms = TAU_SWEEP * 1e3
-    same, ratio = sr['same'], sr['vr']
-    parts = (('all pairs', ratio, '0.4', '-'),
-             ('same group', ratio[same], COLORS[SR], '-'),
-             ('different groups', ratio[~same], COLORS[SR], ':'))
-
-    print(f'\n{SR}: d_vR / d_shift, mean [25%, 75%] over pairs')
-    print(f'{"tau (ms)":>9}' + ''.join(f'{p[0]:>26}' for p in parts))
-    for t in np.unique(np.searchsorted(tau_ms, [0.1, 0.5, 1, 2, 5, 10, 20])
-                       .clip(0, len(tau_ms) - 1)):
-        row = ''
-        for _, r, _, _ in parts:
-            q25, q75 = np.nanpercentile(r[:, t], [25, 75])
-            row += f'{np.nanmean(r[:, t]):>12.2f} [{q25:.2f}, {q75:.2f}]'
-        print(f'{tau_ms[t]:>9.2g}' + row)
-
-    fig, ax = plt.subplots(figsize=(3.6, 1.6))
-    ax.axhline(1, color='0.5', lw=0.8, ls='--', zorder=0)
-    for label, r, color, ls in parts:
-        band(ax, tau_ms, r, color, ls=ls, label=f'{label} ({len(r)})')
-    ax.set_xlim(0, tau_ms[-1])
-    ax.set_xticks([0, 10, 20])
-    ax.set_ylim(*vr_ylim([r for _, r, _, _ in parts]))
-    ax.set_xlabel(r'Time constant $\tau_\mathrm{vR}$ (ms)')
-    ax.set_ylabel(r'$d_\mathrm{vR}\,/\,d_\mathrm{vR}^\mathrm{shift}$')
-    ax.set_title(SR, fontsize='medium')
-    ax.legend(frameon=False, fontsize='small', loc='upper left',
-              bbox_to_anchor=(1.02, 1.0))
-    style(ax)
-    fig.subplots_adjust(left=0.14, right=0.62, bottom=0.27, top=0.86)
-    return fig
-
-
 if __name__ == '__main__':
     data = {name: curves(name) for name in ORDER}
     save(plot(data), 'Fig_correlations')
-    if 'same' in data.get(SR, {}):
-        save(plot_sr_groups(data[SR]), 'Fig_correlations_SR_groups')
