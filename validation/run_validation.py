@@ -14,9 +14,9 @@ of comparisons.py,
 The three numbers are shown side by side for inspection; no tolerance is
 applied.
 
-Writes validation/output/validation_results.csv and two figures,
-validation_matrix and validation_curves (.pdf and .png), and prints a
-summary. Run from the repository root:
+Writes validation/output/validation_results.csv and three figures,
+validation_matrix, validation_matrix_simplified and validation_curves
+(.pdf and .png), and prints a summary. Run from the repository root:
     python validation/run_validation.py
 """
 
@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 from cases import make_cases
 from comparisons import CHECKS
 from expected import AnyMultiple, expected
-from figure import make_curves_figure, make_matrix_figure
+from figure import NOT_IN_SIMPLIFIED, make_curves_figure, make_matrix_figure
 
 OUTPUT = os.path.join(HERE, 'output')
 
@@ -136,6 +136,9 @@ def main():
           'case: sync_reg / reference / theory')
     print_summary(cells)
     make_matrix_figure(cases, cells, os.path.join(OUTPUT, 'validation_matrix'))
+    make_matrix_figure(cases, cells,
+                       os.path.join(OUTPUT, 'validation_matrix_simplified'),
+                       leave_out=NOT_IN_SIMPLIFIED)
     make_curves_figure(cases, os.path.join(OUTPUT, 'validation_curves'))
     print(f"done in {time.time() - start:.0f} s; results in {OUTPUT}")
 

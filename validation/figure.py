@@ -1,11 +1,14 @@
 """
-The two validation figures.
+The validation figures.
 
 validation_matrix: one row per measure, one column per case. On top, the
     name of each case and a raster of 20 of its neurons (200 ms, from
     t = 1 s). Below, each cell shows the toolbox value (bold), the same
     number from the reference implementation (ref) and the analytical value
     (theory). The left column names the reference implementation.
+
+validation_matrix_simplified: the same matrix without the rows listed in
+    NOT_IN_SIMPLIFIED.
 
 validation_curves: the full curves behind three rows of the matrix, for
     the independent Poisson and the rhythmic (140 Hz) cases.
@@ -42,6 +45,12 @@ MARGIN = 0.12                         # above and below the matrix
 HEAD_H = 0.5                          # case letter and name
 RASTER_H, RASTER_ROW_H = 0.6, 0.95    # raster axes, and its row with ticks
 ROW_H, GROUP_H = 0.42, 0.22
+
+# rows of the matrix left out of the simplified version (keys of CHECKS)
+NOT_IN_SIMPLIFIED = ('rate', 'isi_hist', 'fano', 'ccg', 'vr', 'kernel_rate',
+                     'kuramoto', 'chi_signals', 'ppc_pairs', 'psd_multitaper',
+                     'lfp_phenomenological', 'lfp_synaptic', 'lfp_rate',
+                     'autocov')
 
 
 def fmt(v):
@@ -87,10 +96,11 @@ def save(fig, path):
 # The validation matrix
 # =============================================================================
 
-def make_matrix_figure(cases, cells, path):
+def make_matrix_figure(cases, cells, path, leave_out=()):
+    """The matrix of cells, without the rows whose key is in leave_out."""
     checks = []
     for cell in cells:
-        if cell.check not in checks:
+        if cell.check not in checks and cell.check.key not in leave_out:
             checks.append(cell.check)
     groups = []
     for check in checks:

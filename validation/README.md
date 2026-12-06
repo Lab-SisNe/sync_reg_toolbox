@@ -24,6 +24,8 @@ It writes to `validation/output/`:
 
 - `validation_matrix` (PDF and PNG): one row per measure, one column per
   data set, each cell with the three values;
+- `validation_matrix_simplified` (PDF and PNG): the same matrix with fewer
+  measures (the rows left out are listed in `figure.py`);
 - `validation_curves` (PDF and PNG): the full curves behind a few rows of
   the matrix (power spectrum, spike phases, coherence);
 - `validation_results.csv`: all the values, and the largest difference
@@ -85,7 +87,7 @@ value is shown.
 | `comparisons.py` | every measure next to its reference |
 | `expected.py` | the expected values and their derivations |
 | `run_validation.py` | the pipeline: every measure on every data set, then the CSV and the figures |
-| `figure.py` | the two figures |
+| `figure.py` | the figures |
 
 To add a measure, write a function that returns the toolbox output and the
 reference output in `comparisons.py`, add it to the list `CHECKS`, and
