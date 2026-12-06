@@ -73,7 +73,8 @@ from settings import (COLORS, DELTA_SWEEP, GRID_DIR, N_PAIRS, SEED,
                       STTC_DELTA, T_START, panel_labels, phase_band, save,
                       simulate, style)
 
-DELTAS = (1e-3, 2e-3, STTC_DELTA)   # s, STTC windows of the rows
+DELTAS = (1e-3, 2e-3, 5e-3)   # s, STTC windows of the rows (STTC_DELTA
+                              # among them)
 STTC_CSV = os.path.join(GRID_DIR, 'sttc_delta.csv')
 TERMS = ('SI', 'AI')       # anchors whose STTC terms are shown (G)
 EDGE = 1.0                 # grid steps: closer to another regime is
@@ -86,7 +87,7 @@ ZOOM = ['AI', 'SI']        # regimes of the zoom panels
 MARKERS = {'AI': 'o', 'AR': '^', 'SI': 's', 'SR': 'D'}
 CMAP = 'viridis'
 ZOOM_TICKS = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2]   # labelled, zoom
-DELTA_SHADES = {1e-3: 0.35, 2e-3: 0.6, STTC_DELTA: 0.95}  # of Reds, in H
+DELTA_SHADES = {1e-3: 0.35, 2e-3: 0.6, 5e-3: 0.95}  # of Reds, in H
 DIFF_BINS = np.linspace(-0.4, 0.6, 51)     # P - T, in H
 
 

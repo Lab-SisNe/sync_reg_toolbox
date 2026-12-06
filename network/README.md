@@ -107,7 +107,7 @@ be made again with the commands below; the same seed gives the same spikes.
 | `grid_D2/g<g>_eta<eta>.npz` | the spikes of one run of the grid, e.g. `g6.0_eta1.8.npz` | `network/grid.py` |
 | `grid_D2/summary.csv` | per run: g, η, mean E and I rate after 0.5 s (Hz), number of spikes, wall time (s), file | `network/grid.py`, at the end |
 | `grid_D2/metrics.csv` | per run, after 0.5 s: `rate` (Hz), mean `cv`, `cv2`, `lv` over the neurons with at least 20 spikes (`MIN_SPIKES` in `helpers/trains.py`), dominant frequency `f_peak` (Hz), phase locking `plv` (√ of the mean PPC), spectral entropy `se`, oscillatory `power`, mean `sttc` and Pearson `rho` of pairs of E neurons; NaN for quiescent runs (rate < 0.1 Hz) | `figures/grid_metrics.py` (`--recompute`: again) |
-| `grid_D2/sttc_delta.csv` | per active run, the mean STTC of the pairs of `metrics.csv` with Δ = 1, 2 and 5 ms (`sttc_1ms`, `sttc_2ms`, `sttc_5ms`; the last equals `sttc` of `metrics.csv`) | `figures/fig_measure_space.py`, for the runs it lacks |
+| `grid_D2/sttc_delta.csv` | per active run, the mean STTC of the pairs of `metrics.csv` with Δ = 1, 2 and 5 ms (`sttc_1ms`, `sttc_2ms`, `sttc_5ms`; the first equals `sttc` of `metrics.csv`) | `figures/fig_measure_space.py`, for the runs it lacks |
 | `grid_D2/run.log` | the output of `network/grid.py`, saved from the terminal | — |
 | `anchors/<name>.npz` | the four anchor regimes, the same spikes as their runs of the grid | `network/grid.py --anchors`, or the first figure that uses each |
 | `anchors/independent/<name>.npz` | an independent run of each anchor (seed 12346), the control of `fig_ppc.py` | `figures/fig_ppc.py` |

@@ -54,7 +54,7 @@ PHASE_BAND = 0.2           # phases are taken in f_peak +- this fraction of it: 
 HALF_BAND = 10.0           # Hz, the oscillatory power is that in f_peak +- HALF_BAND
 ENTROPY_RANGE = (10, 3500) # Hz, frequency range of the spectral entropy, up
                            # to the top of F_PEAK_RANGE
-STTC_DELTA = 5e-3          # s, STTC coincidence window and Pearson bin
+STTC_DELTA = 1e-3          # s, STTC coincidence window and Pearson bin
 DELTA_SWEEP = np.round(np.linspace(0.1, 20, 51), 1) * 1e-3
                            # s, the same when swept (whole simulation steps)
 N_PAIRS = 500              # random pairs of neurons in a pairwise mean

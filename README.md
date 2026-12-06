@@ -228,8 +228,7 @@ style. Changing a value there changes it in every figure.
 | `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞ |
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
 | `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/anchors/independent/`) |
-| `fig_perturbations_E.py`, `fig_perturbations_I.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data, in AI and SI, for the E or the I neurons |
-| `fig_sttc_pairs_E.py`, `fig_sttc_pairs_I.py` | the mean STTC against the number of pairs it averages, in AI and SI, for the E or the I neurons |
+| `fig_perturbations.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data (spike deletion, jitter, subsampling, window duration) and the mean STTC against the number of pairs it averages, in AI and SI, for the E and the I neurons (measures cached in `data/perturbations.npz`) |
 | `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `network/README.md`) |
 | `fig_grid_sttc_entropy.py` | STTC against spectral entropy for every run of the grid, colored by regime |
 | `fig_grid_lv_sttc.py` | L_V against rate, CV and CV₂ for every run of the grid, colored by STTC |
