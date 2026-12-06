@@ -225,11 +225,10 @@ def errorbars(ax, x, mean, sd, name, measure):
                 capsize=2, label=f"{name}, {ms['label']}")
 
 
-def perturbation_panel(sub, values, panel, title, xlabel):
+def perturbation_panel(sub, values, panel, xlabel):
     """Panel A-D: X / X_0 of L_V and H_S (top row) and STTC - STTC_0
     (bottom row), E neurons left, I neurons right."""
     axes = sub.subplots(2, 2, sharex='col', sharey='row')
-    sub.suptitle(title, fontsize=FONTSIZE)
     for col, (pop, label) in enumerate(POPULATIONS.items()):
         x = {'A': P_DELETE, 'B': SIGMA_JITTER * 1e3,
              'C': values[f'{pop}_n_obs'], 'D': T_OBS}[panel]
@@ -267,7 +266,6 @@ def perturbation_panel(sub, values, panel, title, xlabel):
 def pairs_panel(sub, values):
     """Panel E: STTC - STTC_0 against the number of pairs."""
     axes = sub.subplots(1, 2, sharey=True)
-    sub.suptitle('Number of STTC pairs', fontsize=FONTSIZE)
     for ax, (pop, label) in zip(axes, POPULATIONS.items()):
         for name in REGIMES_SHOWN:
             key = f'{pop}_{name}_'
@@ -280,6 +278,7 @@ def pairs_panel(sub, values):
         ax.set_xlabel('$N_{pairs}$')
         style(ax)
     axes[0].set_ylabel(r'STTC $-$ STTC$_0$')
+    return axes
 
 
 def legend(sub, axes):
@@ -304,13 +303,24 @@ def plot(values):
               'C': ('Neuronal subsampling', r'$N_{obs}$'),
               'D': ('Observation window duration', '$T$ (s)')}
     subs = list(row_1.subfigures(1, 2)) + list(row_2.subfigures(1, 2))
-    axes = [perturbation_panel(sub, values, panel, title, xlabel)
-            for sub, (panel, (title, xlabel)) in zip(subs, panels.items())]
+    axes = [perturbation_panel(sub, values, panel, xlabel)
+            for sub, (panel, (_, xlabel)) in zip(subs, panels.items())]
     legend(top, axes[0])
-    pairs_panel(bottom, values)
-    for sub, letter in zip(subs + [bottom], 'ABCDE'):
+    columns = [a[0] for a in axes] + [pairs_panel(bottom, values)]
+    subs.append(bottom)
+    titles = [sub.suptitle(title, fontsize=FONTSIZE) for sub, title in
+              zip(subs, [t for t, _ in panels.values()]
+                  + ['Number of STTC pairs'])]
+    for sub, letter in zip(subs, 'ABCDE'):
         sub.text(0, 0.98, letter, transform=sub.transSubfigure, va='top',
                  ha='left', fontsize=10, fontweight='bold')
+
+    # each panel title centred over its Excitatory and Inhibitory columns,
+    # once the layout has placed the axes
+    fig.canvas.draw()
+    for sub, title, (left, right) in zip(subs, titles, columns):
+        x = (left.get_window_extent().x0 + right.get_window_extent().x1) / 2
+        title.set_x(sub.transSubfigure.inverted().transform((x, 0))[0])
     return fig
 
 
