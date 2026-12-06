@@ -19,15 +19,16 @@ neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
 refractory period); see [The data folder](#the-data-folder).
 
-The anchor regimes are four fixed parameter sets of the network (`REGIMES`
-in `network/run_brunel.py`), one typical example of each regime of Brunel
-(2000): synchronous regular (SR), asynchronous regular (AR), asynchronous
-irregular (AI) and synchronous irregular (SI). They are the reference
-points of the study: every figure that compares regimes uses these four
-runs, and the grid maps mark them. Each is a run of the grid, well inside
-its region of the regime map; how they are chosen is described below.
+The reference simulations are four runs of the network at fixed
+parameters, the reference points (`REGIMES` in `network/run_brunel.py`),
+one typical example of each regime of Brunel (2000): synchronous regular
+(SR), asynchronous regular (AR), asynchronous irregular (AI) and
+synchronous irregular (SI). Every figure that compares regimes uses these
+four runs, and the grid maps mark their reference points. Each is a run of
+the grid, well inside its region of the regime map; how they are chosen is
+described below.
 
-## Stored runs and anchor regimes
+## Stored runs and reference simulations
 
 Runs already stored are skipped, so an interrupted grid resumes where it
 stopped, and `data/grid_D2/summary.csv` lists the mean E and I rates of
@@ -36,16 +37,16 @@ every run. `load_run` turns a stored run into the plain data of
 network `rate` sampled every dt, and the parameters. The synapses are not
 stored, so a measure that needs them (`measures.LFP.lfp_proxy`) needs the
 run simulated again (`run_brunel(g=6.0, eta=1.8, D=2*ms)` gives the same
-spikes as `g6.0_eta1.8.npz`). `regime_run(name)` returns an anchor regime
-in the same form. Each anchor is simulated once and stored
-in `data/anchors/<name>.npz`; later calls, and every figure (`simulate` in
+spikes as `g6.0_eta1.8.npz`). `regime_run(name)` returns a reference
+simulation in the same form. Each is simulated once and stored in
+`data/reference/<name>.npz`; later calls, and every figure (`simulate` in
 `figures/settings.py`), load it instead of simulating again (about 1 s
-instead of 1–4 min). A stored anchor whose g, η, D, seed or duration no
-longer match `REGIMES` and the settings is simulated again. To store the
-four anchors at once:
+instead of 1–4 min). A stored reference simulation whose g, η, D, seed or
+duration no longer match `REGIMES` and the settings is simulated again. To
+store the four at once:
 
 ```bash
-micromamba run -p ./.micromamba python network/grid.py --anchors --jobs 4
+micromamba run -p ./.micromamba python network/grid.py --reference --jobs 4
 ```
 
 ```python
@@ -66,7 +67,7 @@ stored, and cached in `data/grid_D2/metrics.csv`; a `metrics.csv` without
 every run is refused. Every grid script reads the D = 2 ms grid,
 `data/grid_D2/` (`GRID_DIR` in `figures/settings.py`).
 
-## Regimes from the maps, and the anchor regimes
+## Regimes from the maps, and the reference points
 
 `figures/fig_grid_regimes.py` finds the regimes empirically, without
 thresholds on the measures: the borders between them are the lines where
@@ -80,12 +81,12 @@ maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
 weak border inside one regime, e.g. between two SR pieces, does not create
 a new region). In each region, the run farthest from every border is
 its most representative example; on the D = 2 ms grid these are the AI,
-AR and SI anchor regimes (for SI, g = 6.8 and 7.2 at eta = 3.6 are
+AR and SI reference points (for SI, g = 6.8 and 7.2 at eta = 3.6 are
 equally far). The SR runs farthest from the borders (g <= 2.4) are
-deterministic, every neuron firing at a few exact ISIs, so the SR anchor
-is the run farthest from the borders among those with noisy volleys
-(g = 3.2, eta = 1.0). The four anchors are runs of the grid; all four
-(`REGIMES`) are marked on the map. Panels E and F show how fast the maps
+deterministic, every neuron firing at a few exact ISIs, so the SR
+reference point is the run farthest from the borders among those with
+noisy volleys (g = 3.2, eta = 1.0). The four reference points are runs of
+the grid; all four (`REGIMES`) are marked on the map. Panels E and F show how fast the maps
 of each axis change, and G the regimes. The script prints the borders and
 the runs farthest from them. It reads the cached `metrics.csv`; `--sigma`
 changes the smoothing.
@@ -100,7 +101,7 @@ micromamba run -p ./.micromamba python figures/fig_grid_regimes.py
 computed from them, which the figures read instead of simulating again.
 `fig_synchrony_index.py` is the exception: it needs the membrane
 potentials, which are not stored, so it simulates AI and SI again each
-time it runs, with the parameters and seed of `anchors/`.
+time it runs, with the parameters and seed of `reference/`.
 The `data/` folder of the figures of the chapter is on Zenodo
 ([doi:10.5281/zenodo.XXXXXXX](https://doi.org/10.5281/zenodo.XXXXXXX)). Every file can also
 be made again with the commands below; the same seed gives the same spikes.
@@ -112,14 +113,14 @@ be made again with the commands below; the same seed gives the same spikes.
 | `grid_D2/metrics.csv` | per run, after 0.5 s: `rate` (Hz), mean `cv`, `cv2`, `lv` over the neurons with at least 20 spikes (`MIN_SPIKES` in `helpers/trains.py`), dominant frequency `f_peak` (Hz), phase locking `plv` (√ of the mean PPC), spectral entropy `se`, oscillatory `power`, mean `sttc` and Pearson `rho` of pairs of E neurons; NaN for quiescent runs (rate < 0.1 Hz) | `figures/grid_metrics.py` (`--recompute`: again) |
 | `grid_D2/sttc_delta.csv` | per active run, the mean STTC of the pairs of `metrics.csv` with Δ = 1, 2 and 5 ms (`sttc_1ms`, `sttc_2ms`, `sttc_5ms`; the first equals `sttc` of `metrics.csv`) | `figures/fig_measure_space.py`, for the runs it lacks |
 | `grid_D2/run.log` | the output of `network/grid.py`, saved from the terminal | — |
-| `anchors/<name>.npz` | the four anchor regimes, the same spikes as their runs of the grid | `network/grid.py --anchors`, or the first figure that uses each |
-| `anchors/independent/<name>.npz` | an independent run of each anchor (seed 12346), the control of `fig_ppc.py` | `figures/fig_ppc.py` |
+| `reference/<name>.npz` | the four reference simulations, the same spikes as their runs of the grid | `network/grid.py --reference`, or the first figure that uses each |
+| `reference/independent/<name>.npz` | an independent run of each reference simulation (seed 12346), the control of `fig_ppc.py` | `figures/fig_ppc.py` |
 
 From an empty `data/`, in this order (`metrics.csv` needs all 400 runs):
 
 ```bash
 micromamba run -p ./.micromamba python network/grid.py --jobs 4
-micromamba run -p ./.micromamba python network/grid.py --anchors --jobs 4
+micromamba run -p ./.micromamba python network/grid.py --reference --jobs 4
 micromamba run -p ./.micromamba python figures/grid_metrics.py
 micromamba run -p ./.micromamba python figures/fig_measure_space.py
 micromamba run -p ./.micromamba python figures/fig_ppc.py

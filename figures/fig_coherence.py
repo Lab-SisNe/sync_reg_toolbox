@@ -1,6 +1,6 @@
 # Figure: coherence and phase relationships between two disjoint groups of
-# n excitatory neurons, in the AI and SI anchor regimes of the Brunel
-# network (REGIMES of network/run_brunel.py, D = 2 ms).
+# n excitatory neurons, in the AI and SI reference simulations of the
+# Brunel network (REGIMES of network/run_brunel.py, D = 2 ms).
 #
 # The groups are drawn from the recorded spikes of the whole network: the
 # first n and the next n neurons of a random permutation of the excitatory

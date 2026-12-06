@@ -1,4 +1,4 @@
-# Figure: the four anchor regimes of the Brunel network (REGIMES of
+# Figure: the four reference simulations of the Brunel network (REGIMES of
 # network/run_brunel.py, all with D = 2 ms), one column per regime:
 #   A  spike raster of the first 100 excitatory neurons
 #   B  rate of the excitatory population, in bins of dt (light) and of

@@ -7,14 +7,16 @@
 #   B, D, F  zoom on the AI and SI runs (ZOOM; dotted box of A, C, E),
 #            crowded at a mean STTC near 0
 #   G        the terms of the STTC of N_PAIRS random pairs of excitatory
-#            neurons of the SI and AI anchors against Delta: P, the
-#            fraction of the spikes of one neuron within Delta of a spike
-#            of the other, and T, the fraction of the recording within
-#            Delta of a spike of the other (mean over the pairs); vertical
-#            lines: the period of the SI rhythm, 1/f_peak, and its half
-#   H        distribution of P - T over the pairs of the SI anchor (both
-#            terms of each pair: P_A - T_B and P_B - T_A) at the three
-#            Delta; the term of the STTC, (P - T) / (1 - P T), has its sign
+#            neurons of the SI and AI reference simulations against
+#            Delta: P, the fraction of the spikes of one neuron within
+#            Delta of a spike of the other, and T, the fraction of the
+#            recording within Delta of a spike of the other (mean over the
+#            pairs); vertical lines: the period of the SI rhythm, 1/f_peak,
+#            and its half
+#   H        distribution of P - T over the pairs of the SI reference
+#            simulation (both terms of each pair: P_A - T_B and P_B - T_A)
+#            at the three Delta; the term of the STTC, (P - T) / (1 - P T),
+#            has its sign
 # Every active run is one marker:
 #   AI  asynchronous irregular   circles
 #   AR  asynchronous regular     triangles
@@ -76,7 +78,8 @@ from settings import (COLORS, DELTA_SWEEP, GRID_DIR, N_PAIRS, SEED,
 DELTAS = (1e-3, 2e-3, 5e-3)   # s, STTC windows of the rows (STTC_DELTA
                               # among them)
 STTC_CSV = os.path.join(GRID_DIR, 'sttc_delta.csv')
-TERMS = ('SI', 'AI')       # anchors whose STTC terms are shown (G)
+TERMS = ('SI', 'AI')       # reference simulations whose STTC terms are
+                           # shown (G)
 EDGE = 1.0                 # grid steps: closer to another regime is
                            # transitional
 STAR_ALPHA = 0.2           # opacity of the transitional runs (0: hidden)
@@ -167,9 +170,10 @@ def grid_sttc(m, processes=2):
 
 
 def sttc_terms(name, deltas):
-    """P and T of the STTC of the pairs of grid_metrics.py of an anchor, at
-    every window of deltas: arrays (len(deltas), N_PAIRS, 2), the two
-    terms of each pair (P_A with T_B, P_B with T_A)."""
+    """P and T of the STTC of the pairs of grid_metrics.py in the
+    reference simulation name, at every window of deltas: arrays
+    (len(deltas), N_PAIRS, 2), the two terms of each pair (P_A with T_B,
+    P_B with T_A)."""
     from helpers.trains import active_trains, draw_pairs
     from measures.STTC import coincidence_fraction, tiling_fraction
     data = simulate(name)
@@ -351,7 +355,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description='Runs of the (g, eta) grid in the space of mean STTC '
                     '(three windows) and CV2 or ISI CV, and the STTC terms '
-                    'of the SI and AI anchors')
+                    'of the SI and AI reference simulations')
     parser.add_argument('--regularity', choices=list(REGULARITY),
                         default='cv', help='vertical axis, default cv')
     parser.add_argument('--processes', type=int, default=2,

@@ -2,14 +2,14 @@
 Settings shared by the figures
 ==============================
 
-Every figure takes from here the simulation of the anchor regimes, the
-analysis parameters and the plot style: change a value here and every
+Every figure takes from here the reference simulations, the analysis
+parameters and the plot style: change a value here and every
 figure follows. A figure sets its own value only for a parameter that is
 the subject of the figure (e.g. the kernel width in fig_synchrony_index.py).
 
 Functions
     simulate(name, **options)
-        an anchor regime simulated with the settings below, as plain data
+        a reference simulation, run with the settings below, as plain data
     network_psd(data)
         Welch PSD of the whole-network rate after T_START
     phase_band(data)
@@ -83,9 +83,10 @@ _runs = {}
 
 
 def simulate(name, **options):
-    """The anchor regime name (network.run_brunel.REGIMES), SIMTIME long
-    with NETWORK_SEED, as the plain data of network.brian_data.brunel_data.
-    Without options, the run stored in data/anchors/<name>.npz
+    """The reference simulation name (network.run_brunel.REGIMES), SIMTIME
+    long with NETWORK_SEED, as the plain data of
+    network.brian_data.brunel_data. Without options, the run stored in
+    data/reference/<name>.npz
     (network.grid.regime_run: simulated and stored on the first call, the
     synapses left out). options go to run_brunel (e.g. record_v=True; they
     do not change the spikes) and simulate the regime again."""

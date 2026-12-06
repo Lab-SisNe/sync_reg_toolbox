@@ -1,7 +1,7 @@
 # Figure: synchrony index chi of the excitatory population against the
 # number N of recorded neurons, computed from the membrane potentials and
-# from the filtered spike trains, in the AI and SI anchor regimes of the
-# Brunel network (REGIMES of network/run_brunel.py, D = 2 ms).
+# from the filtered spike trains, in the AI and SI reference simulations
+# of the Brunel network (REGIMES of network/run_brunel.py, D = 2 ms).
 #
 # Each regime is simulated with the shared settings, recording the
 # membrane potential of every cell (recording does not change the spikes).

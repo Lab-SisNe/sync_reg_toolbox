@@ -1,5 +1,5 @@
-# Figure: from spikes to a continuous population signal, in the SI anchor
-# regime (REGIMES of network/run_brunel.py, D = 2 ms):
+# Figure: from spikes to a continuous population signal, in the SI
+# reference simulation (REGIMES of network/run_brunel.py, D = 2 ms):
 #   A  spike raster of the first 100 excitatory (blue) and 25 inhibitory
 #      (red) neurons
 #   B  the E and I population spike trains filtered by causal exponential

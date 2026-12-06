@@ -1,7 +1,7 @@
 # Figure: sensitivity of three measures to controlled perturbations of the
-# recorded data, in the AI and SI anchor regimes of the Brunel network
-# (REGIMES of network/run_brunel.py, D = 2 ms), for the excitatory (left
-# column of each panel) and the inhibitory neurons (right column):
+# recorded data, in the AI and SI reference simulations of the Brunel
+# network (REGIMES of network/run_brunel.py, D = 2 ms), for the excitatory
+# (left column of each panel) and the inhibitory neurons (right column):
 #   mean STTC (window STTC_DELTA) of N_PAIRS pairs of neurons, median L_V
 #   of the neurons and spectral entropy H_S of their population rate
 #   A  random deletion of a fraction p of the spikes

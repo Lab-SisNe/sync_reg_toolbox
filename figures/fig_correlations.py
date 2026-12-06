@@ -1,5 +1,5 @@
-# Figure: pairwise correlations in the four anchor regimes (REGIMES of
-# network/run_brunel.py, all with D = 2 ms), as a function of the time
+# Figure: pairwise correlations in the four reference simulations (REGIMES
+# of network/run_brunel.py, all with D = 2 ms), as a function of the time
 # scale over which spikes are compared:
 #   A  mean binned Pearson correlation coefficient, bins of width Delta t
 #   B  mean spike-time tiling coefficient STTC, coincidence window Delta

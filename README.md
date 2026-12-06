@@ -59,10 +59,10 @@ helpers/                    code shared by the measures: windows and bins of spi
                             times (time_grid.py), populations of spike trains
                             (trains.py) and signal processing (signals.py)
 network/run_brunel.py       the Brunel network in Brian 2, and REGIMES, its four
-                            anchor regimes (SR, AR, AI, SI)
+                            reference points (SR, AR, AI, SI)
 network/brian_data.py       the Brian 2 output of run_brunel as plain arrays
 network/grid.py             a 20 x 20 grid of runs over (g, eta), stored in data/grid_D2/,
-                            and the anchor regimes, stored in data/anchors/;
+                            and the reference simulations, stored in data/reference/;
                             see network/README.md
 validation/                 every measure compared with established packages and
                             with theory; see validation/README.md
@@ -173,13 +173,13 @@ connectivity='bernoulli')` simulates N leaky integrate-and-fire neurons
 transmission delay D, relative inhibition g, and external Poisson drive
 eta = nu_ext / nu_thr.
 
-The anchor regimes are four fixed parameter sets of the network (`REGIMES`
-in `network/run_brunel.py`), one typical example of each regime of Brunel
-(2000): synchronous regular (SR), asynchronous regular (AR), asynchronous
-irregular (AI) and synchronous irregular (SI). They are the reference
-points of the study: every figure that compares regimes uses these four
-runs, and the grid maps mark them. Each is a run of the (g, eta) grid
-below, well inside its region of the regime map (see
+The reference simulations are four runs of the network at fixed
+parameters, the reference points (`REGIMES` in `network/run_brunel.py`),
+one typical example of each regime of Brunel (2000): synchronous regular
+(SR), asynchronous regular (AR), asynchronous irregular (AI) and
+synchronous irregular (SI). Every figure that compares regimes uses these
+four runs, and the grid maps mark their reference points. Each is a run of
+the (g, eta) grid below, well inside its region of the regime map (see
 `network/README.md`).
 
 ### The (g, eta) grid
@@ -197,7 +197,7 @@ micromamba run -p ./.micromamba python network/grid.py --jobs 4
 Each run goes to its own file, `data/grid_D2/g<g>_eta<eta>.npz`, with the
 neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
-refractory period). Storing and loading runs and anchor regimes, the
+refractory period). Storing and loading runs and reference simulations, the
 measures of the grid, the regimes found from them and the `data/` folder
 (not in the repository; on Zenodo) are described in `network/README.md`.
 
@@ -212,7 +212,7 @@ statsmodels, specparam, antropy, neurolib, Spynal) and against theory. See
 
 Every script in `figures/` makes one figure and writes it as SVG and PDF
 to `figures/output/`. The figures share their settings through
-`figures/settings.py`: the simulation of the anchor regimes (duration,
+`figures/settings.py`: the reference simulations (duration,
 seed), the analysis (transient left out, Welch segment, frequency ranges,
 STTC window, number of pairs, seed of the random draws) and the plot
 style. Changing a value there changes it in every figure.
@@ -220,17 +220,17 @@ style. Changing a value there changes it in every figure.
 | Script | Figure |
 |---|---|
 | `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram adapted from Brunel (2000), Fig. 2C |
-| `fig_regimes.py` | the four anchor regimes: raster, rate, ISI histogram and PSD of the excitatory neurons |
+| `fig_regimes.py` | the four reference simulations: raster, rate, ISI histogram and PSD of the excitatory neurons |
 | `fig_isi_measures.py` | distributions of CV, CV₂ and L_V across the excitatory neurons of the four regimes |
 | `fig_correlations.py` | pairs of excitatory neurons against the time scale (0.1–20 ms): mean Pearson ρ against the bin width, mean STTC against the coincidence window Δ, and the van Rossum distance, normalized by that of circularly shifted trains, against its time constant τ_vR |
 | `fig_sr_si_volleys.py` | the volleys of SR and SI: raster and rate, volleys shaded |
 | `fig_lfp_proxy.py` | from spikes to a continuous signal in SI: raster, filtered E and I activity, LFP proxy and their PSDs |
-| `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞; it simulates AI and SI again, recording the membrane potentials, instead of reading `data/anchors/` |
+| `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞; it simulates AI and SI again, recording the membrane potentials, instead of reading `data/reference/` |
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
-| `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/anchors/independent/`) |
+| `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/reference/independent/`) |
 | `fig_perturbations.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data (spike deletion, jitter, subsampling, window duration) and the mean STTC against the number of pairs it averages, in AI and SI, for the E and the I neurons (measures cached in `data/perturbations.npz`) |
 | `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `network/README.md`) |
-| `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI anchors against the window |
+| `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI reference simulations against the window |
 
 The grid figures read the measures of `grid_metrics.py` (see
 `network/README.md`).

@@ -31,10 +31,10 @@
 # network.brian_data.brunel_data, which the functions in measures/ take:
 #   from network.grid import load_run
 #   data = load_run('data/grid_D2/g6.0_eta1.8.npz')
-# regime_run(name) is the run of an anchor regime (REGIMES of
-# run_brunel.py), in the same form. Each anchor is simulated once and
-# stored in data/anchors/<name>.npz (same format); later calls load it.
-#   python network/grid.py --anchors      (only the four anchor regimes)
+# regime_run(name) is a reference simulation (REGIMES of run_brunel.py),
+# in the same form. Each is simulated once and stored in
+# data/reference/<name>.npz (same format); later calls load it.
+#   python network/grid.py --reference    (only the four reference simulations)
 
 import argparse
 import csv
@@ -52,7 +52,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G_VALUES = np.round(0.4*np.arange(1, 21), 1)        # 0.4, 0.8, ..., 8.0
 ETA_VALUES = np.round(0.2*np.arange(1, 21), 1)      # 0.2, 0.4, ..., 4.0
 OUT_DIR = 'data/grid'      # the grid with delay D goes to data/grid_D<D>
-ANCHOR_DIR = 'data/anchors'   # the runs of the anchor regimes
+REFERENCE_DIR = 'data/reference'   # the reference simulations
 T_START = 0.5              # s, transient left out of the rates in summary.csv
                            # (T_START of figures/settings.py)
 
@@ -66,8 +66,8 @@ def run_path(out_dir, g, eta):
     return os.path.join(out_dir, f'g{g:.1f}_eta{eta:.1f}.npz')
 
 
-def anchor_path(name):
-    return os.path.join(ROOT, ANCHOR_DIR, f'{name}.npz')
+def reference_path(name):
+    return os.path.join(ROOT, REFERENCE_DIR, f'{name}.npz')
 
 
 def stored_matches(path, g, eta, D, simtime, n_seed):
@@ -83,10 +83,10 @@ def stored_matches(path, g, eta, D, simtime, n_seed):
 
 
 def regime_run(name, simtime=None, n_seed=None):
-    """The run of an anchor regime (network.run_brunel.REGIMES), simtime
-    (s) long with seed n_seed (default: those of run_brunel), as the plain
+    """A reference simulation (network.run_brunel.REGIMES), simtime (s)
+    long with seed n_seed (default: those of run_brunel), as the plain
     data of network.brian_data.brunel_data (without the synapses). The run
-    is stored in data/anchors/<name>.npz the first time and loaded from
+    is stored in data/reference/<name>.npz the first time and loaded from
     there afterwards; a stored run with other parameters is replaced."""
     from network.run_brunel import REGIMES, run_brunel
     defaults = inspect.signature(run_brunel).parameters
@@ -96,18 +96,19 @@ def regime_run(name, simtime=None, n_seed=None):
         n_seed = defaults['n_seed'].default
     params = REGIMES[name]
     g, eta, D = params['g'], params['eta'], float(params['D']/ms)
-    path = anchor_path(name)
+    path = reference_path(name)
     if not stored_matches(path, g, eta, D, simtime, n_seed):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         line = run_one((g, eta, simtime, D, n_seed, path))
-        print(f"anchor {name}: {line}", flush=True)
+        print(f"reference simulation {name}: {line}", flush=True)
         if 'FAILED' in line:
-            raise RuntimeError(f"anchor {name}: {line}")
+            raise RuntimeError(f"reference simulation {name}: {line}")
     return load_run(path)
 
 
-def anchor_one(args):
-    """Simulate and store one anchor regime (for the --anchors pool)."""
+def reference_one(args):
+    """Simulate and store one reference simulation (for the --reference
+    pool)."""
     name, simtime, n_seed = args
     regime_run(name, simtime, n_seed)
     return name
@@ -290,18 +291,18 @@ if __name__ == '__main__':
                         help='runs in parallel, default 1')
     parser.add_argument('--out', default=None,
                         help=f'output folder, default {OUT_DIR}_D<D>')
-    parser.add_argument('--anchors', action='store_true',
-                        help=f'only the anchor regimes (REGIMES), stored in '
-                             f'{ANCHOR_DIR}')
+    parser.add_argument('--reference', action='store_true',
+                        help=f'only the reference simulations (REGIMES), '
+                             f'stored in {REFERENCE_DIR}')
     args = parser.parse_args()
-    if args.anchors:
+    if args.reference:
         from network.run_brunel import REGIMES
         todo = [(name, args.simtime, args.seed) for name in REGIMES]
         with multiprocessing.get_context('spawn').Pool(
                 min(args.jobs, len(todo)), maxtasksperchild=1) as pool:
-            for name in pool.imap_unordered(anchor_one, todo):
-                print(f"anchor {name} stored in {anchor_path(name)}",
-                      flush=True)
+            for name in pool.imap_unordered(reference_one, todo):
+                print(f"reference simulation {name} stored in "
+                      f"{reference_path(name)}", flush=True)
         raise SystemExit
     out = args.out or grid_dir(args.delay)
     # a resumed grid must not mix delays or durations

@@ -1,6 +1,6 @@
-# Figure: spike-to-population phase locking in the four anchor regimes
-# (REGIMES of network/run_brunel.py, D = 2 ms), measured by the pairwise
-# phase consistency PPC (Vinck et al. 2010, measures/PPC.py).
+# Figure: spike-to-population phase locking in the four reference
+# simulations (REGIMES of network/run_brunel.py, D = 2 ms), measured by
+# the pairwise phase consistency PPC (Vinck et al. 2010, measures/PPC.py).
 #
 # For every neuron i (E and I together), the phase of each of its spikes is
 # the Hilbert phase of the population rate of the other neurons, r_{-i}(t),
@@ -66,7 +66,7 @@ PHASE_TICKS = ([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi],
                ['$-\\pi$', '$-\\pi/2$', '0', '$\\pi/2$', '$\\pi$'])
 SURROGATE_SEGMENT = 0.2    # s, pieces of a train shifted independently (E)
 INDEPENDENT_SEED = NETWORK_SEED + 1     # realization of the control (E)
-INDEPENDENT_DIR = os.path.join('data', 'anchors', 'independent')
+INDEPENDENT_DIR = os.path.join('data', 'reference', 'independent')
 SURROGATES = {'data': 'Data',
               'shift': f'Segments of {SURROGATE_SEGMENT * 1e3:g} ms shifted',
               'independent': 'Rate of an independent run'}
@@ -84,8 +84,8 @@ def rayleigh_p(ppc_i, M):
 
 
 def independent_run(name):
-    """An independent realization of an anchor regime: the same g, eta, D
-    and SIMTIME with seed INDEPENDENT_SEED, stored in
+    """An independent realization of a reference simulation: the same g,
+    eta, D and SIMTIME with seed INDEPENDENT_SEED, stored in
     INDEPENDENT_DIR/<name>.npz the first time and loaded afterwards."""
     from network.grid import ROOT, load_run, run_one, stored_matches
     p = REGIMES[name]

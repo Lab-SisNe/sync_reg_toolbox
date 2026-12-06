@@ -2,7 +2,7 @@ from brian2 import *
 import numpy as np
 
 
-# (g, eta, D) of the four anchor regimes, all with D = 2 ms: synchronous
+# (g, eta, D) of the four reference points, all with D = 2 ms: synchronous
 # regular, asynchronous regular, asynchronous irregular and synchronous
 # irregular, each well inside its region of the regime map of the
 # D = 2 ms grid (figures/fig_grid_regimes.py), and all four runs of that
@@ -97,7 +97,7 @@ def run_brunel(g=5.0, eta=2.0, simtime=5.5*second, N=12500, epsilon=0.1,
 
     Returns a dict of Brian monitors, synapses and parameters;
     network.brian_data.brunel_data turns it into the plain arrays the
-    measures take. run_brunel(**REGIMES[name]) runs an anchor regime.
+    measures take. run_brunel(**REGIMES[name]) runs a reference simulation.
     """
     if connectivity not in ('bernoulli', 'fixed_indegree'):
         raise ValueError("connectivity must be 'bernoulli' or "

@@ -1,4 +1,4 @@
-# Figure: the regularity of single neurons in the four anchor regimes
+# Figure: the regularity of single neurons in the four reference simulations
 # (REGIMES of network/run_brunel.py, all with D = 2 ms): distributions
 # across the excitatory neurons of
 #   A  the coefficient of variation of the interspike intervals (CV_ISI)

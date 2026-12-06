@@ -7,8 +7,8 @@
 #     per grid step, viridis) and in which direction (arrows, pointing up
 #     CV2 or PLV, length proportional to the rate); white: the borders,
 #     the ridges of this rate (the strong ones, as in A-D)
-#   G the regimes between the borders; circles: the anchor regimes (REGIMES
-#     of network/run_brunel.py), on the map of their delay
+#   G the regimes between the borders; circles: the reference points
+#     (REGIMES of network/run_brunel.py), on the map of their delay
 #
 # Borders, step by step:
 # 1. Each map (CV2, LV, PLV, spectral entropy of the runs, from
@@ -44,10 +44,10 @@
 # of the SI corner breaks into noise, with more the borders move towards
 # the middle of the broad ramps (CV2 and LV rise steadily from g ~ 3.5).
 #
-# Anchor regimes: in each region, the run of the grid farthest from every
+# Reference points: in each region, the run of the grid farthest from every
 # border of the region (and from the edges of the plane) is its most
 # representative example; the script prints these runs (all of them when
-# several are equally far). The anchor regimes (REGIMES of
+# several are equally far). The reference points (REGIMES of
 # network/run_brunel.py) are marked on the map of their delay: on the
 # D = 2 ms grid, AI, AR and SI are such runs, and SR is the run farthest
 # from the borders among the SR runs with noisy volleys (the farther ones,
@@ -75,7 +75,7 @@ from scipy.ndimage import (binary_dilation, distance_transform_edt,
                            gaussian_filter, label)
 
 import grid_metrics as gr
-from network.run_brunel import REGIMES as ANCHORS
+from network.run_brunel import REGIMES
 from settings import COLORS as REGIME_COLORS, FONTSIZE, panel_labels, save, \
     style
 
@@ -101,9 +101,9 @@ HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se': -1}    # sign of the irregular or
                                                   # synchronous side
 OUTLINE = [patheffects.withStroke(linewidth=2.6, foreground='w')]
 LABEL_OUTLINE = [patheffects.withStroke(linewidth=2.2, foreground='w')]
-ANCHOR = dict(ls='', marker='o', ms=3.0, mfc='w', mec='k', mew=0.8,
-              path_effects=[patheffects.withStroke(linewidth=1.5,
-                                                   foreground='w')])
+REFERENCE_MARK = dict(ls='', marker='o', ms=3.0, mfc='w', mec='k', mew=0.8,
+                      path_effects=[patheffects.withStroke(linewidth=1.5,
+                                                           foreground='w')])
 
 FINE, G_LIM, ETA_LIM = gr.FINE, gr.G_LIM, gr.ETA_LIM
 
@@ -333,16 +333,16 @@ def show_map(ax, fig, Z, cmap, label, norm=None, vmin=None, vmax=None):
     return bar
 
 
-def regime_map(ax, fig, codes, anchors=None):
-    """Regions of codes in their colors, each named at its anchor (a
-    circle, from anchors: {regime: (g, eta)}) or else at its deepest
-    point, and a color bar of the regimes, the size of the color bars of
-    the other panels."""
+def regime_map(ax, fig, codes, reference_points=None):
+    """Regions of codes in their colors, each named at its reference point
+    (a circle, from reference_points: {regime: (g, eta)}) or else at its
+    deepest point, and a color bar of the regimes, the size of the color
+    bars of the other panels."""
     cmap = ListedColormap([COLORS[r] for r in REGIME_NAMES])
     image = ax.imshow(codes, origin='lower', extent=(*G_LIM, *ETA_LIM),
                       aspect='auto', cmap=cmap, vmin=-0.5,
                       vmax=len(REGIME_NAMES) - 0.5, interpolation='nearest')
-    anchors = anchors or {}
+    reference_points = reference_points or {}
     g_fine, eta_fine = np.linspace(*G_LIM, FINE), np.linspace(*ETA_LIM, FINE)
     text = dict(fontsize=FONTSIZE, fontweight='bold', ha='center',
                 path_effects=LABEL_OUTLINE)
@@ -350,9 +350,9 @@ def regime_map(ax, fig, codes, anchors=None):
         inside = codes == k
         if inside.sum() < 0.002*codes.size:
             continue
-        if r in anchors:
-            g, eta = anchors[r]
-            ax.plot(g, eta, zorder=5, **ANCHOR)
+        if r in reference_points:
+            g, eta = reference_points[r]
+            ax.plot(g, eta, zorder=5, **REFERENCE_MARK)
             below = eta > 0.75*ETA_LIM[1]       # its name inside the panel
             ax.text(g, eta - 0.17 if below else eta + 0.17, r, zorder=5,
                     va='top' if below else 'bottom', **text)
@@ -439,9 +439,10 @@ def plot(m, D, sigma, a):
     steps = (np.diff(np.unique(m['g']))[0], np.diff(np.unique(m['eta']))[0])
     gradient_map(ax_grad_r, fig, found['regularity'], quiet, vmax, steps)
     gradient_map(ax_grad_s, fig, found['synchrony'], quiet, vmax, steps)
-    anchors = {name: (p['g'], p['eta']) for name, p in ANCHORS.items()
-               if np.isclose(float(p['D']/ms), D)}
-    regime_map(ax_reg, fig, a['codes'], anchors)
+    reference_points = {name: (p['g'], p['eta'])
+                        for name, p in REGIMES.items()
+                        if np.isclose(float(p['D']/ms), D)}
+    regime_map(ax_reg, fig, a['codes'], reference_points)
 
     ax_cv2.set_title('CV$_2$', fontsize=FONTSIZE)
     ax_lv.set_title('$L_V$', fontsize=FONTSIZE)
@@ -506,13 +507,13 @@ if __name__ == '__main__':
         f"{r} {np.sum(codes == k)}" for k, r in enumerate(REGIME_NAMES)))
     print('runs farthest from the borders of each region (grid steps):')
     for name, (runs, depth) in deepest_runs(m, a).items():
-        anchor = ANCHORS[name]
+        reference = REGIMES[name]
         mark = ''
-        if np.isclose(float(anchor['D']/ms), D):
-            taken = (anchor['g'], anchor['eta'])
-            mark = ('  <- anchor' if any(np.allclose(run, taken)
-                                         for run in runs)
-                    else f'  (anchor {taken} is not among them)')
+        if np.isclose(float(reference['D']/ms), D):
+            taken = (reference['g'], reference['eta'])
+            mark = ('  <- reference point' if any(np.allclose(run, taken)
+                                                  for run in runs)
+                    else f'  (reference point {taken} is not among them)')
         print(f"  {name}: " + ', '.join(f"g {g:g} eta {eta:g}"
                                        for g, eta in runs)
               + f" ({depth:.2f}){mark}")
