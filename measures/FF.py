@@ -11,9 +11,11 @@ Metric
     rate-modulated on time scales up to w.
 
 Functions
-    fano_factor(ts, bin_size, t_start, t_end, dt=None)
+    fano_factor(ts, bin_size, t_start, t_end, dt=None,
+                min_spikes=MIN_SPIKES)
         F of one spike train
-    fano_factor_population(trains, bin_size, t_start, t_end, dt=None)
+    fano_factor_population(trains, bin_size, t_start, t_end, dt=None,
+                           min_spikes=MIN_SPIKES)
         F of every neuron
 
 Example
@@ -26,7 +28,11 @@ Notes
     trains is a list of spike-time arrays, one per neuron (seconds).
     [t_start, t_end) is divided into windows [t_start + k w,
     t_start + (k + 1) w); an incomplete last window is left out. Neurons
-    without spikes in the windows get NaN. F depends on w: for a renewal
+    with fewer than min_spikes spikes in the windows get NaN (MIN_SPIKES =
+    20 by default, helpers/trains; never fewer than 1, the least the
+    formula needs): a neuron with a single spike has F = 1 exactly, the
+    Poisson value, however it fires, so sparsely firing neurons would pull
+    a mean toward 1. F depends on w: for a renewal
     process it tends to CV_ISI^2 as w grows, and slow rate changes raise it
     once the windows are long enough to see them. dt (optional) is the
     step of the grid the spike times lie on; given, the windows are
@@ -38,26 +44,29 @@ Notes
 import numpy as np
 
 from helpers.time_grid import n_bins
-from helpers.trains import binned_counts
+from helpers.trains import MIN_SPIKES, binned_counts
 
 
-def fano_factor(ts, bin_size, t_start, t_end, dt=None):
+def fano_factor(ts, bin_size, t_start, t_end, dt=None,
+                min_spikes=MIN_SPIKES):
     """F = Var_k[n(k)] / E_k[n(k)] of the spike train ts, with n(k) its
     spike counts in the windows of width bin_size (seconds) that fit in
-    [t_start, t_end). NaN if it has no spike in them."""
+    [t_start, t_end). NaN with fewer than min_spikes spikes in them (at
+    least 1: the mean count must be positive)."""
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")
     n_windows = n_bins(t_start, t_end, bin_size)
     if n_windows < 2:
         raise ValueError("need at least two windows in [t_start, t_end)")
     n = binned_counts(ts, bin_size, t_start, n_windows, dt)
-    mu = n.mean()
-    if mu == 0:
+    if n.sum() < max(min_spikes, 1):
         return np.nan
-    return n.var(ddof=1) / mu
+    return n.var(ddof=1) / n.mean()
 
 
-def fano_factor_population(trains, bin_size, t_start, t_end, dt=None):
+def fano_factor_population(trains, bin_size, t_start, t_end, dt=None,
+                           min_spikes=MIN_SPIKES):
     """F of every neuron, in the same windows."""
-    return np.array([fano_factor(ts, bin_size, t_start, t_end, dt)
+    return np.array([fano_factor(ts, bin_size, t_start, t_end, dt,
+                                 min_spikes)
                      for ts in trains], dtype=float)

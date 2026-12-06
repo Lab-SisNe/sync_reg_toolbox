@@ -21,7 +21,8 @@ Functions
 Constants
     MIN_SPIKES = 20
         least number of spikes of a neuron in the window for its
-        regularity measures (CV_ISI, CV2, L_V); below it they are NaN
+        regularity measures (CV_ISI, CV2, L_V) and its Fano factor; below
+        it they are NaN
 
 Notes
     dt (optional) is the step of the grid the spike times lie on; given,
@@ -33,7 +34,7 @@ import numpy as np
 
 from helpers.time_grid import bins, in_window
 
-MIN_SPIKES = 20            # least spikes of a neuron for CV_ISI, CV2, L_V
+MIN_SPIKES = 20            # least spikes of a neuron for CV_ISI, CV2, L_V, F
 
 
 def window(ts, t_start=0.0, t_end=None, dt=None):

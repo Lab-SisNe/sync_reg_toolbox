@@ -131,7 +131,8 @@ value per neuron (`*_population`), random pairs of a population
 (`*_pairs`), or a whole population or signal (`binned_rate`, `psd`, ...).
 Measures that are undefined for a neuron return NaN, so summarize with
 `np.nanmean` or `np.nanmedian`. The regularity measures (CV_ISI, CV₂,
-L_V) are NaN for a neuron with fewer than 20 spikes in the window
+L_V) and the Fano factor are NaN for a neuron with fewer than 20 spikes in
+the window
 (`MIN_SPIKES` in `helpers/trains.py`; `min_spikes=` changes it per call).
 
 | Level | Measure | Module | Main functions |
