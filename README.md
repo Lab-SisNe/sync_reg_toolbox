@@ -197,8 +197,8 @@ Each run goes to its own file, `data/grid_D2/g<g>_eta<eta>.npz`, with the
 neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
 refractory period). Storing and loading runs and anchor regimes, the
-measures of the grid and the regimes found from them are described in
-`network/README.md`.
+measures of the grid, the regimes found from them and the `data/` folder
+(not in the repository; on Zenodo) are described in `network/README.md`.
 
 ## Validation
 

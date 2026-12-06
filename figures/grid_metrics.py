@@ -19,7 +19,8 @@
 #
 # The measures are computed once and stored in metrics.csv in GRID_DIR
 # (settings.py, the D = 2 ms grid); read_metrics reads them, and fine_map interpolates them between
-# the grid points.
+# the grid points. They are computed only when all 400 runs of the grid are
+# stored (network/grid.py), and a metrics.csv without all of them is refused.
 #
 # Run from the repository root:
 #   python figures/grid_metrics.py
@@ -35,6 +36,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import distance_transform_edt
 
+from network.grid import ETA_VALUES, G_VALUES, run_path
 from settings import GRID_DIR
 
 FIELDS = ['g', 'eta', 'rate', 'cv', 'cv2', 'lv', 'f_peak', 'plv', 'se',
@@ -92,8 +94,20 @@ def run_metrics(path):
     return row
 
 
+def grid_paths():
+    """The files of the 20 x 20 runs of the grid (network/grid.py)."""
+    return [run_path(GRID_DIR, g, eta) for g in G_VALUES for eta in ETA_VALUES]
+
+
 def compute_metrics(processes=2):
-    paths = sorted(glob.glob(os.path.join(GRID_DIR, 'g*_eta*.npz')))
+    """The measures of every run, written to metrics.csv; only from the
+    whole grid, so that the grid figures never read part of it."""
+    paths = grid_paths()
+    missing = [path for path in paths if not os.path.exists(path)]
+    if missing:
+        raise RuntimeError(f"{len(missing)} of the {len(paths)} runs of the "
+                           f"grid are not in {GRID_DIR} (e.g. {missing[0]}); "
+                           f"run network/grid.py first")
     # a fresh worker per run: a run of high rate takes up to 3.5 GB
     with Pool(processes, maxtasksperchild=1) as pool:
         rows = []
@@ -112,11 +126,18 @@ def compute_metrics(processes=2):
 
 def read_metrics():
     """The measures of every run of the grid, {field: array}; computed first
-    if metrics.csv is missing."""
+    if metrics.csv is missing. A metrics.csv without every run of the grid
+    is refused."""
     if not os.path.exists(METRICS_PATH):
         compute_metrics()
     with open(METRICS_PATH) as f:
         rows = list(csv.DictReader(f))
+    n_runs = len(G_VALUES) * len(ETA_VALUES)
+    if len(rows) != n_runs:
+        raise RuntimeError(f"{METRICS_PATH} has {len(rows)} of the {n_runs} "
+                           f"runs of the grid; with the whole grid in "
+                           f"{GRID_DIR}, run figures/grid_metrics.py "
+                           f"--recompute")
     return {key: np.array([float(row[key]) for row in rows]) for key in FIELDS}
 
 
