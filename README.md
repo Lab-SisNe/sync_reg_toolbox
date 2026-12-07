@@ -12,8 +12,8 @@ equation it computes, and each module opens with a guide to the measure:
 what it captures, its equation, how to call it, and what to watch for when
 interpreting it. The measures work on plain arrays of spike times or
 signals, so they apply to simulated and recorded data alike. They cover
-five levels of description: single neurons, pairs of spike trains,
-time-resolved dissimilarity between spike trains, populations, and
+four levels of description: single neurons, pairs of spike trains
+(including their time-resolved dissimilarity), populations, and
 continuous population signals.
 
 A network of excitatory and inhibitory neurons (Brunel 2000), simulated
@@ -153,9 +153,9 @@ the window
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_pairs` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_pairs` |
 | | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs`, `van_rossum_shift_pairs` |
-| (iii) time-resolved | ISI-distance (profile and time average) | `spike_distances.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
+| | ISI-distance (profile and time average) | `spike_distances.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
 | | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_profile`, `spike_distance`, `spike_distance_pairs` |
-| (iv) population | Binned population rate | `pop_rate.py` | `binned_rate` |
+| (iii) population | Binned population rate | `pop_rate.py` | `binned_rate` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate` |
 | | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_signals`, `synchrony_index_voltage` |
 | | Kuramoto order parameter (phases interpolated between spikes) | `kuramoto.py` | `kuramoto_order`, `kuramoto_profile`, `neuron_phase` |
@@ -165,7 +165,7 @@ the window
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
 | | Spike-to-population PLV | `PLV.py` | `plv_population` |
 | | Spike-to-population pairwise phase consistency (PPC) | `PPC.py` | `ppc_population`, `ppc_population_exact`, `spike_phases_population`, `ppc_pairs` |
-| (v) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
+| (iv) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
 
@@ -239,6 +239,22 @@ style. Changing a value there changes it in every figure.
 
 The grid figures read the measures of `grid_metrics.py` (see
 `network/README.md`).
+
+## Citation
+
+If you use the toolbox, please cite the chapter and the toolbox:
+
+- Pinheiro, P. R., Gigante, R. F., Bezerra, T. O. and Roque, A. C. ([year]).
+  A Practical Guide to Synchrony and Regularity Measures in Spiking Neural
+  Networks. In [editors] (Eds.), *Lecture Notes in Computational
+  Neuroscience – Volume 1* (pp. [pages]). SISSA Medialab/OAPEN.
+  https://doi.org/[chapter DOI]
+- Pinheiro, P. R., Gigante, R. F., Bezerra, T. O. and Roque, A. C. (2026).
+  *sync_reg_toolbox* (version 0.1.0) [Software]. Zenodo.
+  https://doi.org/10.5281/zenodo.[record]
+
+`CITATION.cff` holds the same references, for GitHub's "Cite this
+repository".
 
 ## Licensing
 

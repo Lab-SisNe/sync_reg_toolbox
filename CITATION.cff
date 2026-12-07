@@ -7,12 +7,12 @@ abstract: >-
   each implemented in a short NumPy module that follows the equation it
   computes and opens with a guide to the measure. The measures work on
   plain arrays of spike times or signals, so they apply to simulated and
-  recorded data alike, and cover five levels of description: single
-  neurons, pairs of spike trains, time-resolved dissimilarity between
-  spike trains, populations, and continuous population signals. A network
-  of excitatory and inhibitory neurons (Brunel 2000), simulated with
-  Brian 2, serves as the worked example, and every measure is validated
-  against established packages and against theory.
+  recorded data alike, and cover four levels of description: single
+  neurons, pairs of spike trains (including their time-resolved
+  dissimilarity), populations, and continuous population signals. A
+  network of excitatory and inhibitory neurons (Brunel 2000), simulated
+  with Brian 2, serves as the worked example, and every measure is
+  validated against established packages and against theory.
 authors:
   - given-names: Pedro R.
     family-names: Pinheiro
@@ -28,6 +28,8 @@ authors:
     orcid: "https://orcid.org/0000-0003-1260-4840"
 version: 0.1.0
 date-released: "2026-12-06"
+# Zenodo DOI of the toolbox: uncomment and fill in.
+# doi: "10.5281/zenodo.XXXXXXX"
 license: MIT
 repository-code: "https://github.com/Lab-SisNe/sync_reg_toolbox"
 keywords:
@@ -38,3 +40,32 @@ keywords:
   - computational neuroscience
   - Brunel network
   - Brian 2
+preferred-citation:
+  type: generic
+  title: "A Practical Guide to Synchrony and Regularity Measures in Spiking Neural Networks"
+  authors:
+    - given-names: Pedro R.
+      family-names: Pinheiro
+      orcid: "https://orcid.org/0009-0007-2444-6313"
+    - given-names: Rafael F.
+      family-names: Gigante
+      orcid: "https://orcid.org/0009-0009-6829-7457"
+    - given-names: Thiago O.
+      family-names: Bezerra
+      orcid: "https://orcid.org/0000-0002-4082-4210"
+    - given-names: Antonio C.
+      family-names: Roque
+      orcid: "https://orcid.org/0000-0003-1260-4840"
+  collection-title: "Lecture Notes in Computational Neuroscience"
+  collection-type: book
+  volume: 1
+  publisher:
+    name: "SISSA Medialab/OAPEN"
+  # Chapter details: uncomment and fill in.
+  # editors:
+  #   - given-names: XXXX
+  #     family-names: XXXX
+  # year: XXXX
+  # start: XX
+  # end: XX
+  # doi: "10.XXXX/XXXXX"
