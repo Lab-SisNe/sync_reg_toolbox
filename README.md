@@ -261,3 +261,7 @@ repository".
 The source code in this repository is licensed under the MIT License (see [LICENSE](LICENSE)).
 
 Figures, documentation, and other non-code materials in this repository are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated. For details, see https://creativecommons.org/licenses/by/4.0/. The phase diagram in panel C of `Fig_network` is adapted from Brunel (2000), Fig. 2C, and is excluded from this license.
+
+## Acknowledgments
+
+This work is supported by the Brazilian National Council for Scientific and Technological Development (CNPq) through the National Institutes of Science and Technology Programs in Neural Computing (INCT NeuroComp, grant 408389/2024-9) and Innovative Research in Health Sciences (INCT PICS, grant 408417/2024-2). PRP is supported by a São Paulo Research Foundation (FAPESP) MSc scholarship (grants 2024/16557-9 and 2026/02588-5). RFG is supported by a FAPESP MSc scholarship (grant 2025/19941-7). TOB is supported by a FAPESP postdoctoral fellowship (grant 2026/00487-7). ACR is partially supported by CNPq (Research Productivity Grant 303359/2022‐6). 
