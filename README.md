@@ -161,8 +161,8 @@ the window
 | | Spike-time tiling coefficient | `STTC.py` | `sttc`, `sttc_pairs` |
 | | Victor–Purpura distance | `victor_purpura.py` | `victor_purpura`, `victor_purpura_pairs` |
 | | van Rossum distance | `van_rossum.py` | `van_rossum`, `van_rossum_pairs`, `van_rossum_shift_pairs` |
-| | ISI-distance (profile and time average) | `spike_distances.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
-| | SPIKE-distance (profile and time average) | `spike_distances.py` | `spike_profile`, `spike_distance`, `spike_distance_pairs` |
+| | ISI-distance (profile and time average) | `ISI_distance.py` | `isi_profile`, `isi_distance`, `isi_distance_pairs` |
+| | SPIKE-distance (profile and time average) | `SPIKE_distance.py` | `spike_profile`, `spike_distance`, `spike_distance_pairs` |
 | (iii) population | Binned population rate | `pop_rate.py` | `binned_rate` |
 | | Kernel-smoothed population rate (Gaussian) | `pop_rate_kernel.py` | `kernel_rate` |
 | | Synchrony index χ (spikes or membrane potentials) | `synchrony_index.py` | `synchrony_index`, `synchrony_index_signals`, `synchrony_index_voltage` |

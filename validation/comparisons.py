@@ -61,9 +61,8 @@ from measures.pop_rate_kernel import kernel_rate as sync_reg_kernel_rate
 from measures.PPC import ppc_pairs, ppc_population
 from measures.PSD import multitaper_psd, peak_frequency, psd
 from measures.spectral_entropy import spectral_entropy
-from measures.spike_distances import (
-    isi_distance as sync_reg_isi_distance,
-    spike_distance as sync_reg_spike_distance)
+from measures.ISI_distance import isi_distance as sync_reg_isi_distance
+from measures.SPIKE_distance import spike_distance as sync_reg_spike_distance
 from measures.STTC import sttc as sync_reg_sttc
 from measures.synchrony_index import (
     synchrony_index as sync_reg_synchrony_index, synchrony_index_voltage)

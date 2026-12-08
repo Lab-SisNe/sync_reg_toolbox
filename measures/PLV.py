@@ -49,8 +49,10 @@ Functions
         PLV of two phase series
     plv_signal_pair(x, y, dt, freq_band=None, edge=0.1)
         PLV of two continuous signals, edge seconds left out at each end
-    plv_signals(signals, dt, freq_band=None, n_pairs=500, seed=None)
-        PLV of random pairs of rows of an (n, n_samples) array
+    plv_signals(signals, dt, freq_band=None, n_pairs=500, seed=None,
+                edge=0.1)
+        PLV of random pairs of rows of an (n, n_samples) array, edge
+        seconds left out at each end
 
 Example
     from measures.PLV import plv_rate_population, plv_signal_pair
@@ -266,12 +268,17 @@ def plv_signal_pair(x, y, dt, freq_band=None, edge=0.1, order=4):
 
 
 def plv_signals(signals, dt, freq_band=None, n_pairs=500, seed=None,
-                order=4):
+                edge=0.1, order=4):
     """PLV of n_pairs random pairs of rows of signals, an array of shape
-    (n_signals, n_samples) sampled every dt (e.g. LFP or EEG channels)."""
+    (n_signals, n_samples) sampled every dt (e.g. LFP or EEG channels),
+    over the samples farther than edge (s) from both ends, as in
+    plv_signal_pair."""
     signals = np.atleast_2d(np.asarray(signals, dtype=float))
     if signals.shape[0] < 2:
         raise ValueError("need at least two signals")
-    phases = instantaneous_phase(signals, dt, freq_band, order)
+    e = int(round(edge / dt))
+    if signals.shape[1] <= 2 * e:
+        raise ValueError("the signals are shorter than 2 * edge")
+    phases = instantaneous_phase(signals, dt, freq_band, order)[:, e:-e or None]
     return np.array([plv_pair(phases[a], phases[b])
                      for a, b in draw_pairs(signals.shape[0], n_pairs, seed)])
