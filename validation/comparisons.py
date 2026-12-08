@@ -119,6 +119,7 @@ TAU_APERIODIC = 10e-3   # s, exponential filter of the rate whose aperiodic expo
 APERIODIC_RANGE = (1.0, 200.0)  # Hz, range of the aperiodic fits and of the spectral prominence
 PLV_BAND = (120.0, 160.0)       # Hz, band-pass before the Hilbert transform (PLV, PPC)
 PPC_EDGE = 0.1          # s, spikes this close to either end are left out of the PPC
+PLV_EDGE = 0.1          # s, samples this close to either end are left out of the continuous PLV
 T_KURAMOTO = 0.5        # s, the Kuramoto window starts and ends this far from the ends
 TAU_E, TAU_I, W_E, W_I = 5e-3, 10e-3, 1.0, 0.5   # phenomenological LFP proxy
 NE = 4 * N // 5         # the first 80% of the neurons are "excitatory" (LFP proxies)
@@ -646,13 +647,17 @@ def pair_ppc(case):
 
 def continuous_plv(case):
     """PLV between the rates of the two halves of the population, band
-    120-160 Hz, averaged over time. Reference: Elephant sig.butter +
-    sig.hilbert for the phases, then ph.phase_locking_value, which averages
-    over trials: the time samples are passed as the trials."""
+    120-160 Hz, averaged over time, PLV_EDGE left out at each end.
+    Reference: Elephant sig.butter + sig.hilbert for the phases, the same
+    samples left out, then ph.phase_locking_value, which averages over
+    trials: the time samples are passed as the trials."""
     _, first, second_half = signals(case)
-    sync_reg = plv_signal_pair(first, second_half, BIN_RATE, PLV_BAND)
-    phase_1 = np.angle(elephant_phase(first).magnitude)
-    phase_2 = np.angle(elephant_phase(second_half).magnitude)
+    sync_reg = plv_signal_pair(first, second_half, BIN_RATE, PLV_BAND,
+                               edge=PLV_EDGE)
+    e = int(round(PLV_EDGE / BIN_RATE))
+    inner = slice(e, len(first) - e)
+    phase_1 = np.angle(elephant_phase(first).magnitude)[inner]
+    phase_2 = np.angle(elephant_phase(second_half).magnitude)[inner]
     ref = ph.phase_locking_value(phase_1, phase_2)[0]
     return np.array([sync_reg]), np.array([ref])
 

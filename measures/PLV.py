@@ -47,8 +47,8 @@ Functions
         PLV_i of every neuron against the rate of the other neurons
     plv_pair(phase_a, phase_b)
         PLV of two phase series
-    plv_signal_pair(x, y, dt, freq_band=None)
-        PLV of two continuous signals
+    plv_signal_pair(x, y, dt, freq_band=None, edge=0.1)
+        PLV of two continuous signals, edge seconds left out at each end
     plv_signals(signals, dt, freq_band=None, n_pairs=500, seed=None)
         PLV of random pairs of rows of an (n, n_samples) array
 
@@ -249,14 +249,20 @@ def plv_pair(phase_a, phase_b):
     return np.abs(np.mean(np.exp(1j * (phase_a - phase_b))))
 
 
-def plv_signal_pair(x, y, dt, freq_band=None, order=4):
-    """PLV of two continuous signals x and y sampled every dt."""
+def plv_signal_pair(x, y, dt, freq_band=None, edge=0.1, order=4):
+    """PLV of two continuous signals x and y sampled every dt, over their
+    samples farther than edge (s) from both ends, where the filtered
+    signals are distorted."""
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     if x.shape != y.shape:
         raise ValueError("x and y must have the same length")
-    return plv_pair(instantaneous_phase(x, dt, freq_band, order),
-                    instantaneous_phase(y, dt, freq_band, order))
+    e = int(round(edge / dt))
+    if len(x) <= 2 * e:
+        raise ValueError("the signals are shorter than 2 * edge")
+    inner = slice(e, len(x) - e)
+    return plv_pair(instantaneous_phase(x, dt, freq_band, order)[inner],
+                    instantaneous_phase(y, dt, freq_band, order)[inner])
 
 
 def plv_signals(signals, dt, freq_band=None, n_pairs=500, seed=None,
