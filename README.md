@@ -2,8 +2,14 @@
 
 This toolbox is a companion piece to the chapter *A Practical Guide to
 Synchrony and Regularity Measures in Spiking Neural Networks*, by Pedro R.
-Pinheiro, Rafael F. Gigante, Thiago O. Bezerra and Antonio C. Roque, featured in *Lecture Notes in Computational Neuroscience – Volume 1*
+Pinheiro¹, Rafael F. Gigante¹, Thiago O. Bezerra² and Antonio C. Roque¹, featured in *Lecture Notes in Computational Neuroscience – Volume 1*
 (SISSA Medialab/OAPEN).
+
+¹ Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of
+Philosophy, Sciences and Letters of Ribeirão Preto, University of São
+Paulo, 14040-901 Ribeirão Preto, SP, Brazil\
+² Center of Mathematics, Computing and Cognition, Federal University of
+ABC, 09606-045, São Bernardo do Campo, SP, Brazil
 
 The toolbox sync_reg_toolbox brings together measures of regularity and synchrony of
 spiking neurons. Each

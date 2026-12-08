@@ -17,15 +17,19 @@ authors:
   - given-names: Pedro R.
     family-names: Pinheiro
     orcid: "https://orcid.org/0009-0007-2444-6313"
+    affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
   - given-names: Rafael F.
     family-names: Gigante
     orcid: "https://orcid.org/0009-0009-6829-7457"
+    affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
   - given-names: Thiago O.
     family-names: Bezerra
     orcid: "https://orcid.org/0000-0002-4082-4210"
+    affiliation: "Center of Mathematics, Computing and Cognition, Federal University of ABC, 09606-045, São Bernardo do Campo, SP, Brazil"
   - given-names: Antonio C.
     family-names: Roque
     orcid: "https://orcid.org/0000-0003-1260-4840"
+    affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
 version: 0.1.0
 date-released: "2026-12-06"
 # Zenodo DOI of the toolbox: uncomment and fill in.
@@ -47,15 +51,19 @@ preferred-citation:
     - given-names: Pedro R.
       family-names: Pinheiro
       orcid: "https://orcid.org/0009-0007-2444-6313"
+      affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
     - given-names: Rafael F.
       family-names: Gigante
       orcid: "https://orcid.org/0009-0009-6829-7457"
+      affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
     - given-names: Thiago O.
       family-names: Bezerra
       orcid: "https://orcid.org/0000-0002-4082-4210"
+      affiliation: "Center of Mathematics, Computing and Cognition, Federal University of ABC, 09606-045, São Bernardo do Campo, SP, Brazil"
     - given-names: Antonio C.
       family-names: Roque
       orcid: "https://orcid.org/0000-0003-1260-4840"
+      affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
   collection-title: "Lecture Notes in Computational Neuroscience"
   collection-type: book
   volume: 1
