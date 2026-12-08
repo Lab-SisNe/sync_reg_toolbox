@@ -6,7 +6,8 @@
 #   C  the local variation L_V
 # from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20)
 # spikes are left out (helpers/trains); the fraction left out in each
-# regime is printed.
+# regime is printed, and so are the mean and standard deviation of the three
+# measures over Poisson trains with 3 to 50 spikes (theory: 1).
 #
 # Run from the repository root:
 #   python figures/fig_isi_measures.py
@@ -18,12 +19,14 @@ import numpy as np
 from measures.CV2 import cv2_population
 from measures.ISI_CV import isi_cv_population
 from measures.LV import lv_population
-from settings import (COLORS, ORDER, T_START, panel_labels, save, simulate,
-                      style)
+from settings import (COLORS, ORDER, SEED, T_START, panel_labels, save,
+                      simulate, style)
 
 MEASURES = {'CV': (r'$\mathrm{CV_{ISI}}$', isi_cv_population),
             'CV2': (r'$\mathrm{CV_2}$', cv2_population),
             'LV': (r'$L_V$', lv_population)}   # name: (axis label, function)
+POISSON_SPIKES = (3, 5, 10, 20, 50)     # spikes per train in the Poisson check
+POISSON_TRAINS = 100_000                # trains per number of spikes
 
 
 def measure(name):
@@ -38,6 +41,23 @@ def left_out(values):
     """Fraction of the neurons left out (NaN) in the values of one
     regime."""
     return np.mean(np.isnan(values['CV']))
+
+
+def poisson_check(rng):
+    """Mean and standard deviation of every measure over POISSON_TRAINS
+    Poisson trains of n spikes, for each n in POISSON_SPIKES, all trains
+    kept (min_spikes=3): {n: {key: (mean, sd)}}. The intervals are
+    exponential with unit mean; the measures do not depend on the time
+    unit."""
+    table = {}
+    for n in POISSON_SPIKES:
+        trains = list(np.cumsum(rng.exponential(1.0, (POISSON_TRAINS, n)),
+                                axis=1))
+        table[n] = {}
+        for key, (_, f) in MEASURES.items():
+            v = f(trains, min_spikes=3)
+            table[n][key] = (np.mean(v), np.std(v))
+    return table
 
 
 def plot(values):
@@ -62,4 +82,10 @@ if __name__ == '__main__':
                                       for key, v in values[name].items())
               + f", {100 * left_out(values[name]):.1f}% of the neurons "
               "left out")
+    print(f"\nPoisson trains, mean +- SD over {POISSON_TRAINS} trains "
+          "(theory: 1)")
+    print('spikes' + ''.join(f"{key:>14}" for key in MEASURES))
+    for n, row in poisson_check(np.random.default_rng(SEED)).items():
+        print(f"{n:6d}" + ''.join(f"{m:8.2f} +- {s:.2f}"
+                                  for m, s in row.values()))
     save(plot(values), 'Fig_isi_measures')
