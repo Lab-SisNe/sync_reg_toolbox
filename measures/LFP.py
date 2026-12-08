@@ -30,7 +30,7 @@ Functions
                       delay, dt, t_end, n_sample=1000, seed=None)
         (I_E, I_I), averages over a sample of neurons
     lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
-              t_end, w_E=1.0, w_I=1.0, n_sample=1000, seed=None)
+              t_end, w_E=1.0, w_I=-1.0, n_sample=1000, seed=None)
         L_syn
     lfp_rate_proxy(rate, dt, sigma)
         a rate smoothed with a Gaussian of standard deviation sigma
@@ -40,8 +40,7 @@ Example
     L, S_E, S_I = phenomenological_lfp(trains_E, trains_I, dt=1e-4,
                                        t_end=2.0)
     L_syn = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J=0.1,
-                      g=5.0, delay=2e-3, dt=1e-4, t_end=2.0, w_I=-1,
-                      seed=0)
+                      g=5.0, delay=2e-3, dt=1e-4, t_end=2.0, seed=0)
 
 Notes
     trains_E and trains_I are lists of spike-time arrays, one per E and per
@@ -52,9 +51,9 @@ Notes
     seconds, J in mV. All proxies are sampled every dt from t = 0, as
     PLV.plv_population expects. The default tau_X and w_X are illustrative,
     not calibrated to biophysics: report the values used, and N_s. For the
-    current proxy, w_E = w_I = 1 gives the net input E - |I|, and w_I = -1
-    gives |E| + |I|, the proxy of Mazzoni et al. (2008); external input is
-    not included. A proxy built from the
+    current proxy, the default w_E = 1, w_I = -1 gives |E| + |I|, the proxy
+    of Mazzoni et al. (2008), and w_I = 1 the net input E - |I|; external
+    input is not included. A proxy built from the
     population rate is coherent with that rate by construction.
 """
 
@@ -133,9 +132,11 @@ def synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g, delay,
 
 
 def lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
-              t_end, w_E=1.0, w_I=1.0, n_sample=1000, seed=None):
+              t_end, w_E=1.0, w_I=-1.0, n_sample=1000, seed=None):
     """L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)] (mV/ms) over a
-    random sample of n_sample neurons (see synaptic_currents)."""
+    random sample of n_sample neurons (see synaptic_currents). I_I is
+    negative, so the default w_I = -1 gives |I_E| + |I_I| (Mazzoni et al.
+    2008) and w_I = 1 the net input I_E - |I_I|."""
     I_E, I_I = synaptic_currents(trains_E, trains_I, synapses_E, synapses_I,
                                  J, g, delay, dt, t_end, n_sample, seed)
     return w_E * I_E + w_I * I_I
