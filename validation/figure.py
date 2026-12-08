@@ -60,7 +60,7 @@ NOT_IN_SIMPLIFIED = ('rate', 'isi_hist', 'cv_isi', 'fano', 'ccg', 'vp', 'vr',
                      'kuramoto', 'chi_signals', 'ppc_pairs', 'psd_multitaper',
                      'f_peak', 'spike_plv', 'lfp_phenomenological',
                      'lfp_synaptic', 'lfp_rate', 'autocov', 'continuous_plv',
-                     'aperiodic', 'aperiodic_loglog')
+                     'aperiodic', 'prominence')
 
 
 def fmt(v):
