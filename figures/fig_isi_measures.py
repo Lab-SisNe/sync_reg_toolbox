@@ -5,9 +5,9 @@
 #   B  CV2, from consecutive pairs of intervals
 #   C  the local variation L_V
 # from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20)
-# spikes are left out (helpers/trains); the fraction left out in each
-# regime is printed, and so are the mean and standard deviation of the three
-# measures over Poisson trains with 3 to 50 spikes (theory: 1).
+# spikes are left out (helpers/trains). The script prints the mean and
+# standard deviation of the three measures over Poisson trains with 3 to 50
+# spikes (theory: 1), then the fraction of neurons left out in each regime.
 #
 # Run from the repository root:
 #   python figures/fig_isi_measures.py
@@ -76,16 +76,17 @@ def plot(values):
 
 
 if __name__ == '__main__':
+    print(f"Poisson trains, mean +- SD over {POISSON_TRAINS} trains "
+          "(theory: 1)")
+    print('spikes' + ''.join(f"{key:>14}" for key in MEASURES))
+    for n, row in poisson_check(np.random.default_rng(SEED)).items():
+        print(f"{n:6d}" + ''.join(f"{m:8.2f} +- {s:.2f}"
+                                  for m, s in row.values()))
+    print()
     values = {name: measure(name) for name in ORDER}
     for name in ORDER:
         print(f"{name}: " + ', '.join(f"median {key} {np.nanmedian(v):.2f}"
                                       for key, v in values[name].items())
               + f", {100 * left_out(values[name]):.1f}% of the neurons "
               "left out")
-    print(f"\nPoisson trains, mean +- SD over {POISSON_TRAINS} trains "
-          "(theory: 1)")
-    print('spikes' + ''.join(f"{key:>14}" for key in MEASURES))
-    for n, row in poisson_check(np.random.default_rng(SEED)).items():
-        print(f"{n:6d}" + ''.join(f"{m:8.2f} +- {s:.2f}"
-                                  for m, s in row.values()))
     save(plot(values), 'Fig_isi_measures')
