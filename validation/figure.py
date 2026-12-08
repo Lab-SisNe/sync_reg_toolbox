@@ -48,7 +48,8 @@ LABEL_W, REF_W, CASE_W = 1.0, 0.72, 0.616
 MARGIN = 0.12                         # above and below the matrix
 CURVES_WIDTH = 4.8                    # the curves figure, at the text width
 HEAD_H = 0.42                         # case letter and name
-RASTER_H, RASTER_ROW_H = 0.45, 0.7    # raster axes, and its row with ticks
+RASTER_H, RASTER_ROW_H = 0.55, 0.8    # raster axes, and its row with ticks
+RASTER_GAP = 0.06                     # between neighbouring rasters
 ROW_H, GROUP_H = 0.34, 0.22
 # font sizes of the matrix (pt): measure names, values, ref and theory
 # lines, reference implementations
@@ -190,10 +191,10 @@ def make_matrix_figure(cases, cells, path, leave_out=()):
     ax.text(-0.06, raster_top + RASTER_H / 2, 'Raster\n(20 neurons)',
             ha='right', va='center', fontsize=LABEL_FONT, linespacing=1.1)
     for k, case in enumerate(cases):
-        left = LABEL_W + case_x(k) + 0.08
+        left = LABEL_W + case_x(k) + RASTER_GAP / 2
         bottom = MARGIN + matrix_h - raster_top - RASTER_H
         raster = fig.add_axes([left / WIDTH, bottom / height,
-                               (CASE_W - 0.16) / WIDTH, RASTER_H / height])
+                               (CASE_W - RASTER_GAP) / WIDTH, RASTER_H / height])
         for n in range(20):
             s = case.trains[n]
             s = s[(s >= 1.0) & (s < 1.2)]
@@ -262,9 +263,13 @@ def make_curves_figure(cases, path):
     by_key = {case.key: case for case in cases}
     shown = (('poisson', GREY, 'independent Poisson'),
              ('rhythmic', RHYTHM, 'rhythmic (140 Hz)'))
-    fig, axes = plt.subplots(1, 3, figsize=(CURVES_WIDTH, 2.3))
-    fig.subplots_adjust(left=0.1, right=0.98, bottom=0.17, top=0.78,
-                        wspace=0.55)
+    # A and B on top, C below A; the legend takes the fourth place
+    fig, grid = plt.subplots(2, 2, figsize=(CURVES_WIDTH, 3.9))
+    fig.subplots_adjust(left=0.12, right=0.97, bottom=0.1, top=0.94,
+                        wspace=0.45, hspace=0.55)
+    axes = [grid[0, 0], grid[0, 1], grid[1, 0]]
+    legend_ax = grid[1, 1]
+    legend_ax.axis('off')
 
     # --- A: PSD of the population rate ---------------------------------------
     ax = axes[0]
@@ -322,12 +327,11 @@ def make_curves_figure(cases, path):
                Line2D([], [], color=INK, ls='--', lw=0.7, label='expected'),
                Line2D([], [], color=INK, ls='', marker='.', ms=3,
                       label='Matplotlib (A, C)')]
-    fig.legend(handles=handles, loc='upper center', ncol=4, frameon=False,
-               fontsize=FONT, bbox_to_anchor=(0.54, 1.0), handlelength=1.6,
-               columnspacing=1.2)
+    legend_ax.legend(handles=handles, loc='center', frameon=False,
+                     fontsize=FONT + 0.5, handlelength=2.0, labelspacing=0.9)
 
     for ax, letter in zip(axes, 'ABC'):
         style(ax)
-        ax.text(-0.42, 1.04, letter, transform=ax.transAxes, fontsize=9,
+        ax.text(-0.3, 1.04, letter, transform=ax.transAxes, fontsize=9,
                 weight='bold', va='bottom')
     save(fig, path)
