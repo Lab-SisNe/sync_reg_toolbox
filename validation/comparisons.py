@@ -724,7 +724,7 @@ def lfp_network(case):
 
 def lfp_synaptic(case):
     """Synaptic-current proxy |I_E| + |I_I| (w_E = 1, w_I = -1), averaged
-    over all neurons of lfp_network. No reference implementation."""
+    over all E neurons of lfp_network. No reference implementation."""
     trains_E, trains_I, synapses_E, synapses_I = lfp_network(case)
     sync_reg = lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, LFP_J,
                          LFP_G, LFP_D, DT, LFP_T, w_E=1.0, w_I=-1.0,
@@ -929,17 +929,19 @@ def lfp_variance(L, case):
 
 
 def delivered_fraction(L, case):
-    """Synaptic events delivered / synaptic events sent: sum over time and
-    neurons of |input| / J, over sum over spikes of out-degree (times g for
-    I spikes). 1 if every spike reaches each target once."""
+    """Synaptic events delivered / synaptic events sent to the E neurons:
+    sum over time and E neurons of |input| / J, over sum over spikes of the
+    number of E targets (times g for I spikes). 1 if every spike reaches
+    each E target once."""
     trains_E, trains_I, synapses_E, synapses_I = lfp_network(case)
+    n_E = len(trains_E)
     sent = 0.0
-    for trains, (pre, _), weight in ((trains_E, synapses_E, 1.0),
-                                     (trains_I, synapses_I, LFP_G)):
-        out_degree = np.bincount(pre, minlength=len(trains))
+    for trains, (pre, post), weight in ((trains_E, synapses_E, 1.0),
+                                        (trains_I, synapses_I, LFP_G)):
+        out_degree = np.bincount(pre[post < n_E], minlength=len(trains))
         n_spikes = np.array([len(t) for t in trains])
         sent += weight * (out_degree * n_spikes).sum()
-    delivered = L.sum() * (DT * 1e3) * LFP_N / LFP_J
+    delivered = L.sum() * (DT * 1e3) * n_E / LFP_J
     return delivered / sent
 
 

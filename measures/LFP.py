@@ -11,7 +11,8 @@ Metric
           k_X(t) = exp(-t/tau_X) Theta(t) / tau_X,   S_X = s_X * k_X,
           L(t) = w_E S_E(t) + w_I S_I(t);
     - synaptic currents, after Mazzoni et al. (2008, 2015): the E and I
-      synaptic currents received by a random sample of N_s neurons,
+      synaptic currents received by a random sample of N_s E neurons (the
+      pyramidal cells of those studies),
           L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)],
       rebuilt exactly from the spikes and the connectivity of a network
       with delta synapses (pulses of J and -gJ after a delay), in mV/ms,
@@ -28,7 +29,7 @@ Functions
         input spikes arriving at the neurons in targets at each step
     synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g,
                       delay, dt, t_end, n_sample=1000, seed=None)
-        (I_E, I_I), averages over a sample of neurons
+        (I_E, I_I), averages over a sample of E neurons
     lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
               t_end, w_E=1.0, w_I=-1.0, n_sample=1000, seed=None)
         L_syn
@@ -110,17 +111,17 @@ def arriving_input(trains, synapses, targets, delay, dt, n_steps):
 def synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g, delay,
                       dt, t_end, n_sample=1000, seed=None):
     """Mean E and I synaptic currents (mV/ms) into a random sample of
-    n_sample neurons of the network (None: all), with delta synapses: each
-    spike makes the potential of its targets jump by J (E) or -g J (I), in
-    mV, delay seconds later, spread here over one step.
+    n_sample E neurons (None: all), with delta synapses: each spike makes
+    the potential of its targets jump by J (E) or -g J (I), in mV, delay
+    seconds later, spread here over one step.
         I_E(t) = 1/N_s sum_i I_E,i(t),   I_I(t) = 1/N_s sum_i I_I,i(t)
     Returns (I_E, I_I), sampled every dt from t = 0."""
-    N = len(trains_E) + len(trains_I)
+    N_E = len(trains_E)          # the E cells are neurons 0 .. N_E - 1
     if n_sample is None:
-        targets = np.arange(N)
+        targets = np.arange(N_E)
     else:
         rng = np.random.default_rng(seed)
-        targets = rng.choice(N, size=n_sample, replace=False)
+        targets = rng.choice(N_E, size=n_sample, replace=False)
 
     n_steps = int(round(t_end / dt))
     n_E = arriving_input(trains_E, synapses_E, targets, delay, dt, n_steps)
@@ -134,7 +135,7 @@ def synaptic_currents(trains_E, trains_I, synapses_E, synapses_I, J, g, delay,
 def lfp_proxy(trains_E, trains_I, synapses_E, synapses_I, J, g, delay, dt,
               t_end, w_E=1.0, w_I=-1.0, n_sample=1000, seed=None):
     """L_syn(t) = 1/N_s sum_i [w_E I_E,i(t) + w_I I_I,i(t)] (mV/ms) over a
-    random sample of n_sample neurons (see synaptic_currents). I_I is
+    random sample of n_sample E neurons (see synaptic_currents). I_I is
     negative, so the default w_I = -1 gives |I_E| + |I_I| (Mazzoni et al.
     2008) and w_I = 1 the net input I_E - |I_I|."""
     I_E, I_I = synaptic_currents(trains_E, trains_I, synapses_E, synapses_I,

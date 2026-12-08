@@ -489,7 +489,7 @@ def lfp_phenomenological(case):
 
 
 def lfp_synaptic(case):
-    # every spike reaches each of its targets exactly once
+    # every spike reaches each of its E targets exactly once
     return {key: 1.0 for key in
             ('poisson', 'identical', 'jittered', 'antiphase', 'rhythmic')}
 
