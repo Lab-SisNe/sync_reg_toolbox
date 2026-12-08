@@ -42,6 +42,10 @@ Notes
     Elephant. This happens when B fires at intervals shorter than 2 delta_t
     throughout the recording.
 
+    STTC is undefined when a train has no spikes, since its P has none to
+    count: sttc raises a ValueError, and sttc_pairs draws only among the
+    neurons that spike in the window.
+
     Spike times on a simulation grid of step dt (pass dt): time is then
     counted in steps. A spike is coincident with the spikes within
     K = floor(delta_t / dt) steps of it, so its tile in T covers those
@@ -109,7 +113,10 @@ def coincidence_fraction(ts_a, ts_b, delta_t, dt=None):
 
 
 def sttc(ts_a, ts_b, delta_t, t_start, t_end, dt=None):
-    """STTC of two sorted, non-empty spike trains in [t_start, t_end)."""
+    """STTC of two sorted, non-empty spike trains in [t_start, t_end);
+    ValueError if either is empty."""
+    if len(ts_a) == 0 or len(ts_b) == 0:
+        raise ValueError("spike trains must not be empty")
     P_A = coincidence_fraction(ts_a, ts_b, delta_t, dt)
     P_B = coincidence_fraction(ts_b, ts_a, delta_t, dt)
     T_A = tiling_fraction(ts_a, delta_t, t_start, t_end, dt)
