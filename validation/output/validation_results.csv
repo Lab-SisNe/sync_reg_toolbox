@@ -149,11 +149,11 @@ coherence,Continuous signals,identical,B,1,1,matplotlib mlab.cohere,9.99e-16,1
 coherence,Continuous signals,jittered,C,0.872413,0.872413,matplotlib mlab.cohere,1.44e-15,0.841149
 coherence,Continuous signals,antiphase,D,1,1,matplotlib mlab.cohere,1.22e-15,1
 coherence,Continuous signals,rhythmic,E,0.99519,0.99519,matplotlib mlab.cohere,7.81e-16,0.996011
-continuous_plv,Continuous signals,poisson,A,0.0437851,0.0437851,ph.phase_locking_value,1.58e-16,
+continuous_plv,Continuous signals,poisson,A,0.0452529,0.0452529,ph.phase_locking_value,3.07e-16,
 continuous_plv,Continuous signals,identical,B,1,1,ph.phase_locking_value,0,1
-continuous_plv,Continuous signals,jittered,C,0.939035,0.939035,ph.phase_locking_value,0,
+continuous_plv,Continuous signals,jittered,C,0.938693,0.938693,ph.phase_locking_value,0,
 continuous_plv,Continuous signals,antiphase,D,1,1,ph.phase_locking_value,0,1
-continuous_plv,Continuous signals,rhythmic,E,0.974336,0.974336,ph.phase_locking_value,0,0.976318
+continuous_plv,Continuous signals,rhythmic,E,0.97439,0.97439,ph.phase_locking_value,0,0.976318
 aperiodic,Continuous signals,poisson,A,1.96702,1.92911,"PyRASA knee, $\chi_1 + \chi_2$",0.0197,2
 aperiodic,Continuous signals,identical,B,2.09813,2.01997,"PyRASA knee, $\chi_1 + \chi_2$",0.0387,2
 aperiodic,Continuous signals,jittered,C,6.38741,nan,"PyRASA knee, $\chi_1 + \chi_2$",nan,

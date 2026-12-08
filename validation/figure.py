@@ -20,10 +20,13 @@ validation_curves: the full curves behind three rows of the matrix, for
        Matplotlib (dots), against the bias 1/K_eff of unrelated signals
 """
 
+import re
+
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 
 from cases import F0, N, NU
@@ -38,19 +41,26 @@ CELL = '#f2f2f2'
 INK, MUTED = '#1a1a1a', '#555555'
 GREY, RHYTHM = '0.45', 'C3'
 
-# layout of the matrix figure, in inches
-WIDTH = 8.3
-LABEL_W, REF_W, CASE_W = 2.0, 1.3, 0.95
+# layout of the matrix figure, in inches, drawn at the text width of the
+# chapter so that the font sizes below are the printed ones
+WIDTH = 4.8
+LABEL_W, REF_W, CASE_W = 1.0, 0.72, 0.616
 MARGIN = 0.12                         # above and below the matrix
-HEAD_H = 0.5                          # case letter and name
-RASTER_H, RASTER_ROW_H = 0.6, 0.95    # raster axes, and its row with ticks
-ROW_H, GROUP_H = 0.42, 0.22
+CURVES_WIDTH = 4.8                    # the curves figure, at the text width
+HEAD_H = 0.42                         # case letter and name
+RASTER_H, RASTER_ROW_H = 0.45, 0.7    # raster axes, and its row with ticks
+ROW_H, GROUP_H = 0.34, 0.22
+# font sizes of the matrix (pt): measure names, values, ref and theory
+# lines, reference implementations
+LABEL_FONT, VALUE_FONT, SUB_FONT, REF_FONT = 6.5, 6.5, 5.2, 5.0
 
 # rows of the matrix left out of the simplified version (keys of CHECKS)
-NOT_IN_SIMPLIFIED = ('rate', 'isi_hist', 'fano', 'ccg', 'vr', 'kernel_rate',
+NOT_IN_SIMPLIFIED = ('rate', 'isi_hist', 'cv_isi', 'fano', 'ccg', 'vp', 'vr',
+                     'isi_distance', 'spike_distance', 'kernel_rate',
                      'kuramoto', 'chi_signals', 'ppc_pairs', 'psd_multitaper',
-                     'lfp_phenomenological', 'lfp_synaptic', 'lfp_rate',
-                     'autocov')
+                     'f_peak', 'spike_plv', 'lfp_phenomenological',
+                     'lfp_synaptic', 'lfp_rate', 'autocov', 'continuous_plv',
+                     'aperiodic', 'aperiodic_loglog')
 
 
 def fmt(v):
@@ -74,8 +84,44 @@ def theory_text(e):
     if isinstance(e, AnyMultiple):
         return 'theory k × ' + fmt(e.of)
     if np.isnan(e):
-        return 'theory: no rhythm'
+        return 'theory no rhythm'
     return 'theory ' + fmt(e)
+
+
+def shown_length(text):
+    """Approximate number of characters text takes once drawn: a mathtext
+    command counts as one, and $ { } ^ as none."""
+    return len(re.sub(r'[${}^]', '', re.sub(r'\\[A-Za-z]+', 'x', text)))
+
+
+def wrap(text, width, breaks=' '):
+    """text on one line, or on two if it is longer than about width
+    characters, split after one of the characters in breaks (never inside
+    $...$, mathtext): before ' (' if both lines fit, otherwise where the
+    longer line is shortest, at a space if that fits."""
+    if shown_length(text) <= width:
+        return text
+    cuts, in_math = [], False
+    for i, ch in enumerate(text):
+        if ch == '$':
+            in_math = not in_math
+        elif ch in breaks and not in_math:
+            cuts.append(i)
+
+    def lines(i):
+        return text[:i + 1].rstrip(), text[i + 1:]
+
+    def longest(i):
+        return max(shown_length(line) for line in lines(i))
+
+    paren = [i for i in cuts if text[i] == ' ' and text[i + 1:i + 2] == '(']
+    spaces = [i for i in cuts if text[i] == ' ']
+    for group in (paren[:1], spaces, cuts):
+        if group:
+            i = min(group, key=longest)
+            if longest(i) <= width or group is cuts:
+                return '\n'.join(lines(i))
+    return text
 
 
 def style(ax):
@@ -130,65 +176,72 @@ def make_matrix_figure(cases, cells, path, leave_out=()):
                                facecolor=CELL, edgecolor='none'))
 
     # --- column names ------------------------------------------------------
-    ax.text(REF_W / 2, HEAD_H * 0.3, 'Reference', ha='center', va='center',
-            fontsize=FONT - 1, color=MUTED)
+    ax.text(REF_W / 2, HEAD_H * 0.5, 'Reference', ha='center', va='center',
+            fontsize=SUB_FONT, color=MUTED)
     for k, case in enumerate(cases):
         x = case_x(k) + CASE_W / 2
-        ax.text(x, HEAD_H * 0.2, case.column, ha='center', va='center',
-                fontsize=FONT + 1, weight='bold')
-        ax.text(x, HEAD_H * 0.4, case.title, ha='center', va='top',
-                fontsize=FONT - 1, linespacing=1.1)
+        ax.text(x, HEAD_H * 0.15, case.column, ha='center', va='center',
+                fontsize=VALUE_FONT + 1.5, weight='bold')
+        ax.text(x, HEAD_H * 0.33, case.title, ha='center', va='top',
+                fontsize=SUB_FONT, linespacing=1.1)
 
     # --- rasters, below the column names -------------------------------------
     raster_top = HEAD_H + 0.05                    # in table coordinates
-    ax.text(-0.06, raster_top + RASTER_H / 2, 'Raster (20 neurons)',
-            ha='right', va='center', fontsize=FONT)
+    ax.text(-0.06, raster_top + RASTER_H / 2, 'Raster\n(20 neurons)',
+            ha='right', va='center', fontsize=LABEL_FONT, linespacing=1.1)
     for k, case in enumerate(cases):
-        left = LABEL_W + case_x(k) + 0.1
+        left = LABEL_W + case_x(k) + 0.08
         bottom = MARGIN + matrix_h - raster_top - RASTER_H
         raster = fig.add_axes([left / WIDTH, bottom / height,
-                               (CASE_W - 0.2) / WIDTH, RASTER_H / height])
+                               (CASE_W - 0.16) / WIDTH, RASTER_H / height])
         for n in range(20):
             s = case.trains[n]
             s = s[(s >= 1.0) & (s < 1.2)]
-            raster.vlines((s - 1.0) * 1e3, n + 0.6, n + 1.4, lw=0.5,
+            raster.vlines((s - 1.0) * 1e3, n + 0.6, n + 1.4, lw=0.4,
                           color=INK)
         raster.set_xlim(0, 200)
         raster.set_ylim(0.5, 20.5)
         raster.set_xticks([0, 200], ['0', '200 ms'])
         raster.set_yticks([1, 20] if k == 0 else [])
         style(raster)
-        raster.tick_params(labelsize=FONT - 1.5)
+        raster.tick_params(labelsize=SUB_FONT, length=2, pad=1.5)
+        # tick labels inside the ends of the axis, clear of the next raster
+        first, last = raster.get_xticklabels()
+        first.set_horizontalalignment('left')
+        last.set_horizontalalignment('right')
 
     # --- one row per measure -------------------------------------------------
     y = HEAD_H + RASTER_ROW_H
     for group in groups:
-        ax.text(-LABEL_W + 0.05, y + GROUP_H / 2 + 0.02, group,
-                ha='left', va='center', fontsize=FONT, weight='bold',
+        ax.text(-LABEL_W + 0.03, y + GROUP_H / 2 + 0.02, group,
+                ha='left', va='center', fontsize=LABEL_FONT, weight='bold',
                 style='italic')
-        ax.plot([-LABEL_W + 0.05, matrix_w], [y + 0.01, y + 0.01], color=INK,
+        ax.plot([-LABEL_W + 0.03, matrix_w], [y + 0.01, y + 0.01], color=INK,
                 lw=0.6, clip_on=False)
         y += GROUP_H
         for check in [c for c in checks if c.group == group]:
             mine = [c for c in cells if c.check is check]
-            ax.text(-0.06, y + ROW_H / 2, check.label, ha='right',
-                    va='center', fontsize=FONT)
+            ax.text(-0.06, y + ROW_H / 2, wrap(check.label, 18), ha='right',
+                    va='center', fontsize=LABEL_FONT, linespacing=1.1)
             # reference column: the reference implementation
             box(0, y, REF_W, ROW_H)
-            ax.text(REF_W / 2, y + ROW_H / 2, check.reference,
-                    ha='center', va='center', fontsize=FONT - 2.3, color=INK)
+            ax.text(REF_W / 2, y + ROW_H / 2,
+                    wrap(check.reference, 18, breaks=' ._'),
+                    ha='center', va='center', fontsize=REF_FONT, color=INK,
+                    linespacing=1.1)
             # one cell per case: sync_reg, reference, theory
             for k, case in enumerate(cases):
                 cell = next(c for c in mine if c.case is case)
                 x = case_x(k) + CASE_W / 2
                 box(case_x(k), y, CASE_W, ROW_H)
                 ax.text(x, y + ROW_H * 0.27, fmt(cell.value), ha='center',
-                        va='center', fontsize=FONT, weight='bold', color=INK)
+                        va='center', fontsize=VALUE_FONT, weight='bold',
+                        color=INK)
                 ax.text(x, y + ROW_H * 0.55, 'ref ' + fmt(cell.reference_value),
-                        ha='center', va='center', fontsize=FONT - 2,
+                        ha='center', va='center', fontsize=SUB_FONT,
                         color=MUTED)
                 ax.text(x, y + ROW_H * 0.79, theory_text(cell.expected),
-                        ha='center', va='center', fontsize=FONT - 2,
+                        ha='center', va='center', fontsize=SUB_FONT,
                         color=MUTED)
             y += ROW_H
 
@@ -209,9 +262,9 @@ def make_curves_figure(cases, path):
     by_key = {case.key: case for case in cases}
     shown = (('poisson', GREY, 'independent Poisson'),
              ('rhythmic', RHYTHM, 'rhythmic (140 Hz)'))
-    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.3))
-    fig.subplots_adjust(left=0.08, right=0.98, bottom=0.2, top=0.88,
-                        wspace=0.4)
+    fig, axes = plt.subplots(1, 3, figsize=(CURVES_WIDTH, 2.3))
+    fig.subplots_adjust(left=0.1, right=0.98, bottom=0.17, top=0.78,
+                        wspace=0.55)
 
     # --- A: PSD of the population rate ---------------------------------------
     ax = axes[0]
@@ -221,15 +274,11 @@ def make_curves_figure(cases, path):
         ax.semilogy(f[1:], sync_reg[1:], color=color, lw=0.7, label=label)
         dots = dot_bins(f, 1)
         ax.semilogy(f[dots], ref[dots], '.', color=INK, ms=1.2)
-    ax.semilogy([], [], '.', color=INK, ms=3,
-                label='Matplotlib (every 6th bin\nand the 140 Hz bin)')
-    ax.axhline(2 * NU / N, color=INK, ls='--', lw=0.7,
-               label=r'$2\nu/N$ (shot noise)')
+    ax.axhline(2 * NU / N, color=INK, ls='--', lw=0.7)
     ax.set_xlim(0, 500)
     ax.set_ylim(3e-2, 3e3)
     ax.set_xlabel('frequency (Hz)')
     ax.set_ylabel('PSD of rate (Hz$^2$/Hz)')
-    ax.legend(fontsize=FONT - 2, frameon=False, loc='upper right')
 
     # --- B: phase of the spikes relative to the population rhythm ------------
     ax = axes[1]
@@ -241,39 +290,44 @@ def make_curves_figure(cases, path):
         phases = np.concatenate([phase_at_spikes(t, phase, BIN_RATE)
                                  for t in case.trains[:N_SINGLE]])
         ax.hist(phases, bins=bins, density=True, histtype='step', color=color,
-                lw=0.9, label=label)
+                lw=0.9)
     plv = expected_spike_plv(by_key['rhythmic'])['rhythmic']
     phi = np.linspace(-np.pi, np.pi, 200)
     ax.plot(phi, (1 + 2 * plv * np.cos(phi)) / (2 * np.pi), '--', color=INK,
-            lw=0.7, label=rf'$(1 + 2R\cos\phi)/2\pi$, $R$ = {plv:.3f}')
+            lw=0.7)
     ax.set_xlim(-np.pi, np.pi)
     ax.set_xticks([-np.pi, 0, np.pi], [r'$-\pi$', '0', r'$\pi$'])
     ax.set_ylim(0, 0.42)
-    ax.set_xlabel('spike phase (rate of other half)')
+    ax.set_xlabel('spike phase')
     ax.set_ylabel('density')
-    ax.legend(fontsize=FONT - 2, frameon=False, loc='upper left')
 
     # --- C: coherence between the two halves ---------------------------------
     ax = axes[2]
     for key, color, label in shown:
         sync_reg, ref = coherence_check(by_key[key])
         f = np.arange(len(sync_reg)) / (BIN_RATE * 2 * (len(sync_reg) - 1))
-        ax.plot(f, sync_reg, color=color, lw=0.6, label=label)
+        ax.plot(f, sync_reg, color=color, lw=0.6)
         dots = dot_bins(f, 0)
         ax.plot(f[dots], ref[dots], '.', color=INK, ms=1.2)
-    ax.plot([], [], '.', color=INK, ms=3,
-            label='Matplotlib (every 6th bin\nand the 140 Hz bin)')
     _, K_eff = welch_segments()
-    ax.axhline(1 / K_eff, color=INK, ls='--', lw=0.7,
-               label=rf'bias $1/K_\mathrm{{eff}}$ = {1 / K_eff:.3f}')
+    ax.axhline(1 / K_eff, color=INK, ls='--', lw=0.7)
     ax.set_xlim(0, 500)
     ax.set_ylim(0, 1.02)
     ax.set_xlabel('frequency (Hz)')
     ax.set_ylabel('coherence of halves')
-    ax.legend(fontsize=FONT - 2, frameon=False, loc='upper right')
+
+    # one legend for the three panels
+    handles = [Line2D([], [], color=GREY, lw=0.9, label=shown[0][2]),
+               Line2D([], [], color=RHYTHM, lw=0.9, label=shown[1][2]),
+               Line2D([], [], color=INK, ls='--', lw=0.7, label='expected'),
+               Line2D([], [], color=INK, ls='', marker='.', ms=3,
+                      label='Matplotlib (A, C)')]
+    fig.legend(handles=handles, loc='upper center', ncol=4, frameon=False,
+               fontsize=FONT, bbox_to_anchor=(0.54, 1.0), handlelength=1.6,
+               columnspacing=1.2)
 
     for ax, letter in zip(axes, 'ABC'):
         style(ax)
-        ax.text(-0.28, 1.06, letter, transform=ax.transAxes, fontsize=11,
+        ax.text(-0.42, 1.04, letter, transform=ax.transAxes, fontsize=9,
                 weight='bold', va='bottom')
     save(fig, path)
