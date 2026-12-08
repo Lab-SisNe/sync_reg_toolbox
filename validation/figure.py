@@ -12,12 +12,12 @@ validation_matrix_simplified: the same matrix without the rows listed in
 
 validation_curves: the full curves behind three rows of the matrix, for
     the independent Poisson and the rhythmic (140 Hz) cases.
-    A  PSD of the population rate, sync_reg (lines) and Elephant (dots),
+    A  PSD of the population rate, sync_reg (lines) and Matplotlib (dots),
        against the shot-noise floor 2 nu / N
     B  phase of the spikes relative to the rate of the other half of the
        population, against the density expected from the 140 Hz rhythm
     C  coherence between the rates of the two halves, sync_reg (lines) and
-       Elephant (dots), against the bias 1/K_eff of unrelated signals
+       Matplotlib (dots), against the bias 1/K_eff of unrelated signals
 """
 
 import numpy as np
@@ -57,6 +57,8 @@ def fmt(v):
     if v is None or not np.isfinite(v):
         return '–'
     a = abs(v)
+    if a >= 1e4:
+        return f'{v:.1e}'
     if a >= 100:
         return f'{v:.0f}'
     if a >= 10:
@@ -220,7 +222,7 @@ def make_curves_figure(cases, path):
         dots = dot_bins(f, 1)
         ax.semilogy(f[dots], ref[dots], '.', color=INK, ms=1.2)
     ax.semilogy([], [], '.', color=INK, ms=3,
-                label='Elephant (every 6th bin\nand the 140 Hz bin)')
+                label='Matplotlib (every 6th bin\nand the 140 Hz bin)')
     ax.axhline(2 * NU / N, color=INK, ls='--', lw=0.7,
                label=r'$2\nu/N$ (shot noise)')
     ax.set_xlim(0, 500)
@@ -260,7 +262,7 @@ def make_curves_figure(cases, path):
         dots = dot_bins(f, 0)
         ax.plot(f[dots], ref[dots], '.', color=INK, ms=1.2)
     ax.plot([], [], '.', color=INK, ms=3,
-            label='Elephant (every 6th bin\nand the 140 Hz bin)')
+            label='Matplotlib (every 6th bin\nand the 140 Hz bin)')
     _, K_eff = welch_segments()
     ax.axhline(1 / K_eff, color=INK, ls='--', lw=0.7,
                label=rf'bias $1/K_\mathrm{{eff}}$ = {1 / K_eff:.3f}')

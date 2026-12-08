@@ -94,11 +94,11 @@ autocov,Population,identical,B,nan,nan,statsmodels acovf,1.18e-17,no rhythm
 autocov,Population,jittered,C,nan,nan,statsmodels acovf,1.53e-16,no rhythm
 autocov,Population,antiphase,D,25,25,statsmodels acovf,1.24e-16,25
 autocov,Population,rhythmic,E,7,7,statsmodels acovf,5.37e-16,7.14286
-psd_welch,Population,poisson,A,0.996851,0.996851,spec.welch_psd,0,1
-psd_welch,Population,identical,B,478.389,478.389,spec.welch_psd,0,487.5
-psd_welch,Population,jittered,C,1.14102,1.14102,spec.welch_psd,0,1.13557
-psd_welch,Population,antiphase,D,281.924,281.924,spec.welch_psd,0,
-psd_welch,Population,rhythmic,E,1.00807,1.00807,spec.welch_psd,0,1
+psd_welch,Population,poisson,A,0.996851,0.996851,matplotlib mlab.psd,2.09e-15,1
+psd_welch,Population,identical,B,478.389,478.389,matplotlib mlab.psd,2.05e-15,487.5
+psd_welch,Population,jittered,C,1.14102,1.14102,matplotlib mlab.psd,1.83e-15,1.13557
+psd_welch,Population,antiphase,D,281.924,281.924,matplotlib mlab.psd,2.13e-15,
+psd_welch,Population,rhythmic,E,1.00807,1.00807,matplotlib mlab.psd,2.15e-15,1
 psd_multitaper,Population,poisson,A,0.999471,0.999459,spec.multitaper_psd,0.000377,1
 psd_multitaper,Population,identical,B,484.163,484.155,spec.multitaper_psd,0.000353,487.5
 psd_multitaper,Population,jittered,C,1.12223,1.1222,spec.multitaper_psd,0.000255,1.13557
@@ -144,13 +144,28 @@ lfp_rate,Continuous signals,identical,B,500.003,499.945,st.instantaneous_rate,0.
 lfp_rate,Continuous signals,jittered,C,346.621,346.584,st.instantaneous_rate,5.69e-05,353.828
 lfp_rate,Continuous signals,antiphase,D,179.12,179.092,st.instantaneous_rate,0.000274,179.102
 lfp_rate,Continuous signals,rhythmic,E,1.98904,1.98901,st.instantaneous_rate,5.33e-05,2.02706
-coherence,Continuous signals,poisson,A,0.0648134,0.0648134,spec.welch_coherence,0,0.0270655
-coherence,Continuous signals,identical,B,1,1,spec.welch_coherence,0,1
-coherence,Continuous signals,jittered,C,0.872413,0.872413,spec.welch_coherence,0,0.841149
-coherence,Continuous signals,antiphase,D,1,1,spec.welch_coherence,0,1
-coherence,Continuous signals,rhythmic,E,0.99519,0.99519,spec.welch_coherence,0,0.996011
+coherence,Continuous signals,poisson,A,0.0648134,0.0648134,matplotlib mlab.cohere,8.37e-16,0.0270655
+coherence,Continuous signals,identical,B,1,1,matplotlib mlab.cohere,9.99e-16,1
+coherence,Continuous signals,jittered,C,0.872413,0.872413,matplotlib mlab.cohere,1.44e-15,0.841149
+coherence,Continuous signals,antiphase,D,1,1,matplotlib mlab.cohere,1.22e-15,1
+coherence,Continuous signals,rhythmic,E,0.99519,0.99519,matplotlib mlab.cohere,7.81e-16,0.996011
 continuous_plv,Continuous signals,poisson,A,0.0437851,0.0437851,ph.phase_locking_value,1.58e-16,
 continuous_plv,Continuous signals,identical,B,1,1,ph.phase_locking_value,0,1
 continuous_plv,Continuous signals,jittered,C,0.939035,0.939035,ph.phase_locking_value,0,
 continuous_plv,Continuous signals,antiphase,D,1,1,ph.phase_locking_value,0,1
 continuous_plv,Continuous signals,rhythmic,E,0.974336,0.974336,ph.phase_locking_value,0,0.976318
+aperiodic,Continuous signals,poisson,A,1.96702,1.92911,"PyRASA knee, $\chi_1 + \chi_2$",0.0197,2
+aperiodic,Continuous signals,identical,B,2.09813,2.01997,"PyRASA knee, $\chi_1 + \chi_2$",0.0387,2
+aperiodic,Continuous signals,jittered,C,6.38741,nan,"PyRASA knee, $\chi_1 + \chi_2$",nan,
+aperiodic,Continuous signals,antiphase,D,3.55777,nan,"PyRASA knee, $\chi_1 + \chi_2$",nan,
+aperiodic,Continuous signals,rhythmic,E,1.97037,1.93404,"PyRASA knee, $\chi_1 + \chi_2$",0.0188,2
+aperiodic_loglog,Continuous signals,poisson,A,1.43151,1.43151,NeuroDSP fit_irasa,5.82e-09,1.44272
+aperiodic_loglog,Continuous signals,identical,B,1.45293,1.45293,NeuroDSP fit_irasa,4.03e-09,1.44272
+aperiodic_loglog,Continuous signals,jittered,C,2.87625,2.87625,NeuroDSP fit_irasa,2.05e-09,
+aperiodic_loglog,Continuous signals,antiphase,D,2.7438,2.7438,NeuroDSP fit_irasa,7.38e-08,
+aperiodic_loglog,Continuous signals,rhythmic,E,1.35028,1.35028,NeuroDSP fit_irasa,5.79e-09,1.3801
+prominence,Continuous signals,poisson,A,1.27846,nan,PyRASA (IRASA background),nan,
+prominence,Continuous signals,identical,B,1.15596,nan,PyRASA (IRASA background),nan,
+prominence,Continuous signals,jittered,C,6.95948,nan,PyRASA (IRASA background),nan,
+prominence,Continuous signals,antiphase,D,1.52979e+30,nan,PyRASA (IRASA background),nan,
+prominence,Continuous signals,rhythmic,E,1054.26,1043.7,PyRASA (IRASA background),0.0101,1066.98

@@ -7,7 +7,8 @@ Metric
     signal y(t), S_yy(f) ~ 1/f^alpha: how fast power
     falls with frequency once the oscillatory peaks are set apart. Larger
     alpha = steeper decay. Two fits over a range of frequencies:
-    - FOOOF (Donoghue et al. 2020), knee mode:
+    - spectral parameterization (Donoghue et al. 2020), knee mode, fitted
+      with the specparam package (formerly FOOOF):
           log10 S(f) = b - log10(k + f^alpha) + Gaussian peaks,
       which separates up to MAX_N_PEAKS oscillatory peaks from the
       aperiodic background, with a bend (knee k) at low frequencies;
@@ -26,13 +27,13 @@ Functions
     aperiodic_background(f, psd, f_min, f_max, method)
         (alpha, P_bkg) of the aperiodic fit over [f_min, f_max]: its
         exponent and a function giving the background power at any f
-    aperiodic_fit(f, psd, f_min, f_max, method='fooof')
+    aperiodic_fit(f, psd, f_min, f_max, method='specparam')
         alpha of a given PSD, fitted over f_min <= f <= f_max
     aperiodic_exponent(signal, dt, segment_length=None, f_min=1.0,
-                       f_max=200.0, method='fooof')
+                       f_max=200.0, method='specparam')
         alpha of a signal sampled every dt, from its Welch PSD (measures/PSD)
-    spectral_prominence(f, psd, f_min=5.0, f_max=1000.0, method='fooof',
-                        f_peak=None)
+    spectral_prominence(f, psd, f_min=5.0, f_max=1000.0,
+                        method='specparam', f_peak=None)
         (f_peak, O) of the dominant peak in [f_min, f_max]
 
 Example
@@ -50,7 +51,7 @@ import numpy as np
 
 from measures.PSD import peak_frequency, psd as welch_psd
 
-MAX_N_PEAKS = 6     # oscillatory peaks the FOOOF model may fit
+MAX_N_PEAKS = 6     # oscillatory peaks the specparam model may fit
 MIN_POINTS = 5      # frequencies needed for the log-log fit
 
 
@@ -68,30 +69,34 @@ def loglog_fit(f, psd, f_min, f_max):
 def aperiodic_background(f, psd, f_min, f_max, method):
     """The aperiodic fit of the spectrum over f_min <= f <= f_max, as
     (alpha, P_bkg): its exponent and a function giving the background
-    power at any frequency. FOOOF in knee mode (method='fooof'; the log-log
-    line, with a warning, if FOOOF is missing or fails) or the log-log line
-    (method='loglog')."""
+    power at any frequency. specparam in knee mode (method='specparam'; the
+    log-log line, with a warning, if specparam is missing or fails) or the
+    log-log line (method='loglog')."""
     f = np.asarray(f, dtype=float)
     psd = np.asarray(psd, dtype=float)
     if not 0 < f_min < f_max:
         raise ValueError("need 0 < f_min < f_max")
-    if method not in ('fooof', 'loglog'):
-        raise ValueError("method must be 'fooof' or 'loglog'")
-    if method == 'fooof':
+    if method not in ('specparam', 'loglog'):
+        raise ValueError("method must be 'specparam' or 'loglog'")
+    if method == 'specparam':
         try:
-            from fooof import FOOOF
+            from specparam import SpectralModel
         except ImportError:
-            warnings.warn("FOOOF is not installed: log-log fit used instead")
+            warnings.warn("specparam is not installed: log-log fit used "
+                          "instead")
         else:
-            model = FOOOF(aperiodic_mode='knee', max_n_peaks=MAX_N_PEAKS,
-                          verbose=False)
+            # debug=True: a failed fit raises an error instead of leaving
+            # the model empty
+            model = SpectralModel(aperiodic_mode='knee',
+                                  max_n_peaks=MAX_N_PEAKS, verbose=False,
+                                  debug=True)
             try:
                 model.fit(f, psd, [f_min, f_max])
-            except Exception as error:      # FOOOF raises several types
-                warnings.warn(f"FOOOF fit failed ({error}): log-log fit "
+            except Exception as error:      # specparam raises several types
+                warnings.warn(f"specparam fit failed ({error}): log-log fit "
                               "used instead")
             else:
-                offset, knee, alpha = model.aperiodic_params_
+                offset, knee, alpha = model.get_params('aperiodic')
 
                 def p_bkg(x):     # log10 P = offset - log10(knee + f^alpha)
                     with np.errstate(invalid='ignore', divide='ignore'):
@@ -101,16 +106,16 @@ def aperiodic_background(f, psd, f_min, f_max, method):
     return alpha, lambda x: np.exp(c) * x**(-alpha)
 
 
-def aperiodic_fit(f, psd, f_min, f_max, method='fooof'):
+def aperiodic_fit(f, psd, f_min, f_max, method='specparam'):
     """alpha of the spectrum psd at the frequencies f, fitted over
-    f_min <= f <= f_max (Hz): FOOOF in knee mode (method='fooof'; the
-    log-log slope, with a warning, if FOOOF is missing or fails) or the
-    log-log slope (method='loglog')."""
+    f_min <= f <= f_max (Hz): specparam in knee mode (method='specparam';
+    the log-log slope, with a warning, if specparam is missing or fails) or
+    the log-log slope (method='loglog')."""
     return aperiodic_background(f, psd, f_min, f_max, method)[0]
 
 
 def aperiodic_exponent(signal, dt, segment_length=None, f_min=1.0,
-                       f_max=200.0, method='fooof'):
+                       f_max=200.0, method='specparam'):
     """alpha of a signal sampled every dt, from its PSD by measures.PSD.psd
     (segments of segment_length seconds; None = the whole signal), fitted
     over f_min <= f <= f_max (Hz) by aperiodic_fit."""
@@ -124,8 +129,8 @@ def aperiodic_exponent(signal, dt, segment_length=None, f_min=1.0,
     return aperiodic_fit(f, S, f_min, f_max, method)
 
 
-def spectral_prominence(f, psd, f_min=5.0, f_max=1000.0, method='fooof',
-                        f_peak=None):
+def spectral_prominence(f, psd, f_min=5.0, f_max=1000.0,
+                        method='specparam', f_peak=None):
     """(f_peak, O) of the spectrum psd at the frequencies f (e.g. of the
     population rate, mean removed): f_peak the dominant peak in
     [f_min, f_max] (Hz; by default the largest local maximum,

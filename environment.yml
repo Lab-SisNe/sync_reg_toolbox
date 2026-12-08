@@ -11,8 +11,8 @@ dependencies:
   - cxx-compiler
   - ipykernel=7.4.0
   - pip
-  # validation references; spynal and neurolib are installed separately
-  # with pip --no-deps (see README)
+  # validation references; spynal, neurolib and pyrasa are installed
+  # separately with pip --no-deps (see README)
   - pyspike=0.9.0
   - pip:
       - elephant==1.2.1
@@ -21,4 +21,6 @@ dependencies:
       - statsmodels==0.15.0
       - specparam==2.0.0rc7
       - antropy==0.2.3
+      - neurodsp==2.3.0
+      - attrs==26.1.0           # needed by pyrasa
       - wrapt==2.5.2            # needed by statsmodels; pinned, else pip takes a pre-release

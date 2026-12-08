@@ -22,9 +22,10 @@ from scipy.special import erfc, i0e, i1e
 from scipy.stats import norm
 
 from cases import DEPTH, DT, F0, JITTER_COPIES, N, NU, PERIOD, T
-from comparisons import (BIN_FANO, BIN_PEARSON, BIN_RATE, CCG_WINDOW,
-                         DELTA_STTC, H, N_SINGLE, NE, PLV_BAND, SEGMENT,
-                         T_KURAMOTO, TAU_E, TAU_I, TAU_VR, W_E, W_I)
+from comparisons import (APERIODIC_RANGE, BIN_FANO, BIN_PEARSON, BIN_RATE,
+                         CCG_WINDOW, DELTA_STTC, H, N_SINGLE, NE, PLV_BAND,
+                         SEGMENT, T_KURAMOTO, TAU_APERIODIC, TAU_E, TAU_I,
+                         TAU_VR, W_E, W_I)
 
 
 @dataclass
@@ -520,6 +521,69 @@ def continuous_plv(case):
 
 
 # =============================================================================
+# Aperiodic exponent and spectral prominence (of comparisons.filtered_rate)
+# =============================================================================
+
+def exp_filter_gain(f, tau=TAU_APERIODIC):
+    """|H(f)|^2 of the causal exponential exp(-t/tau)/tau sampled every DT,
+        H(f) = (DT / tau) / (1 - exp(-DT / tau) exp(-2 pi i f DT)),
+    within 0.2% of the Lorentzian 1 / (1 + (2 pi f tau)^2) (up to a
+    constant) below 200 Hz."""
+    a = np.exp(-DT / tau)
+    return np.abs((DT / tau) / (1 - a * np.exp(-2j * np.pi * f * DT))) ** 2
+
+
+def rhythm_line_ratio():
+    """Line / shot-noise floor of the Welch PSD of the rhythmic population
+    rate at the bin of f0, spikes on the DT grid: the rhythm, of variance
+    (nu m sinc(f0 DT))^2 / 2, over the 1.5 / SEGMENT Hz noise bandwidth of
+    the Hann window, against the one-sided floor 2 nu / N."""
+    line = (NU * DEPTH * sinc(F0 * DT)) ** 2 / 2 / (1.5 / SEGMENT)
+    return line / (2 * NU / N)
+
+
+def aperiodic(case):
+    """Knee model log10 S = b - log10(k + f^alpha). The spikes have a flat
+    spectrum (independent Poisson trains, or one Poisson train copied), so
+    the spectrum of the filtered rate is the Lorentzian of the filter:
+    alpha = 2, knee k = (2 pi tau)^-2. In the rhythmic case the 140 Hz line
+    is fitted as a peak. Jittered copies: the shared part falls as
+    exp(-(2 pi f sigma)^2), not a power law; antiphase: lines only."""
+    return {'poisson': 2.0, 'identical': 2.0, 'rhythmic': 2.0}
+
+
+def aperiodic_loglog(case):
+    """Least-squares slope of log S against log f over the bins of
+    1-200 Hz, S the expected spectrum: exp_filter_gain times a flat floor,
+    plus in the rhythmic case the 140 Hz line, which the Hann window puts
+    in the bin of f0 and a quarter of it in each neighbouring bin. The line
+    runs through the knee, so it is flatter than the background above the
+    knee (alpha < 2)."""
+    lo, hi = APERIODIC_RANGE
+    f = np.arange(int(round(lo * SEGMENT)), int(round(hi * SEGMENT)) + 1) \
+        / SEGMENT
+    floor = np.ones_like(f)
+    rhythm = floor.copy()
+    k = np.argmin(np.abs(f - F0))
+    rhythm[k - 1:k + 2] += rhythm_line_ratio() * np.array([0.25, 1.0, 0.25])
+
+    def slope(S):
+        x, y = np.log(f), np.log(exp_filter_gain(f) * S)
+        return -np.sum((x - x.mean()) * (y - y.mean())) \
+            / np.sum((x - x.mean()) ** 2)
+    return {'poisson': slope(floor), 'identical': slope(floor),
+            'rhythmic': slope(rhythm)}
+
+
+def prominence(case):
+    """O = P(f0) / P_bkg(f0) = 1 + line / floor at the bin of f0
+    (rhythm_line_ratio): the gain of the filter multiplies both and
+    cancels. Without a rhythm there is no peak, and O is the height of a
+    ripple of the estimate."""
+    return {'rhythmic': 1 + rhythm_line_ratio()}
+
+
+# =============================================================================
 
 EXPECTATIONS = {
     'rate': rate, 'isi_hist': isi_hist, 'cv_isi': cv_isi, 'cv2': cv2,
@@ -534,6 +598,8 @@ EXPECTATIONS = {
     'lfp_phenomenological': lfp_phenomenological,
     'lfp_synaptic': lfp_synaptic, 'lfp_rate': kernel_rate,
     'coherence': coherence, 'continuous_plv': continuous_plv,
+    'aperiodic': aperiodic, 'aperiodic_loglog': aperiodic_loglog,
+    'prominence': prominence,
 }
 
 

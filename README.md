@@ -32,13 +32,15 @@ With [micromamba](https://mamba.readthedocs.io), from the repository root:
 
 ```bash
 micromamba create -p ./.micromamba -f environment.yml
-micromamba run -p ./.micromamba pip install --no-deps spynal==0.1.5 neurolib==0.6.2
+micromamba run -p ./.micromamba pip install --no-deps spynal==0.1.5 neurolib==0.6.2 pyrasa==1.1.1
 micromamba run -p ./.micromamba pip install -e .
 ```
 
-The second command adds two validation references, Spynal and neurolib,
-without their dependencies, which the functions used here do not need
-(see `validation/README.md`). The third installs the repository in
+The second command adds three validation references, Spynal, neurolib and
+PyRASA, without their dependencies (see `validation/README.md`). The
+functions used here do not need those of Spynal and neurolib; PyRASA
+asks for pandas below version 3 but runs with the pandas of the
+environment, which also holds its other dependencies. The third installs the repository in
 editable mode, so that `measures`, `helpers` and `network` can be imported
 from any script or notebook, and changes to the code take effect without
 reinstalling. Without micromamba, `pip install -e .` in any Python 3.10+
@@ -168,6 +170,7 @@ the window
 | (iv) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
+| | Aperiodic exponent and spectral prominence | `aperiodic.py` | `aperiodic_exponent`, `aperiodic_fit`, `spectral_prominence` |
 
 ## The network
 
@@ -210,8 +213,8 @@ measures of the grid, the regimes found from them and the `data/` folder
 
 `validation/` checks every measure on synthetic spike trains whose
 answer is known, against established packages (Elephant, PySpike,
-statsmodels, specparam, antropy, neurolib, Spynal) and against theory. See
-`validation/README.md`.
+statsmodels, specparam, antropy, neurolib, Spynal, Matplotlib, PyRASA,
+NeuroDSP) and against theory. See `validation/README.md`.
 
 ## Figures
 

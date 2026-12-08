@@ -55,17 +55,25 @@ Every measure is computed with the toolbox code and with a reference
 package on the same spike trains or signals. Where the package follows
 another convention (for example, the variance divided by n instead of
 n - 1), it is called with the option that matches the toolbox's
-definition, or its output is converted.
+definition, or its output is converted. A reference must not run the
+code the toolbox itself calls: the Welch power spectrum and the coherence,
+which the toolbox and Elephant both take from SciPy, are compared with
+Matplotlib's implementation, and the aperiodic exponent and the spectral
+prominence, which the toolbox fits with specparam, with PyRASA and
+NeuroDSP.
 
 | Package | Measures |
 |---|---|
-| [Elephant](https://elephant.readthedocs.io) | firing rate, ISI histogram, CV, CV₂, L_V, Fano factor, cross-correlogram, Pearson correlation, STTC, Victor–Purpura and van Rossum distances, population rates, power spectra, spike-to-population PLV, coherence, continuous PLV, LFP proxies |
+| [Elephant](https://elephant.readthedocs.io) | firing rate, ISI histogram, CV, CV₂, L_V, Fano factor, cross-correlogram, Pearson correlation, STTC, Victor–Purpura and van Rossum distances, population rates, multitaper power spectrum, spike-to-population PLV, continuous PLV, LFP proxies |
 | [PySpike](https://github.com/mariomulansky/PySpike) | ISI-distance, SPIKE-distance |
+| [Matplotlib](https://matplotlib.org) (`mlab`) | Welch power spectrum, coherence |
 | [statsmodels](https://www.statsmodels.org) | autocovariance |
 | [specparam](https://specparam-tools.github.io) | dominant frequency |
 | [antropy](https://raphaelvallat.com/antropy) | spectral entropy |
 | [neurolib](https://github.com/neurolib-dev/neurolib) | Kuramoto order parameter |
 | [Spynal](https://github.com/sbrincat/spynal) | pairwise phase consistency |
+| [PyRASA](https://github.com/schmidtfa/pyrasa) | aperiodic exponent (knee fit), spectral prominence |
+| [NeuroDSP](https://neurodsp-tools.github.io) | aperiodic exponent (log-log fit) |
 
 The synchrony index χ and the synaptic-current LFP proxy have no
 reference package and are compared with theory only.

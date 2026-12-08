@@ -7,9 +7,12 @@ toolbox and the reference to exactly the same input (the same spike
 trains, pairs or signal) and returns two arrays of the same shape. The
 references are Elephant and PySpike and, for measures these
 toolkits do not provide, statsmodels, antropy, specparam, neurolib
-(Kuramoto order parameter) and Spynal (PPC). The synchrony
-index chi and the synaptic-current LFP proxy have no reference
-implementation: their compute returns None as reference.
+(Kuramoto order parameter), Spynal (PPC), PyRASA and NeuroDSP (aperiodic
+exponent, spectral prominence). The Welch PSD and the coherence are
+compared with Matplotlib's mlab instead of Elephant, which calls the same
+SciPy functions as the toolbox. The synchrony index chi and the
+synaptic-current LFP proxy have no reference implementation: their compute
+returns None as reference.
 
 Where the reference uses a different convention, the reference is called
 with the option that matches the toolbox's definition (e.g. ddof=1), or its
@@ -38,6 +41,7 @@ from cases import DT, N, NU, T
 # --- toolbox implementations (the code under test) -----------------------
 # Several take the name of the check that uses them below, so they are
 # imported as sync_reg_<name>.
+from measures.aperiodic import aperiodic_exponent, spectral_prominence
 from measures.autocovariance import autocovariance, oscillation_period
 from measures.coherence import coherence as sync_reg_coherence
 from measures.CV2 import cv2_population
@@ -79,7 +83,10 @@ from elephant import spectral as spec
 from elephant import spike_train_correlation as corr
 from elephant import spike_train_dissimilarity as dis
 from elephant import statistics as st
+from matplotlib import mlab
+from neurodsp.aperiodic import fit_irasa
 from neurolib.utils.functions import kuramoto as neurolib_kuramoto
+from pyrasa import irasa
 from specparam import SpectralModel
 from spynal.sync.phasesync import spike_field_ppc
 from statsmodels.tsa.stattools import acovf
@@ -108,6 +115,8 @@ MT_W = 1.0              # Hz, multitaper half-bandwidth
 MAX_LAG = 0.1           # s, autocovariance
 MIN_HEIGHT = 0.1        # smallest autocorrelation peak taken as a rhythm
 F_RANGE = (5.0, 495.0)  # Hz, range searched for f_peak
+TAU_APERIODIC = 10e-3   # s, exponential filter of the rate whose aperiodic exponent is fitted
+APERIODIC_RANGE = (1.0, 200.0)  # Hz, range of the aperiodic fits and of the spectral prominence
 PLV_BAND = (120.0, 160.0)       # Hz, band-pass before the Hilbert transform (PLV, PPC)
 PPC_EDGE = 0.1          # s, spikes this close to either end are left out of the PPC
 T_KURAMOTO = 0.5        # s, the Kuramoto window starts and ends this far from the ends
@@ -171,6 +180,17 @@ def case_network_rate(case):
     (the E population) and of the others (the I population)."""
     E, I = case.trains[:NE], case.trains[NE:]
     return network_rate(step_rate(E), step_rate(I), len(E), len(I))
+
+
+def mlab_options(sampling):
+    """Options of matplotlib.mlab.psd and mlab.cohere that reproduce the
+    Welch estimate of the toolbox (scipy.signal.welch with its defaults):
+    segments of SEGMENT seconds overlapping by half, the mean of each
+    removed, and a periodic Hann window (mlab's own window_hanning is
+    symmetric)."""
+    n = int(round(SEGMENT / sampling))
+    return dict(NFFT=n, Fs=1 / sampling, noverlap=n // 2,
+                window=np.hanning(n + 1)[:-1], detrend='mean')
 
 
 def elephant_rate(trains, kernel, cutoff=5.0, sampling=DT, center=True):
@@ -448,13 +468,12 @@ def autocovariance_check(case):
 
 def psd_welch(case):
     """PSD of the population rate by Welch (1 s Hann segments, 50%
-    overlap). Reference: Elephant spec.welch_psd."""
+    overlap). Reference: matplotlib.mlab.psd, a Welch estimate written
+    independently of SciPy, with the options of mlab_options."""
     x, _, _ = signals(case)
     _, sync_reg = psd(x, BIN_RATE, SEGMENT)
-    _, ref = spec.welch_psd(x, fs=1 / BIN_RATE,
-                            len_segment=int(round(SEGMENT / BIN_RATE)),
-                            overlap=0.5)
-    return sync_reg, np.asarray(ref)
+    ref, _ = mlab.psd(x, **mlab_options(BIN_RATE))
+    return sync_reg, ref
 
 
 def psd_multitaper(case):
@@ -640,13 +659,19 @@ def continuous_plv(case):
 
 def coherence_check(case):
     """Coherence between the rates of the two halves of the population
-    (Welch, 1 s segments). Reference: Elephant spec.welch_coherence."""
+    (Welch, 1 s segments). Reference: matplotlib.mlab.cohere, written
+    independently of SciPy, with the options of mlab_options.
+
+    In the antiphase case the rates have no power between their harmonics,
+    so the coherence there is 0/0: round-off leaves a power of 1e-30 or
+    less on one side and exactly 0 on the other, which gives 1 on one side
+    and NaN on the other. These bins are left out (NaN on both sides)."""
     _, first, second_half = signals(case)
     _, sync_reg = sync_reg_coherence(first, second_half, BIN_RATE, SEGMENT)
-    ref = spec.welch_coherence(first, second_half, fs=1 / BIN_RATE,
-                               len_segment=int(round(SEGMENT / BIN_RATE)),
-                               overlap=0.5)[1]
-    return sync_reg, np.asarray(ref)
+    ref, _ = mlab.cohere(first, second_half, **mlab_options(BIN_RATE))
+    undefined = np.isnan(sync_reg) | np.isnan(ref)
+    sync_reg[undefined] = ref[undefined] = np.nan
+    return sync_reg, ref
 
 
 # =============================================================================
@@ -713,6 +738,94 @@ def lfp_rate(case):
     ref = elephant_rate(case.trains, kernels.GaussianKernel(sigma=H * pq.s))
     inside = slice(int(np.ceil(5 * H / DT)), -int(np.ceil(5 * H / DT)))
     return sync_reg[inside], ref[inside]
+
+
+# =============================================================================
+# Aperiodic exponent and spectral prominence
+# =============================================================================
+
+def filtered_rate(case):
+    """Rate of the whole population filtered by a causal exponential
+    (tau = 10 ms) with Elephant, sampled every DT, from t = 0.2 s (after
+    the filter onset). Its spectrum is the spectrum of the spikes times the
+    Lorentzian 1 / (1 + (2 pi f tau)^2), so that its aperiodic exponent is
+    known."""
+    kernel = kernels.ExponentialKernel(sigma=TAU_APERIODIC * pq.s)
+    rate = elephant_rate(case.trains, kernel, cutoff=30.0, center=False)
+    return rate[int(round(T_SKIP / DT)):]
+
+
+def pyrasa_spectrum(x):
+    """PyRASA's IRASA spectrum (Wen and Liu 2016) of a signal sampled every
+    DT, over APERIODIC_RANGE: the full Welch PSD and its aperiodic part,
+    the median over h = 1.05 ... 1.95 (PyRASA's default) of the geometric
+    means of the PSDs of the signal resampled by h and 1/h, which moves the
+    peaks away from their frequency but not a power-law background. Welch
+    with the toolbox's options: 1 s segments overlapping by half, a
+    periodic Hann window (PyRASA's default Hann is symmetric)."""
+    return irasa(x, fs=int(round(1 / DT)), band=APERIODIC_RANGE,
+                 nperseg=int(round(SEGMENT / DT)),
+                 win_func_kwargs={'sym': False})
+
+
+def aperiodic_check(case):
+    """Aperiodic exponent alpha of filtered_rate, fitted over 1-200 Hz by
+    specparam in knee mode on its Welch PSD (1 s segments).
+
+    Reference: PyRASA, which separates the peaks by IRASA (pyrasa_spectrum)
+    instead of fitting them, and fits the knee model
+    log10 S = b - log10(f^chi_1 (k + f^chi_2)) to the aperiodic part
+    (chi_1 = 0 is the knee model of specparam); alpha_ref = chi_1 + chi_2,
+    the exponent above the knee. IRASA bends a background near its knee:
+    on the exact Lorentzian of filtered_rate, this fit gives 1.985 instead
+    of 2."""
+    x = filtered_rate(case)
+    sync_reg = aperiodic_exponent(x, DT, SEGMENT, *APERIODIC_RANGE,
+                                  method='specparam')
+    fit = pyrasa_spectrum(x).fit_aperiodic_model(fit_func='knee')
+    params = fit.aperiodic_params
+    ref = params['Exponent_1'].iloc[0] + params['Exponent_2'].iloc[0]
+    return np.array([sync_reg]), np.array([ref])
+
+
+def aperiodic_loglog(case):
+    """alpha of filtered_rate by the log-log line (method='loglog') over
+    1-200 Hz, knee and peaks included. Reference: NeuroDSP
+    aperiodic.fit_irasa, the least-squares line of log10 S against
+    log10 f, given the Welch PSD of the signal (scipy.signal.welch, the
+    toolbox's options) over the same bins instead of the IRASA background
+    it is meant for; alpha_ref = minus its slope."""
+    x = filtered_rate(case)
+    sync_reg = aperiodic_exponent(x, DT, SEGMENT, *APERIODIC_RANGE,
+                                  method='loglog')
+    f, S = welch(x, fs=1 / DT, nperseg=int(round(SEGMENT / DT)))
+    keep = (f >= APERIODIC_RANGE[0]) & (f <= APERIODIC_RANGE[1])
+    _, slope = fit_irasa(f[keep], S[keep])
+    return np.array([sync_reg]), np.array([-slope])
+
+
+def prominence_check(case):
+    """Spectral prominence O = P(f_peak) / P_bkg(f_peak) of the dominant
+    peak of filtered_rate in 1-200 Hz, on its Welch PSD (1 s segments),
+    P_bkg the knee-mode background of specparam.
+
+    Reference: PyRASA, with the IRASA background of pyrasa_spectrum in
+    place of P_bkg: f_peak the centre of the highest peak found by its
+    get_peaks, without smoothing like the toolbox (a window of one bin and
+    polyorder 0), and O_ref the full spectrum over the aperiodic part at
+    that bin; NaN if it finds no peak."""
+    x = filtered_rate(case)
+    f, S = psd(x, DT, SEGMENT)
+    _, sync_reg = spectral_prominence(f, S, *APERIODIC_RANGE,
+                                      method='specparam')
+    spectrum = pyrasa_spectrum(x)
+    peaks = spectrum.get_peaks(smoothing_window=1 / SEGMENT, polyorder=0)
+    ref = np.nan
+    if len(peaks):
+        top = peaks.loc[peaks['pw'].idxmax()]
+        k = np.argmin(np.abs(spectrum.freqs - top['cf']))
+        ref = spectrum.raw_spectrum[0, k] / spectrum.aperiodic[0, k]
+    return np.array([sync_reg]), np.array([ref])
 
 
 # =============================================================================
@@ -882,7 +995,7 @@ CHECKS = [
     Check('autocov', 'Autocovariance (period, ms)', 'Population',
           autocovariance_check, rhythm_period, 'statsmodels acovf'),
     Check('psd_welch', 'PSD Welch (200–400 Hz)', 'Population',
-          psd_welch, floor_ratio_welch, 'spec.welch_psd'),
+          psd_welch, floor_ratio_welch, 'matplotlib mlab.psd'),
     Check('psd_multitaper', 'PSD multitaper (200–400 Hz)', 'Population',
           psd_multitaper, floor_ratio_multitaper, 'spec.multitaper_psd'),
     # f_peak is compared only where there is a peak to find (the rhythmic
@@ -911,7 +1024,22 @@ CHECKS = [
           'Continuous signals', lfp_rate, smoothed_fano,
           'st.instantaneous_rate'),
     Check('coherence', 'Coherence (halves, 140 Hz)', 'Continuous signals',
-          coherence_check, coherence_at_f0, 'spec.welch_coherence'),
+          coherence_check, coherence_at_f0, 'matplotlib mlab.cohere'),
     Check('continuous_plv', 'Continuous PLV (halves)', 'Continuous signals',
           continuous_plv, single, 'ph.phase_locking_value'),
+    # The knee exponent is compared where the background is the knee of the
+    # filter (cases A, B, E); in the jittered case it falls as a Gaussian
+    # and in the antiphase case there are only lines, so the two ways of
+    # separating the peaks need not agree. O is compared only where there
+    # is a peak (the rhythmic case).
+    Check('aperiodic', r'Aperiodic exponent $\alpha$ (specparam)',
+          'Continuous signals', aperiodic_check, single,
+          r'PyRASA knee, $\chi_1 + \chi_2$',
+          compare_on=('poisson', 'identical', 'rhythmic')),
+    Check('aperiodic_loglog', r'Aperiodic exponent $\alpha$ (log-log)',
+          'Continuous signals', aperiodic_loglog, single,
+          'NeuroDSP fit_irasa'),
+    Check('prominence', r'Spectral prominence $O$', 'Continuous signals',
+          prominence_check, single, 'PyRASA (IRASA background)',
+          compare_on=('rhythmic',)),
 ]
