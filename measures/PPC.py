@@ -30,27 +30,21 @@ Metric
     rate of the other neurons.
 
 Computation
-    ppc_population_exact follows the definition: for each neuron it builds
-    r_{-i}, filters it and takes its phase at the neuron's spikes, one
-    filtering per neuron. ppc_population filters the whole rate once
-    instead. Band-pass and Hilbert transform are linear, so the analytic
-    signal of r_{-i} is z - z_i, with z_i(t) = sum_k h(t - t_ik) the
-    contribution of neuron i and h the response of the filters to one
-    spike; z_i is only needed at i's own spikes. The two differ only
-    because the filtering is not exactly shift-invariant near the ends of
-    the signal (zero-phase padding, FFT-based Hilbert transform); spikes
-    within `edge` of the ends are left out, and the PPC values differ by
-    less than 1e-6 for recordings of 20 s and about 1e-5 for 1 s.
+    ppc_population takes the spike phases of PLV.spike_phases_population,
+    which filters the whole rate once and subtracts the contribution of
+    each neuron (see PLV.py). ppc_population_exact follows the definition:
+    for each neuron it builds r_{-i}, filters it and takes its phase at the
+    neuron's spikes, one filtering per neuron. The two differ only because
+    the filtering is not exactly shift-invariant near the ends of the
+    signal (zero-phase padding, FFT-based Hilbert transform); spikes within
+    `edge` of the ends are left out, and the PPC values differ by less than
+    1e-6 for recordings of 20 s and about 1e-5 for 1 s.
 
 Functions
     ppc_spikes(phases)
         PPC of one neuron from the phases of its spikes
     ppc_values(idx, phases, n_neurons)
         PPC of every neuron from the neuron index and phase of every spike
-    spike_phases_population(trains, dt, t_start, t_end, freq_band,
-                            exclude_self=True, edge=0.1)
-        (idx, theta): neuron and phase of every spike, against the rate of
-        the population (of the other neurons, by default)
     ppc_population(trains, dt, t_start, t_end, freq_band,
                    exclude_self=True, edge=0.1)
         PPC of every neuron of a population
@@ -87,7 +81,7 @@ import numpy as np
 
 from helpers.signals import analytic_signal
 from helpers.time_grid import bins
-from helpers.trains import flatten
+from measures.PLV import _prepare, _steps, spike_phases_population
 
 
 # --- PPC from phases ----------------------------------------------------------
@@ -118,95 +112,13 @@ def ppc_values(idx, phases, n_neurons):
     return out
 
 
-# --- phases of the spikes against the population rate ------------------------
-
-def analytic_kernel(dt, freq_band, order=4, n_max=None, tol=1e-6):
-    """h: response of band-pass + Hilbert transform (as in analytic_signal)
-    to one spike, a complex array of odd length 2K + 1 with h[K] at lag 0,
-    cut where |h| < tol max|h|. n_max bounds its length (e.g. the length
-    of the signal)."""
-    K = int(round(2.0 * (1 / dt)))           # 2 s on each side, before the cut
-    if n_max is not None:
-        K = min(K, max(1, (n_max - 1) // 2))
-    delta = np.zeros(2 * K + 1)
-    delta[K] = 1.0
-    h = analytic_signal(delta, dt, freq_band, order)
-    big = np.flatnonzero(np.abs(h) >= tol * np.abs(h).max())
-    half = max(K - big[0], big[-1] - K)
-    return h[K - half:K + half + 1]
-
-
-def _self_contribution(idx, n, h):
-    """z_i(n_k) = sum_k' h[n_k - n_k'] over the spikes k' of the same neuron,
-    at every spike k; idx and n (sample of each spike) sorted by neuron,
-    then time."""
-    K = (len(h) - 1) // 2
-    z = np.full(len(n), h[K], dtype=complex)
-    d = 1
-    while d < len(n):
-        lag = n[d:] - n[:-d]                 # >= 0 within a neuron
-        pair = (idx[d:] == idx[:-d]) & (lag <= K)
-        if not pair.any():
-            break
-        a = np.flatnonzero(pair)             # earlier spike a, later a + d
-        np.add.at(z, a, h[K - lag[a]])
-        np.add.at(z, a + d, h[K + lag[a]])
-        d += 1
-    return z
-
-
-def _steps(dt, t_start, t_end, edge):
-    """First sample k0, number of samples and edge in samples of
-    [t_start, t_end)."""
-    if t_end <= t_start:
-        raise ValueError("t_end must be greater than t_start")
-    if t_end - t_start <= 2 * edge:
-        raise ValueError("[t_start, t_end) is shorter than 2 * edge")
-    k0 = int(round(t_start / dt))
-    return k0, int(round(t_end / dt)) - k0, int(round(edge / dt))
-
-
-def _prepare(trains, dt, t_start, t_end, freq_band, exclude_self, edge,
-             order):
-    """Every spike in [t_start, t_end), sorted by neuron, then time: its
-    neuron idx, its sample n from t_start, the analytic signal z of the
-    spike counts there (minus the neuron's own contribution with
-    exclude_self), the kernel h (None without exclude_self), and the mask
-    keep of the spikes farther than edge from both ends."""
-    k0, n_steps, e = _steps(dt, t_start, t_end, edge)
-    idx, t = flatten(trains)
-    n = bins(t, 0.0, dt) - k0                # sample of each spike from t_start
-    inside = (n >= 0) & (n < n_steps)
-    idx, n = idx[inside], n[inside]
-    order_ = np.lexsort((n, idx))
-    idx, n = idx[order_], n[order_]
-
-    counts = np.bincount(n, minlength=n_steps).astype(float)
-    z = analytic_signal(counts, dt, freq_band, order)[n]
-    h = None
-    if exclude_self:
-        h = analytic_kernel(dt, freq_band, order, n_max=n_steps)
-        z = z - _self_contribution(idx, n, h)
-    keep = (n >= e) & (n < n_steps - e)
-    return idx, n, z, h, keep
-
-
-def spike_phases_population(trains, dt, t_start, t_end, freq_band,
-                            exclude_self=True, edge=0.1, order=4):
-    """Neuron index and phase theta (in (-pi, pi], 0 = peak of the filtered
-    rate) of every spike in [t_start + edge, t_end - edge), against the
-    rate of the population binned at dt and band-passed in freq_band (Hz):
-    of the other neurons with exclude_self, of all of them without it.
-    Returns (idx, theta), sorted by neuron, then time."""
-    idx, _, z, _, keep = _prepare(trains, dt, t_start, t_end, freq_band,
-                                  exclude_self, edge, order)
-    return idx[keep], np.angle(z[keep])
-
+# --- PPC against the population rate ----------------------------------------
 
 def ppc_population(trains, dt, t_start, t_end, freq_band, exclude_self=True,
                    edge=0.1, order=4):
     """PPC of every neuron, against the phase of the rate of the other
-    neurons (see spike_phases_population). NaN with fewer than 2 spikes."""
+    neurons (see PLV.spike_phases_population). NaN with fewer than 2
+    spikes."""
     idx, theta = spike_phases_population(trains, dt, t_start, t_end,
                                          freq_band, exclude_self, edge, order)
     return ppc_values(idx, theta, len(trains))
@@ -276,7 +188,7 @@ def ppc_pairs(trains, dt, t_start, t_end, freq_band, pairs=None, n_pairs=1000,
               seed=None, exclude_pair=True, edge=0.1, order=4):
     """PPC_ij of pairs of neurons (i, j), indexed as in trains, from the
     phases of their spikes in the population rate (as in
-    spike_phases_population); with exclude_pair, the rate of the other
+    PLV.spike_phases_population); with exclude_pair, the rate of the other
     neurons, r_{-i,-j}.
 
     pairs : array of shape (n_pairs, 2), i != j; None draws n_pairs random

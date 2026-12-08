@@ -120,16 +120,16 @@ from network.run_brunel import run_brunel, REGIMES
 from network.brian_data import brunel_data
 from measures.FR import mean_firing_rate
 from measures.ISI_CV import isi_cv_population
-from measures.PLV import plv_population
+from measures.PLV import plv_rate_population
 
 data = brunel_data(run_brunel(**REGIMES['AI']))  # g = 6, eta = 1.8, D = 2 ms, 5.5 s, N = 12500
 trains_E, t_end = data['trains_E'], data['t_end']  # one spike-time array (s) per E neuron
 
 rate_E = mean_firing_rate(trains_E, 0.5, t_end)    # Hz, transient dropped
 cv_E = isi_cv_population(trains_E, t_start=0.5)    # one value per neuron
-plv_i = plv_population(data['trains_E'] + data['trains_I'], data['rate'],
-                       data['dt'], 0.5, t_end, freq_band=(80, 140))
-                                                   # PLV per neuron, whole network
+plv_i = plv_rate_population(data['trains_E'] + data['trains_I'], data['dt'],
+                            0.5, t_end, freq_band=(80, 140))
+                                   # PLV per neuron, against the rate of the others
 ```
 
 ## Measures
@@ -171,8 +171,8 @@ the window
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
-| | Spike-to-population PLV | `PLV.py` | `plv_population` |
-| | Spike-to-population pairwise phase consistency (PPC) | `PPC.py` | `ppc_population`, `ppc_population_exact`, `spike_phases_population`, `ppc_pairs` |
+| | Spike-to-population PLV | `PLV.py` | `plv_rate_population`, `plv_population`, `spike_phases_population` |
+| | Spike-to-population pairwise phase consistency (PPC) | `PPC.py` | `ppc_population`, `ppc_population_exact`, `ppc_pairs` |
 | (iv) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |

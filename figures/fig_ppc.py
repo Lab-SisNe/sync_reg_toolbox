@@ -51,7 +51,8 @@ from helpers.signals import analytic_signal
 from helpers.time_grid import bins
 from helpers.trains import flatten
 from measures.ISI_CV import isi_cv_population
-from measures.PPC import ppc_values, spike_phases_population
+from measures.PLV import spike_phases_population
+from measures.PPC import ppc_values
 from network.run_brunel import REGIMES
 from settings import (COLORS, EDGE, FONTSIZE, NETWORK_SEED, ORDER, SEED,
                       SIMTIME, T_START, network_psd, panel_labels, phase_band,
@@ -115,7 +116,8 @@ def spike_samples(data):
 
 def population_signal(data, band):
     """Analytic signal of the spike counts of all the neurons of a run in
-    bins of dt from T_START, band-passed in band (as in measures.PPC)."""
+    bins of dt from T_START, band-passed in band (as in
+    measures.PLV.spike_phases_population)."""
     idx, n, n_steps, _ = spike_samples(data)
     counts = np.bincount(n, minlength=n_steps).astype(float)
     return analytic_signal(counts, data['dt'], band)
