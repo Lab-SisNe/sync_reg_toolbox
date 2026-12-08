@@ -5,7 +5,8 @@
 #   B  CV2, from consecutive pairs of intervals
 #   C  the local variation L_V
 # from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20)
-# spikes are left out (helpers/trains).
+# spikes are left out (helpers/trains); the fraction left out in each
+# regime is printed.
 #
 # Run from the repository root:
 #   python figures/fig_isi_measures.py
@@ -26,20 +27,26 @@ MEASURES = {'CV': (r'$\mathrm{CV_{ISI}}$', isi_cv_population),
 
 
 def measure(name):
-    """The values of the E neurons with at least MIN_SPIKES spikes, per
-    measure."""
+    """The value of every E neuron, per measure: NaN for the neurons with
+    fewer than MIN_SPIKES spikes, the same in every measure."""
     data = simulate(name)
-    values = {key: f(data['trains_E'], T_START, dt=data['dt'])
-              for key, (_, f) in MEASURES.items()}
-    return {key: v[np.isfinite(v)] for key, v in values.items()}
+    return {key: f(data['trains_E'], T_START, dt=data['dt'])
+            for key, (_, f) in MEASURES.items()}
+
+
+def left_out(values):
+    """Fraction of the neurons left out (NaN) in the values of one
+    regime."""
+    return np.mean(np.isnan(values['CV']))
 
 
 def plot(values):
     fig, axes = plt.subplots(1, 3, figsize=(5.5, 1.6))
     colors = [(COLORS[name], 0.3) for name in ORDER]
     for ax, (key, (label, _)) in zip(axes, MEASURES.items()):
-        ax.violinplot([values[name][key] for name in ORDER],
-                      facecolor=colors, linecolor=colors)
+        kept = [values[name][key][np.isfinite(values[name][key])]
+                for name in ORDER]
+        ax.violinplot(kept, facecolor=colors, linecolor=colors)
         ax.set_xticks(range(1, len(ORDER) + 1), ORDER)
         ax.set_ylabel(label)
         style(ax)
@@ -51,6 +58,8 @@ def plot(values):
 if __name__ == '__main__':
     values = {name: measure(name) for name in ORDER}
     for name in ORDER:
-        print(f"{name}: " + ', '.join(f"median {key} {np.median(v):.2f}"
-                                      for key, v in values[name].items()))
+        print(f"{name}: " + ', '.join(f"median {key} {np.nanmedian(v):.2f}"
+                                      for key, v in values[name].items())
+              + f", {100 * left_out(values[name]):.1f}% of the neurons "
+              "left out")
     save(plot(values), 'Fig_isi_measures')
