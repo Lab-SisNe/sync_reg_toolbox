@@ -66,7 +66,11 @@ def plot(values):
     for ax, (key, (label, _)) in zip(axes, MEASURES.items()):
         kept = [values[name][key][np.isfinite(values[name][key])]
                 for name in ORDER]
-        ax.violinplot(kept, facecolor=colors, linecolor=colors)
+        # bars at the minimum, median and maximum; the median in full color
+        parts = ax.violinplot(kept, showmedians=True, facecolor=colors,
+                              linecolor=colors)
+        parts['cmedians'].set_color([COLORS[name] for name in ORDER])
+        parts['cmedians'].set_linewidth(1.5)
         ax.set_xticks(range(1, len(ORDER) + 1), ORDER)
         ax.set_ylabel(label)
         style(ax)
