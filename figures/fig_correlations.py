@@ -108,7 +108,7 @@ def plot(data):
     delta_ms = DELTA_SWEEP * 1e3
     for ax, key, xlabel, ylabel, ylim in (
             (axes[0], 'rho', r'Bin width $\Delta t$ (ms)',
-             r'$\overline{\rho}$', (0, 1)),
+             r'$\overline{\rho}$', (0, 0.25)),
             (axes[1], 'sttc', r'Coincidence window $\Delta$ (ms)',
              r'$\overline{\mathrm{STTC}}$', (-1, 1))):
         for name in ORDER:
