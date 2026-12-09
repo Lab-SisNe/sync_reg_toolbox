@@ -40,6 +40,13 @@
 # values on the unperturbed data and the spread of the mean STTC over the
 # draws of n pairs are printed.
 #
+# As a control for the STTC, every train is shifted circularly within
+# [T_START, t_end) by its own random whole number of steps: the spike count
+# and the intervals of each neuron are kept (except the one across the edge),
+# and the timing relations between neurons are removed, so the mean STTC of
+# the N_PAIRS pairs should be close to 0. Its mean and s.d. over N_SEEDS
+# shifts are printed (computed on each run, not stored).
+#
 # Run from the repository root:
 #   python figures/fig_perturbations.py
 # Writes figures/output/Fig_perturbations.svg and .pdf.
@@ -88,16 +95,22 @@ def pairs_of(neurons):
     return np.array([neurons[pair] for pair in draw_pairs(n, N_PAIRS, SEED)])
 
 
+def mean_sttc(trains, pairs, t0, t1, dt=None):
+    """Mean STTC (window STTC_DELTA) of the pairs of trains, from the
+    spikes in [t0, t1); pairs with an empty train are left out."""
+    windowed = {k: window(trains[k], t0, t1, dt) for k in np.unique(pairs)}
+    values = [sttc(windowed[a], windowed[b], STTC_DELTA, t0, t1, dt)
+              for a, b in pairs if len(windowed[a]) and len(windowed[b])]
+    return np.mean(values) if values else np.nan
+
+
 def measures(trains, neurons, pairs, t0, t1, step, on_grid=True):
     """Mean STTC of the pairs, median L_V of the neurons and H_S of their
     population rate in bins of step (the simulation step), from the spikes
     in [t0, t1). With on_grid, the spike times lie on the grid of step and
     are compared in whole steps."""
     dt = step if on_grid else None
-    windowed = {k: window(trains[k], t0, t1, dt) for k in np.unique(pairs)}
-    values = [sttc(windowed[a], windowed[b], STTC_DELTA, t0, t1, dt)
-              for a, b in pairs if len(windowed[a]) and len(windowed[b])]
-    sttc_mean = np.mean(values) if values else np.nan
+    sttc_mean = mean_sttc(trains, pairs, t0, t1, dt)
 
     observed = [trains[k] for k in neurons]
     lv_median = np.nanmedian(lv_population(observed, t0, t1, dt))
@@ -152,6 +165,25 @@ def pair_counts(trains, dt, t_end):
     return reference, np.array(rows)
 
 
+def shifted_sttc(trains, dt, t_end):
+    """Mean STTC of the N_PAIRS pairs of pairs_of after shifting every
+    train circularly within [T_START, t_end) by its own random whole number
+    of steps (so the spikes stay on the grid), one value per seed
+    0 .. N_SEEDS - 1."""
+    n_steps = int(round((t_end - T_START) / dt))
+    pairs = pairs_of(np.arange(len(trains)))
+    out = []
+    for seed in range(N_SEEDS):
+        rng = np.random.default_rng(seed)
+        shifted = []
+        for ts in trains:
+            k = np.round((window(ts, T_START, t_end, dt) - T_START) / dt)
+            k = (k.astype(int) + rng.integers(n_steps)) % n_steps
+            shifted.append(T_START + np.sort(k) * dt)
+        out.append(mean_sttc(shifted, pairs, T_START, t_end, dt))
+    return np.array(out)
+
+
 def compute():
     """Measures of every population and regime, as absolute values,
     {'<population>_<regime>_<key>': array}:
@@ -195,10 +227,11 @@ def relative(values, reference):
 
 
 def report(values):
-    """The unperturbed values, and the s.d. over the draws of the mean
-    STTC of n pairs."""
+    """The unperturbed values, the s.d. over the draws of the mean STTC of
+    n pairs, and the mean STTC of the circularly shifted trains."""
     for pop in POPULATIONS:
         for name in REGIMES_SHOWN:
+            data = simulate(name)
             key = f'{pop}_{name}_'
             sttc0, lv0, hs0 = values[key + 'ref']
             print(f'{pop} {name}: STTC_0 {sttc0:.4f} ({N_PAIRS} pairs), '
@@ -208,6 +241,11 @@ def report(values):
             print('   s.d. of the mean STTC of n pairs: '
                   + ', '.join(f'{n}: {s:.4f}' for n, s in
                               zip(PAIR_COUNTS, sd)))
+            shift = shifted_sttc(data['trains_' + pop], data['dt'],
+                                 data['t_end'])
+            print(f'   mean STTC of the shifted trains ({N_SEEDS} seeds): '
+                  f'{shift.mean():+.4f} +- {shift.std():.4f} '
+                  f'(from {shift.min():+.4f} to {shift.max():+.4f})')
 
 
 # --- figure -----------------------------------------------------------------
