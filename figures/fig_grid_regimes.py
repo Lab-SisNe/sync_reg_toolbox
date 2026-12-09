@@ -1,27 +1,29 @@
 # Figure: the regimes of the (g, eta) grid (sync_reg_toolbox/network/grid.py)
 # separated where the color maps of the measures change fastest, without
 # thresholds on the measures. Left column regularity, right column synchrony:
-#   A CV2   B PLV   C LV   D spectral entropy   (dashed: the borders of the
-#     axis of the panel, only those of median rate SHOW_RATE or more)
+#   A CV2   B sqrt<PPC> (the plv of grid_metrics.py)   C LV
+#   D spectral entropy   (dashed: the borders of the axis of the panel,
+#     only those of median rate SHOW_RATE or more)
 #   E, F how fast the two maps of the axis change together (color change
 #     per grid step, viridis) and in which direction (arrows, pointing up
-#     CV2 or PLV, length proportional to the rate); white: the borders,
-#     the ridges of this rate (the strong ones, as in A-D)
+#     CV2 or sqrt<PPC>, length proportional to the rate); white: the
+#     borders, the ridges of this rate (the strong ones, as in A-D)
 #   G the regimes between the borders; circles: the reference points (REGIMES
 #     of sync_reg_toolbox/network/run_brunel.py), on the map of their delay
 #
 # Borders, step by step:
-# 1. Each map (CV2, LV, PLV, spectral entropy of the runs, from
+# 1. Each map (CV2, LV, sqrt<PPC>, spectral entropy of the runs, from
 #    grid_metrics.py) is smoothed over SIGMA grid steps (Gaussian; quiescent
 #    runs take the value of the nearest run first) and interpolated
 #    (cubic spline), so that its derivatives along g and eta, per grid
 #    step, are defined everywhere.
-# 2. The two maps of an axis (regularity: CV2 and LV; synchrony: PLV and
-#    spectral entropy) are taken as one two-color image. It changes
-#    fastest along the leading eigenvector w of the structure tensor
+# 2. The two maps of an axis (regularity: CV2 and LV; synchrony:
+#    sqrt<PPC> and spectral entropy) are taken as one two-color image. It
+#    changes fastest along the leading eigenvector w of the structure tensor
 #    sum_i grad(m_i) grad(m_i)^T, at the rate sqrt(lambda), its largest
 #    eigenvalue (Di Zenzo 1986), in color units (0 .. 1, as on the maps)
-#    per grid step. w is oriented up CV2 (regularity) or PLV (synchrony).
+#    per grid step. w is oriented up CV2 (regularity) or sqrt<PPC>
+#    (synchrony).
 # 3. A border is a ridge of that rate: where it is maximal along w (its
 #    derivative along w crosses zero, falling), the multichannel Canny
 #    edge (Cumani 1991). Ridges where the color changes by less than
@@ -59,10 +61,13 @@
 # Run from the repository root:
 #   python figures/fig_grid_regimes.py                  (GRID_DIR, D = 2 ms)
 #   python figures/fig_grid_regimes.py --sigma 1.5      (other scale)
+#   python figures/fig_grid_regimes.py --grid data/grid_D2_seed12346
+#                                                       (another grid)
 # Writes figures/output/Fig_grid_regimes.svg and .pdf (with a suffix for
-# another scale, e.g. _sigma1.5).
+# another scale or grid, e.g. _sigma1.5 or _grid_D2_seed12346).
 
 import argparse
+import os
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -76,8 +81,8 @@ from scipy.ndimage import (binary_dilation, distance_transform_edt,
 
 import grid_metrics as gr
 from sync_reg_toolbox.network.run_brunel import REGIMES
-from settings import COLORS as REGIME_COLORS, FONTSIZE, panel_labels, save, \
-    style
+from settings import COLORS as REGIME_COLORS, FONTSIZE, GRID_DIR, \
+    panel_labels, save, style
 
 SIGMA = 2.0                # grid steps, smoothing before the derivatives
 MIN_RATE = 0.01            # color change per grid step, least for a border
@@ -91,12 +96,13 @@ SHOW_RATE = 0.05           # color change per grid step, least median along a
                            # are ripples inside a region; they still cut the
                            # plane)
 AXES = {'regularity': ('cv2', 'lv'), 'synchrony': ('plv', 'se')}
+SQRT_PPC = r'$\sqrt{\langle\mathrm{PPC}\rangle}$'   # label of 'plv'
 REGIME_NAMES = ['Q', 'SR', 'AR', 'AI', 'SI']
 COLORS = {'Q': '0.88', **REGIME_COLORS}
 AXIS_OF = {key: axis for axis, keys in AXES.items() for key in keys}
-NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': 'PLV',
+NAMES = {'cv2': 'CV$_2$', 'lv': '$L_V$', 'plv': SQRT_PPC,
          'se': 'Spectral entropy'}
-PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'PLV', 'se': 'entropy'}
+PLAIN = {'cv2': 'CV2', 'lv': 'LV', 'plv': 'sqrt<PPC>', 'se': 'entropy'}
 HIGH = {'cv2': 1, 'lv': 1, 'plv': 1, 'se': -1}    # sign of the irregular or
                                                   # synchronous side
 OUTLINE = [patheffects.withStroke(linewidth=2.6, foreground='w')]
@@ -392,9 +398,9 @@ def draw_lines(ax, lines, quiet, color='k', outline=False):
 
 def gradient_map(ax, fig, b, quiet, vmax, steps):
     """Rate of change of the two maps of an axis (viridis), its direction
-    every two grid steps (arrows, pointing up CV2 or PLV, as long as the
-    two grid steps at the rate vmax, none below MIN_RATE) and its ridges,
-    the borders (white).
+    every two grid steps (arrows, pointing up CV2 or sqrt<PPC>, as long as
+    the two grid steps at the rate vmax, none below MIN_RATE) and its
+    ridges, the borders (white).
     steps: the grid steps along g and eta."""
     show_map(ax, fig, np.where(quiet, np.nan, b['rate']), 'viridis',
              'Change per grid step', vmin=0, vmax=vmax)
@@ -446,10 +452,10 @@ def plot(m, D, sigma, a):
 
     ax_cv2.set_title('CV$_2$', fontsize=FONTSIZE)
     ax_lv.set_title('$L_V$', fontsize=FONTSIZE)
-    ax_plv.set_title('PLV', fontsize=FONTSIZE)
+    ax_plv.set_title(SQRT_PPC, fontsize=FONTSIZE)
     ax_se.set_title('Spectral entropy', fontsize=FONTSIZE)
     ax_grad_r.set_title('Gradient of CV$_2$ and $L_V$', fontsize=FONTSIZE)
-    ax_grad_s.set_title('Gradient of PLV and spectral entropy',
+    ax_grad_s.set_title(f'Gradient of {SQRT_PPC} and spectral entropy',
                         fontsize=FONTSIZE)
     ax_reg.set_title('Regimes', fontsize=FONTSIZE)
     for ax in [*axes.ravel(), ax_reg]:
@@ -479,13 +485,15 @@ def plot(m, D, sigma, a):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description='Regimes of the (g, eta) grid separated along the '
-                    'steepest changes of the CV2, LV, PLV and spectral '
+                    'steepest changes of the CV2, LV, sqrt<PPC> and spectral '
                     'entropy maps')
     parser.add_argument('--sigma', type=float, default=SIGMA,
                         help=f'smoothing in grid steps, default {SIGMA:g}')
+    parser.add_argument('--grid', default=GRID_DIR,
+                        help=f'folder of the grid, default {GRID_DIR}')
     args = parser.parse_args()
-    m = gr.read_metrics()
-    D = gr.grid_delay()
+    m = gr.read_metrics(args.grid)
+    D = gr.grid_delay(args.grid)
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
     fig = plot(m, D, args.sigma, a)
@@ -518,4 +526,6 @@ if __name__ == '__main__':
                                        for g, eta in runs)
               + f" ({depth:.2f}){mark}")
     suffix = '' if args.sigma == SIGMA else f'_sigma{args.sigma:g}'
+    if os.path.normpath(args.grid) != os.path.normpath(GRID_DIR):
+        suffix += '_' + os.path.basename(os.path.normpath(args.grid))
     save(fig, f'Fig_grid_regimes{suffix}')
