@@ -4,15 +4,14 @@ import numpy as np
 
 # (g, eta, D) of the four reference points, all with D = 2 ms: synchronous
 # regular, asynchronous regular, asynchronous irregular and synchronous
-# irregular, each well inside its region of the regime map of the
-# D = 2 ms grid (figures/fig_grid_regimes.py), and all four runs of that
-# grid. AI and AR are the runs farthest from the borders of their regions,
-# and SI one of the two farthest (g = 6.8 and 7.2 at eta = 3.6 on the
-# PLV map; 6.8 is kept). The runs farthest from the borders of the SR
-# region (g <= 2.4) are deterministic: every neuron fires at the same few
-# exact ISIs and the rate has a line spectrum. SR is the run farthest from
-# the borders among those with noisy volleys (g = 3.2, eta = 0.8 .. 1.6:
-# each neuron in about every second volley of the ~476 Hz rhythm).
+# irregular, all four runs of the D = 2 ms grid and placed on its regime
+# map (figures/fig_grid_regimes.py). AI and AR are the runs farthest from
+# the borders of their regions, and SI one of the three farthest (g = 6.4,
+# 6.8 and 7.2 at eta = 3.6; 6.8 is kept). SR lies close to the AR border
+# by choice: the cluster states deeper in the SR region (g <= 2.4), with
+# their strongly harmonic spectra, are less representative of the regime.
+# At the SR point each neuron fires in about every second volley of the
+# ~476 Hz rhythm.
 REGIMES = {'SR': dict(g=3.2, eta=1.0, D=2.0*ms),
            'AR': dict(g=4.0, eta=3.4, D=2.0*ms),
            'AI': dict(g=6.0, eta=1.8, D=2.0*ms),

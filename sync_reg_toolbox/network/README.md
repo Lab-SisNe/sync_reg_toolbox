@@ -82,11 +82,11 @@ maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
 weak border inside one regime, e.g. between two SR pieces, does not create
 a new region). In each region, the run farthest from every border is
 its most representative example; on the D = 2 ms grid these are the AI,
-AR and SI reference points (for SI, g = 6.8 and 7.2 at eta = 3.6 are
-equally far). The SR runs farthest from the borders (g <= 2.4) are
-deterministic, every neuron firing at a few exact ISIs, so the SR
-reference point is the run farthest from the borders among those with
-noisy volleys (g = 3.2, eta = 1.0). The four reference points are runs of
+AR and SI reference points (for SI, g = 6.4, 6.8 and 7.2 at eta = 3.6 are
+equally far). The SR reference point (g = 3.2, eta = 1.0) lies close to
+the AR border by choice: the cluster states deeper in the SR region
+(g <= 2.4), with their strongly harmonic spectra, are less representative
+of the regime. The four reference points are runs of
 the grid; all four (`REGIMES`) are marked on the map. Panels E and F show how fast the maps
 of each axis change, and G the regimes. The script prints the borders and
 the runs farthest from them. It reads the cached `metrics.csv`; `--sigma`

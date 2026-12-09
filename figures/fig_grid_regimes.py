@@ -51,9 +51,9 @@
 # representative example; the script prints these runs (all of them when
 # several are equally far). The reference points (REGIMES of
 # sync_reg_toolbox/network/run_brunel.py) are marked on the map of their delay:
-# on the D = 2 ms grid, AI, AR and SI are such runs, and SR is the run farthest
-# from the borders among the SR runs with noisy volleys (the farther ones,
-# g <= 2.4, are deterministic; see REGIMES).
+# on the D = 2 ms grid, AI, AR and SI are such runs, and SR lies close to the
+# AR border by choice (the cluster states deeper in the SR region are less
+# representative of the regime; see REGIMES).
 #
 # Uses the measures of grid_metrics.py (metrics.csv, computed first if
 # missing).
