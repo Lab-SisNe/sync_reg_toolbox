@@ -9,11 +9,21 @@ description = "Measures of regularity and synchrony in spiking neural networks, 
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "brian2",
-    "matplotlib",
     "numpy",
     "scipy",
 ]
 
+[project.optional-dependencies]
+network = ["brian2"]               # sync_reg_toolbox.network
+specparam = ["specparam==2.0.0rc7"]   # aperiodic.py with method='specparam'
+
+[project.urls]
+Repository = "https://github.com/Lab-SisNe/sync_reg_toolbox"
+
 [tool.setuptools]
-packages = ["measures", "network", "helpers"]
+packages = [
+    "sync_reg_toolbox",
+    "sync_reg_toolbox.measures",
+    "sync_reg_toolbox.helpers",
+    "sync_reg_toolbox.network",
+]

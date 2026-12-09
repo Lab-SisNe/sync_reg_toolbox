@@ -26,10 +26,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from brian2 import second
 
-from measures.PSD import peak_frequency, psd
-from network.brian_data import brunel_data
-from network.grid import regime_run
-from network.run_brunel import REGIMES, run_brunel
+from sync_reg_toolbox.measures.PSD import peak_frequency, psd
+from sync_reg_toolbox.network.brian_data import brunel_data
+from sync_reg_toolbox.network.grid import regime_run
+from sync_reg_toolbox.network.run_brunel import REGIMES, run_brunel
 
 # --- simulation -----------------------------------------------------------------
 SIMTIME = 5.5              # s, duration of every simulation: T_START of
@@ -38,7 +38,8 @@ NETWORK_SEED = 12345       # seed of the network: synapses, initial potentials
                            # and external drive
 ORDER = ('AR', 'AI', 'SI', 'SR')   # order of the regimes in the figures
 
-GRID_DIR = 'data/grid_D2'  # grid of the grid figures (network/grid.py --delay 2)
+GRID_DIR = 'data/grid_D2'  # grid of the grid figures
+                           # (sync_reg_toolbox/network/grid.py --delay 2)
 
 # --- analysis ---------------------------------------------------------------
 T_START = 0.5              # s, initial transient left out of every analysis
@@ -83,13 +84,15 @@ _runs = {}
 
 
 def simulate(name, **options):
-    """The reference simulation name (network.run_brunel.REGIMES), SIMTIME
-    long with NETWORK_SEED, as the plain data of
-    network.brian_data.brunel_data. Without options, the run stored in
-    data/reference/<name>.npz
-    (network.grid.regime_run: simulated and stored on the first call, the
-    synapses left out). options go to run_brunel (e.g. record_v=True; they
-    do not change the spikes) and simulate the regime again."""
+    """The reference simulation name
+    (sync_reg_toolbox.network.run_brunel.REGIMES), SIMTIME long with
+    NETWORK_SEED, as the plain data of
+    sync_reg_toolbox.network.brian_data.brunel_data. Without options, the
+    run stored in data/reference/<name>.npz
+    (sync_reg_toolbox.network.grid.regime_run: simulated and stored on the
+    first call, the synapses left out). options go to run_brunel (e.g.
+    record_v=True; they do not change the spikes) and simulate the regime
+    again."""
     if options:
         return brunel_data(run_brunel(**REGIMES[name],
                                       simtime=SIMTIME * second,

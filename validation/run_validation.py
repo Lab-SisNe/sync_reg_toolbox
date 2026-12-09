@@ -1,5 +1,6 @@
 """
-Validation of every measure of measures/ on synthetic spike trains.
+Validation of every measure of sync_reg_toolbox/measures/ on synthetic
+spike trains.
 
 One pipeline for all measures: for every case of cases.py and every check
 of comparisons.py,

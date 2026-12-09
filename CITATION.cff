@@ -34,7 +34,7 @@ version: 0.1.0
 date-released: "2026-12-06"
 # Zenodo DOI of the toolbox: uncomment and fill in.
 # doi: "10.5281/zenodo.XXXXXXX"
-license: MIT
+license: BSD-3-Clause
 repository-code: "https://github.com/Lab-SisNe/sync_reg_toolbox"
 keywords:
   - spiking neural networks

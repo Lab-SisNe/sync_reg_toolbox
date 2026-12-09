@@ -1,14 +1,14 @@
-# Figure: the regimes of the (g, eta) grid (network/grid.py) separated
-# where the color maps of the measures change fastest, without thresholds
-# on the measures. Left column regularity, right column synchrony:
+# Figure: the regimes of the (g, eta) grid (sync_reg_toolbox/network/grid.py)
+# separated where the color maps of the measures change fastest, without
+# thresholds on the measures. Left column regularity, right column synchrony:
 #   A CV2   B PLV   C LV   D spectral entropy   (dashed: the borders of the
 #     axis of the panel, only those of median rate SHOW_RATE or more)
 #   E, F how fast the two maps of the axis change together (color change
 #     per grid step, viridis) and in which direction (arrows, pointing up
 #     CV2 or PLV, length proportional to the rate); white: the borders,
 #     the ridges of this rate (the strong ones, as in A-D)
-#   G the regimes between the borders; circles: the reference points
-#     (REGIMES of network/run_brunel.py), on the map of their delay
+#   G the regimes between the borders; circles: the reference points (REGIMES
+#     of sync_reg_toolbox/network/run_brunel.py), on the map of their delay
 #
 # Borders, step by step:
 # 1. Each map (CV2, LV, PLV, spectral entropy of the runs, from
@@ -48,8 +48,8 @@
 # border of the region (and from the edges of the plane) is its most
 # representative example; the script prints these runs (all of them when
 # several are equally far). The reference points (REGIMES of
-# network/run_brunel.py) are marked on the map of their delay: on the
-# D = 2 ms grid, AI, AR and SI are such runs, and SR is the run farthest
+# sync_reg_toolbox/network/run_brunel.py) are marked on the map of their delay:
+# on the D = 2 ms grid, AI, AR and SI are such runs, and SR is the run farthest
 # from the borders among the SR runs with noisy volleys (the farther ones,
 # g <= 2.4, are deterministic; see REGIMES).
 #
@@ -75,7 +75,7 @@ from scipy.ndimage import (binary_dilation, distance_transform_edt,
                            gaussian_filter, label)
 
 import grid_metrics as gr
-from network.run_brunel import REGIMES
+from sync_reg_toolbox.network.run_brunel import REGIMES
 from settings import COLORS as REGIME_COLORS, FONTSIZE, panel_labels, save, \
     style
 

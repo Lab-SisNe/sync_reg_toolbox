@@ -1,7 +1,7 @@
-# Figure: synchrony index chi of the excitatory population against the
-# number N of recorded neurons, computed from the membrane potentials and
-# from the filtered spike trains, in the AI and SI reference simulations
-# of the Brunel network (REGIMES of network/run_brunel.py, D = 2 ms).
+# Figure: synchrony index chi of the excitatory population against the number N
+# of recorded neurons, computed from the membrane potentials and from the
+# filtered spike trains, in the AI and SI reference simulations of the Brunel
+# network (REGIMES of sync_reg_toolbox/network/run_brunel.py, D = 2 ms).
 #
 # Each regime is simulated with the shared settings, recording the
 # membrane potential of every cell (recording does not change the spikes).
@@ -9,7 +9,8 @@
 # chi is computed over [T_START, end) from the first N cells; the cells are
 # wired at random, so the first N are a random sample. Two signals per cell:
 #   membrane potential  u_i = V_i(t)
-#                       (measures.synchrony_index.synchrony_index_signals)
+#                       (sync_reg_toolbox.measures.synchrony_index
+#                       .synchrony_index_signals)
 #   spike train         u_i = spikes of cell i filtered by a Gaussian kernel
 #                       of width H_KERNEL (synchrony_index.synchrony_index)
 # For the spike trains only the cells that fire after T_START count: a
@@ -33,8 +34,9 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FuncFormatter, NullLocator
 
-from helpers.trains import active_trains
-from measures.synchrony_index import synchrony_index, synchrony_index_signals
+from sync_reg_toolbox.helpers.trains import active_trains
+from sync_reg_toolbox.measures.synchrony_index import (
+    synchrony_index, synchrony_index_signals)
 from settings import COLORS, T_START, panel_labels, save, simulate, style
 
 REGIMES_SHOWN = {'AI': 'o', 'SI': 's'}     # regime: marker

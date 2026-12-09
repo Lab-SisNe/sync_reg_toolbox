@@ -1,13 +1,14 @@
-# Measures of every run of a (g, eta) grid (network/grid.py), read by the
-# grid figures (fig_grid_regimes.py, fig_measure_space.py). With the
-# settings of settings.py, from T_START on:
+# Measures of every run of a (g, eta) grid (sync_reg_toolbox/network/grid.py),
+# read by the grid figures (fig_grid_regimes.py, fig_measure_space.py). With
+# the settings of settings.py, from T_START on:
 #   rate        mean firing rate of the network (Hz)
 #   cv, cv2, lv mean CV_ISI, CV2 and L_V of the neurons (regularity)
 #   f_peak      dominant frequency of the network rate
-#   plv         phase locking of the neurons to the network rhythm: the
-#               square root of their mean PPC (measures.PPC, own spikes left
-#               out of the rate; phases in the band of phase_band), an estimate
-#               of the PLV without the bias of neurons with few spikes
+#   plv         phase locking of the neurons to the network rhythm: the square
+#               root of their mean PPC (sync_reg_toolbox.measures.PPC, own
+#               spikes left out of the rate; phases in the band of phase_band),
+#               an estimate of the PLV without the bias of neurons with few
+#               spikes
 #   se          spectral entropy of the network rate in ENTROPY_RANGE
 #   power       fraction of the power of the network rate in F_PEAK_RANGE
 #               that lies in the band f_peak +- HALF_BAND: small for a flat
@@ -17,9 +18,10 @@
 # Runs with a mean rate below RATE_Q are quiescent and get no other measure.
 #
 # The measures are computed once and stored in metrics.csv in GRID_DIR
-# (settings.py, the D = 2 ms grid); read_metrics reads them, and fine_map interpolates them between
-# the grid points. They are computed only when all 400 runs of the grid are
-# stored (network/grid.py), and a metrics.csv without all of them is refused.
+# (settings.py, the D = 2 ms grid); read_metrics reads them, and fine_map
+# interpolates them between the grid points. They are computed only when all
+# 400 runs of the grid are stored (sync_reg_toolbox/network/grid.py), and a
+# metrics.csv without all of them is refused.
 #
 # Run from the repository root:
 #   python figures/grid_metrics.py
@@ -35,7 +37,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import distance_transform_edt
 
-from network.grid import ETA_VALUES, G_VALUES, run_path
+from sync_reg_toolbox.network.grid import ETA_VALUES, G_VALUES, run_path
 from settings import GRID_DIR
 
 FIELDS = ['g', 'eta', 'rate', 'cv', 'cv2', 'lv', 'f_peak', 'plv', 'se',
@@ -53,15 +55,15 @@ METRICS_PATH = os.path.join(GRID_DIR, 'metrics.csv')
 
 def run_metrics(path):
     """The measures (FIELDS) of one stored run."""
-    from measures.CV2 import cv2_population
-    from measures.FR import mean_firing_rate
-    from measures.ISI_CV import isi_cv_population
-    from measures.LV import lv_population
-    from measures.PPC import ppc_population
-    from measures.STTC import sttc_pairs
-    from measures.pearson import pearson_pairs
-    from measures.spectral_entropy import spectral_entropy
-    from network.grid import load_run
+    from sync_reg_toolbox.measures.CV2 import cv2_population
+    from sync_reg_toolbox.measures.FR import mean_firing_rate
+    from sync_reg_toolbox.measures.ISI_CV import isi_cv_population
+    from sync_reg_toolbox.measures.LV import lv_population
+    from sync_reg_toolbox.measures.PPC import ppc_population
+    from sync_reg_toolbox.measures.STTC import sttc_pairs
+    from sync_reg_toolbox.measures.pearson import pearson_pairs
+    from sync_reg_toolbox.measures.spectral_entropy import spectral_entropy
+    from sync_reg_toolbox.network.grid import load_run
     from settings import (EDGE, ENTROPY_RANGE, F_PEAK_RANGE, HALF_BAND,
                           N_PAIRS, SEED, STTC_DELTA, T_START, network_psd,
                           phase_band)
@@ -94,7 +96,8 @@ def run_metrics(path):
 
 
 def grid_paths():
-    """The files of the 20 x 20 runs of the grid (network/grid.py)."""
+    """The files of the 20 x 20 runs of the grid
+    (sync_reg_toolbox/network/grid.py)."""
     return [run_path(GRID_DIR, g, eta) for g in G_VALUES for eta in ETA_VALUES]
 
 
@@ -106,7 +109,7 @@ def compute_metrics(processes=2):
     if missing:
         raise RuntimeError(f"{len(missing)} of the {len(paths)} runs of the "
                            f"grid are not in {GRID_DIR} (e.g. {missing[0]}); "
-                           f"run network/grid.py first")
+                           f"run sync_reg_toolbox/network/grid.py first")
     # a fresh worker per run: a run of high rate takes up to 3.5 GB
     with Pool(processes, maxtasksperchild=1) as pool:
         rows = []

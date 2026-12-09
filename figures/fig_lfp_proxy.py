@@ -1,11 +1,11 @@
-# Figure: from spikes to a continuous population signal, in the SI
-# reference simulation (REGIMES of network/run_brunel.py, D = 2 ms):
+# Figure: from spikes to a continuous population signal, in the SI reference
+# simulation (REGIMES of sync_reg_toolbox/network/run_brunel.py, D = 2 ms):
 #   A  spike raster of the first 100 excitatory (blue) and 25 inhibitory
 #      (red) neurons
 #   B  the E and I population spike trains filtered by causal exponential
 #      kernels, S_E(t) (tau_E) and S_I(t) (tau_I)
 #   C  the phenomenological LFP proxy L(t) = w_E S_E(t) + w_I S_I(t)
-#      (measures.LFP, default weights)
+#      (sync_reg_toolbox.measures.LFP, default weights)
 #   D  PSD of the excitatory rate (bins of dt) and of L(t), each normalized
 #      to unit area, from the spikes after T_START
 #
@@ -16,9 +16,10 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from measures.LFP import filtered_population_activity, phenomenological_lfp
-from measures.PSD import psd
-from measures.pop_rate import binned_rate
+from sync_reg_toolbox.measures.LFP import (
+    filtered_population_activity, phenomenological_lfp)
+from sync_reg_toolbox.measures.PSD import psd
+from sync_reg_toolbox.measures.pop_rate import binned_rate
 from settings import SEGMENT, T_START, panel_labels, save, simulate, style
 
 REGIME = 'SI'

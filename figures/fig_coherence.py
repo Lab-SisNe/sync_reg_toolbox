@@ -1,17 +1,17 @@
-# Figure: coherence and phase relationships between two disjoint groups of
-# n excitatory neurons, in the AI and SI reference simulations of the
-# Brunel network (REGIMES of network/run_brunel.py, D = 2 ms).
+# Figure: coherence and phase relationships between two disjoint groups of n
+# excitatory neurons, in the AI and SI reference simulations of the Brunel
+# network (REGIMES of sync_reg_toolbox/network/run_brunel.py, D = 2 ms).
 #
-# The groups are drawn from the recorded spikes of the whole network: the
-# first n and the next n neurons of a random permutation of the excitatory
-# neurons. Each group gives a filtered population activity L(t): its spikes
-# convolved with a unit-area exponential kernel of time constant TAU_E,
-# sampled every BIN (measures.LFP.filtered_population_activity), from
-# T_START on. f_peak is the dominant frequency of the whole-network rate of
-# the SI regime, and phases are taken in f_peak +- 20% (PHASE_BAND of
-# settings), with EDGE dropped at each end of the phase series. Time-shifted
-# control: L_2 circularly shifted by half the recording, which keeps the
-# statistics of each signal but breaks their alignment in time.
+# The groups are drawn from the recorded spikes of the whole network: the first
+# n and the next n neurons of a random permutation of the excitatory neurons.
+# Each group gives a filtered population activity L(t): its spikes convolved
+# with a unit-area exponential kernel of time constant TAU_E, sampled every BIN
+# (sync_reg_toolbox.measures.LFP.filtered_population_activity), from T_START
+# on. f_peak is the dominant frequency of the whole-network rate of the SI
+# regime, and phases are taken in f_peak +- 20% (PHASE_BAND of settings), with
+# EDGE dropped at each end of the phase series. Time-shifted control: L_2
+# circularly shifted by half the recording, which keeps the statistics of each
+# signal but breaks their alignment in time.
 #
 # (A) C_12(f_peak) for n in SIZES: mean +- SD over N_DRAWS random pairs of
 #     groups. Dotted: time-shifted control.
@@ -29,9 +29,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import to_rgb
 
-from measures.LFP import filtered_population_activity
-from measures.PLV import instantaneous_phase, plv_pair
-from measures.coherence import coherence
+from sync_reg_toolbox.measures.LFP import filtered_population_activity
+from sync_reg_toolbox.measures.PLV import instantaneous_phase, plv_pair
+from sync_reg_toolbox.measures.coherence import coherence
 from settings import (COLORS, EDGE, SEED, SEGMENT, T_START, panel_labels,
                       phase_band, save, simulate, style)
 

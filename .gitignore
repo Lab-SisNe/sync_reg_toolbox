@@ -21,3 +21,4 @@ sync_reg/cv2_sttc_overlap.png
 sync_reg_toolbox.egg-info
 checks/
 CLAUDE.md
+build/

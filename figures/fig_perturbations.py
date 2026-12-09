@@ -1,7 +1,8 @@
 # Figure: sensitivity of three measures to controlled perturbations of the
-# recorded data, in the AI and SI reference simulations of the Brunel
-# network (REGIMES of network/run_brunel.py, D = 2 ms), for the excitatory
-# (left column of each panel) and the inhibitory neurons (right column):
+# recorded data, in the AI and SI reference simulations of the Brunel network
+# (REGIMES of sync_reg_toolbox/network/run_brunel.py, D = 2 ms), for the
+# excitatory (left column of each panel) and the inhibitory neurons (right
+# column):
 #   mean STTC (window STTC_DELTA) of N_PAIRS pairs of neurons, median L_V
 #   of the neurons and spectral entropy H_S of their population rate
 #   A  random deletion of a fraction p of the spikes
@@ -25,14 +26,14 @@
 # PSD has Welch segments of SEGMENT with 50% overlap, so in D the window of
 # T = SEGMENT gives a single periodogram and a window of T averages
 # 2 T / SEGMENT - 1 of them. L_V takes only the neurons with at least
-# MIN_SPIKES spikes (helpers/trains), fewer when spikes are deleted (A),
-# neurons subsampled (C) or the window shortened (D).
+# MIN_SPIKES spikes (sync_reg_toolbox/helpers/trains), fewer when spikes are
+# deleted (A), neurons subsampled (C) or the window shortened (D).
 #
-# In E, for each seed PAIR_COUNTS[-1] random pairs of neurons that fire
-# after T_START are drawn (measures.STTC.sttc_pairs) and the mean STTC of
-# the first n of them is taken for every n in PAIR_COUNTS (the pair sets
-# are nested). STTC_0 is the mean of PAIR_COUNTS[-1] pairs drawn with SEED;
-# the repetitions use seeds SEED + 1 .. SEED + N_SEEDS.
+# In E, for each seed PAIR_COUNTS[-1] random pairs of neurons that fire after
+# T_START are drawn (sync_reg_toolbox.measures.STTC.sttc_pairs) and the mean
+# STTC of the first n of them is taken for every n in PAIR_COUNTS (the pair
+# sets are nested). STTC_0 is the mean of PAIR_COUNTS[-1] pairs drawn with
+# SEED; the repetitions use seeds SEED + 1 .. SEED + N_SEEDS.
 #
 # The measures are stored in data/perturbations.npz, computed when it is
 # missing or with --recompute (needed after a change of the settings). The
@@ -50,12 +51,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import FuncFormatter, NullLocator
 
-from helpers.trains import draw_pairs, window
-from measures.LV import lv_population
-from measures.PSD import psd
-from measures.STTC import sttc, sttc_pairs
-from measures.pop_rate import binned_rate
-from measures.spectral_entropy import spectral_entropy
+from sync_reg_toolbox.helpers.trains import draw_pairs, window
+from sync_reg_toolbox.measures.LV import lv_population
+from sync_reg_toolbox.measures.PSD import psd
+from sync_reg_toolbox.measures.STTC import sttc, sttc_pairs
+from sync_reg_toolbox.measures.pop_rate import binned_rate
+from sync_reg_toolbox.measures.spectral_entropy import spectral_entropy
 from settings import (COLORS, ENTROPY_RANGE, FONTSIZE, N_PAIRS, SEED,
                       SEGMENT, SIMTIME, STTC_DELTA, T_START, save, simulate,
                       style)

@@ -1,11 +1,11 @@
 # Figure: the volleys of the two synchronous regimes, SI and SR (REGIMES of
-# network/run_brunel.py, D = 2 ms), over a window of WINDOW from
-# RASTER_START:
+# sync_reg_toolbox/network/run_brunel.py, D = 2 ms), over a window of WINDOW
+# from RASTER_START:
 #   top     spike raster of the first 100 excitatory neurons
 #   bottom  rate of the excitatory population (bins of dt)
-# Shaded: the volleys, the peaks of the population rate smoothed by a
-# Gaussian kernel (measures.pop_rate_kernel), each from where the smoothed
-# rate rises above to where it falls below REL_HEIGHT of the peak's
+# Shaded: the volleys, the peaks of the population rate smoothed by a Gaussian
+# kernel (sync_reg_toolbox.measures.pop_rate_kernel), each from where the
+# smoothed rate rises above to where it falls below REL_HEIGHT of the peak's
 # prominence (scipy.signal.peak_widths).
 #
 # Run from the repository root:
@@ -17,9 +17,9 @@ import numpy as np
 from brian2 import ms
 from scipy.signal import find_peaks, peak_widths
 
-from measures.pop_rate import binned_rate
-from measures.pop_rate_kernel import kernel_rate
-from network.run_brunel import REGIMES
+from sync_reg_toolbox.measures.pop_rate import binned_rate
+from sync_reg_toolbox.measures.pop_rate_kernel import kernel_rate
+from sync_reg_toolbox.network.run_brunel import REGIMES
 from settings import (COLORS, RASTER_START, T_START, panel_labels, save,
                       simulate, style)
 

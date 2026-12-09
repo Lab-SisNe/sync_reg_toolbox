@@ -1,12 +1,12 @@
 # Figure: the regularity of single neurons in the four reference simulations
-# (REGIMES of network/run_brunel.py, all with D = 2 ms): distributions
-# across the excitatory neurons of
+# (REGIMES of sync_reg_toolbox/network/run_brunel.py, all with D = 2 ms):
+# distributions across the excitatory neurons of
 #   A  the coefficient of variation of the interspike intervals (CV_ISI)
 #   B  CV2, from consecutive pairs of intervals
 #   C  the local variation L_V
-# from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20)
-# spikes are left out (helpers/trains). The script prints the mean and
-# standard deviation of the three measures over Poisson trains with 3 to 50
+# from the spikes after T_START. Neurons with fewer than MIN_SPIKES (20) spikes
+# are left out (sync_reg_toolbox/helpers/trains). The script prints the mean
+# and standard deviation of the three measures over Poisson trains with 3 to 50
 # spikes (theory: 1), then the fraction of neurons left out in each regime.
 #
 # Run from the repository root:
@@ -16,9 +16,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from measures.CV2 import cv2_population
-from measures.ISI_CV import isi_cv_population
-from measures.LV import lv_population
+from sync_reg_toolbox.measures.CV2 import cv2_population
+from sync_reg_toolbox.measures.ISI_CV import isi_cv_population
+from sync_reg_toolbox.measures.LV import lv_population
 from settings import (COLORS, ORDER, SEED, T_START, panel_labels, save,
                       simulate, style)
 

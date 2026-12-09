@@ -1,5 +1,6 @@
 # Figure: the four reference simulations of the Brunel network (REGIMES of
-# network/run_brunel.py, all with D = 2 ms), one column per regime:
+# sync_reg_toolbox/network/run_brunel.py, all with D = 2 ms), one column per
+# regime:
 #   A  spike raster of the first 100 excitatory neurons
 #   B  rate of the excitatory population, in bins of dt (light) and of
 #      1 ms (dark); in SR the dark one in bins of 0.5 ms: the period of its
@@ -20,10 +21,10 @@ import numpy as np
 from brian2 import ms
 from matplotlib.ticker import FormatStrFormatter, FuncFormatter, MaxNLocator
 
-from measures.ISI_hist import pooled_isis
-from measures.PSD import psd
-from measures.pop_rate import binned_rate
-from network.run_brunel import REGIMES
+from sync_reg_toolbox.measures.ISI_hist import pooled_isis
+from sync_reg_toolbox.measures.PSD import psd
+from sync_reg_toolbox.measures.pop_rate import binned_rate
+from sync_reg_toolbox.network.run_brunel import REGIMES
 from settings import (COLORS, ORDER, PSD_F_MAX, RASTER_START, SEGMENT,
                       T_START, panel_labels, save, simulate, style)
 
@@ -43,7 +44,7 @@ COLUMNS = {'AR': dict(window=20, r_max=1000, isi_max=20),
 def analyse(data, rate_bin=RATE_BIN):
     """Raster spikes, rates (in bins of dt and of rate_bin ms), pooled
     ISIs and PSD of the E population of a run (settings.simulate or
-    network.grid.load_run)."""
+    sync_reg_toolbox.network.grid.load_run)."""
     trains, dt, t_end = data['trains_E'], data['dt'], data['t_end']
     t_fine, r_fine = binned_rate(trains, dt, T_START, t_end, dt=dt)
     t_ms, r_ms = binned_rate(trains, rate_bin * 1e-3, T_START, t_end, dt=dt)

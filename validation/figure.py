@@ -34,7 +34,7 @@ from comparisons import (BIN_RATE, N_SINGLE, PLV_BAND, coherence_check,
                          psd_welch, signals)
 from expected import AnyMultiple, welch_segments
 from expected import spike_plv as expected_spike_plv
-from measures.PLV import instantaneous_phase, phase_at_spikes
+from sync_reg_toolbox.measures.PLV import instantaneous_phase, phase_at_spikes
 
 FONT = 7
 CELL = '#f2f2f2'

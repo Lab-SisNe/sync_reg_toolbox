@@ -1,0 +1,54 @@
+"""
+Spectral entropy - user guide
+=============================
+
+Metric
+    Normalized Shannon entropy of a power spectrum (Inouye et al. 1991)
+    over N_f frequency bins,
+        p_k = S(f_k) / sum_j S(f_j),    H_S = -sum_k p_k log p_k / log N_f
+    between 0 and 1: 1 = flat spectrum (broadband, e.g. asynchronous
+    activity), close to 0 = power in a narrow peak (rhythmic, synchronous
+    activity).
+
+Functions
+    spectral_entropy(f, psd, f_min=None, f_max=None)
+        H_S of a spectrum (e.g. from PSD.psd), over f_min <= f <= f_max
+
+Example
+    from sync_reg_toolbox.measures.PSD import psd
+    from sync_reg_toolbox.measures.spectral_entropy import spectral_entropy
+    f, S = psd(rate, dt=1e-4, segment_length=0.4)
+    H = spectral_entropy(f, S, f_min=1, f_max=500)
+
+Notes
+    H_S depends on the frequency range and on the estimator (its
+    resolution and variance: a noisy estimate of a flat spectrum gives
+    H_S slightly below 1): report both.
+"""
+
+import numpy as np
+
+
+def spectral_entropy(f, psd, f_min=None, f_max=None):
+    """H_S of the bins with f_min <= f <= f_max (Hz; None: no bound), with
+    0 log 0 = 0. 1 for a flat spectrum, 0 when all the power is in one bin;
+    NaN if the bins have no power."""
+    f = np.asarray(f)
+    psd = np.asarray(psd)
+    keep = np.ones(len(f), dtype=bool)
+    if f_min is not None:
+        keep &= f >= f_min
+    if f_max is not None:
+        keep &= f <= f_max
+    s = psd[keep]
+
+    n_f = len(s)
+    if n_f < 2:
+        raise ValueError("need at least 2 frequency bins in the selected range")
+    total = s.sum()
+    if total <= 0:
+        return np.nan
+
+    p = s / total
+    p = p[p > 0]                          # 0 log 0 = 0
+    return -np.sum(p * np.log(p)) / np.log(n_f)

@@ -1,8 +1,8 @@
 # Validation of the measures
 
-This folder checks every measure of `measures/` on synthetic spike trains
-whose answer is known in advance. For each measure and each data set,
-three values are put side by side:
+This folder checks every measure of `sync_reg_toolbox/measures/` on synthetic
+spike trains whose answer is known in advance. For each measure and each data
+set, three values are put side by side:
 
 - sync_reg, the value computed with this repository;
 - the reference, the same value computed with an established package on

@@ -1,5 +1,6 @@
 """
-Every measure of measures/ next to its reference implementation.
+Every measure of sync_reg_toolbox/measures/ next to its reference
+implementation.
 
 For each measure there is one function,
 compute(case) -> (sync_reg, reference), that applies the code from this
@@ -41,35 +42,45 @@ from cases import DT, N, NU, T
 # --- toolbox implementations (the code under test) -----------------------
 # Several take the name of the check that uses them below, so they are
 # imported as sync_reg_<name>.
-from measures.aperiodic import aperiodic_exponent, spectral_prominence
-from measures.autocovariance import autocovariance, oscillation_period
-from measures.coherence import coherence as sync_reg_coherence
-from measures.CV2 import cv2_population
-from measures.cross_correlation import (
+from sync_reg_toolbox.measures.aperiodic import (
+    aperiodic_exponent, spectral_prominence)
+from sync_reg_toolbox.measures.autocovariance import (
+    autocovariance, oscillation_period)
+from sync_reg_toolbox.measures.coherence import coherence as sync_reg_coherence
+from sync_reg_toolbox.measures.CV2 import cv2_population
+from sync_reg_toolbox.measures.cross_correlation import (
     cross_correlogram as sync_reg_cross_correlogram)
-from measures.FF import fano_factor_population
-from measures.FR import firing_rate_population
-from measures.ISI_CV import isi_cv_population
-from measures.ISI_hist import isi_histogram as sync_reg_isi_histogram
-from measures.kuramoto import kuramoto_profile
-from measures.LFP import lfp_proxy, lfp_rate_proxy, phenomenological_lfp
-from measures.LV import lv_population
-from measures.pearson import pearson as sync_reg_pearson
-from measures.PLV import plv_population, plv_signal_pair
-from measures.pop_rate import binned_rate as sync_reg_binned_rate
-from measures.pop_rate_kernel import kernel_rate as sync_reg_kernel_rate
-from measures.PPC import ppc_pairs, ppc_population
-from measures.PSD import multitaper_psd, peak_frequency, psd
-from measures.spectral_entropy import spectral_entropy
-from measures.ISI_distance import isi_distance as sync_reg_isi_distance
-from measures.SPIKE_distance import spike_distance as sync_reg_spike_distance
-from measures.STTC import sttc as sync_reg_sttc
-from measures.synchrony_index import (
+from sync_reg_toolbox.measures.FF import fano_factor_population
+from sync_reg_toolbox.measures.FR import firing_rate_population
+from sync_reg_toolbox.measures.ISI_CV import isi_cv_population
+from sync_reg_toolbox.measures.ISI_hist import (
+    isi_histogram as sync_reg_isi_histogram)
+from sync_reg_toolbox.measures.kuramoto import kuramoto_profile
+from sync_reg_toolbox.measures.LFP import (
+    lfp_proxy, lfp_rate_proxy, phenomenological_lfp)
+from sync_reg_toolbox.measures.LV import lv_population
+from sync_reg_toolbox.measures.pearson import pearson as sync_reg_pearson
+from sync_reg_toolbox.measures.PLV import plv_population, plv_signal_pair
+from sync_reg_toolbox.measures.pop_rate import (
+    binned_rate as sync_reg_binned_rate)
+from sync_reg_toolbox.measures.pop_rate_kernel import (
+    kernel_rate as sync_reg_kernel_rate)
+from sync_reg_toolbox.measures.PPC import ppc_pairs, ppc_population
+from sync_reg_toolbox.measures.PSD import multitaper_psd, peak_frequency, psd
+from sync_reg_toolbox.measures.spectral_entropy import spectral_entropy
+from sync_reg_toolbox.measures.ISI_distance import (
+    isi_distance as sync_reg_isi_distance)
+from sync_reg_toolbox.measures.SPIKE_distance import (
+    spike_distance as sync_reg_spike_distance)
+from sync_reg_toolbox.measures.STTC import sttc as sync_reg_sttc
+from sync_reg_toolbox.measures.synchrony_index import (
     synchrony_index as sync_reg_synchrony_index, synchrony_index_voltage)
-from measures.van_rossum import van_rossum as sync_reg_van_rossum
-from measures.victor_purpura import victor_purpura as sync_reg_victor_purpura
-from helpers.trains import binned_counts
-from network.brian_data import network_rate
+from sync_reg_toolbox.measures.van_rossum import (
+    van_rossum as sync_reg_van_rossum)
+from sync_reg_toolbox.measures.victor_purpura import (
+    victor_purpura as sync_reg_victor_purpura)
+from sync_reg_toolbox.helpers.trains import binned_counts
+from sync_reg_toolbox.network.brian_data import network_rate
 
 # --- reference implementations --------------------------------------------
 import antropy
@@ -176,8 +187,8 @@ def step_rate(trains, dt=DT):
 
 def case_network_rate(case):
     """Rate of the whole population in bins of DT, built as for the Brunel
-    network (network.brian_data): from the rates of the first NE neurons
-    (the E population) and of the others (the I population)."""
+    network (sync_reg_toolbox.network.brian_data): from the rates of the first
+    NE neurons (the E population) and of the others (the I population)."""
     E, I = case.trains[:NE], case.trains[NE:]
     return network_rate(step_rate(E), step_rate(I), len(E), len(I))
 
@@ -707,7 +718,7 @@ def lfp_network(case):
     LFP_P (fixed seed), and only the spikes before LFP_T - delay, so that
     every spike reaches its targets inside the recording. Returns the E
     and I spike trains and the E and I synapses as (pre, post) index
-    arrays, the arguments of measures.LFP.lfp_proxy."""
+    arrays, the arguments of sync_reg_toolbox.measures.LFP.lfp_proxy."""
     rng = np.random.default_rng(1)
     n_E = 4 * LFP_N // 5
     trains = [t[t < LFP_T - LFP_D] for t in case.trains[:LFP_N]]

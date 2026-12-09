@@ -1,15 +1,15 @@
-# Figure: pairwise correlations in the four reference simulations (REGIMES
-# of network/run_brunel.py, all with D = 2 ms), as a function of the time
-# scale over which spikes are compared:
+# Figure: pairwise correlations in the four reference simulations (REGIMES of
+# sync_reg_toolbox/network/run_brunel.py, all with D = 2 ms), as a function of
+# the time scale over which spikes are compared:
 #   A  mean binned Pearson correlation coefficient, bins of width Delta t
 #   B  mean spike-time tiling coefficient STTC, coincidence window Delta
 #   C  shift-normalized van Rossum distance d_vR / d_shift, time constant
-#      tau_vR: mean over pairs (line) and interquartile range (band).
-#      d_shift is the mean d_vR after shifting one train of the pair
-#      circularly by N_SHIFTS random intervals in [MIN_SHIFT, T - MIN_SHIFT]
-#      (measures/van_rossum.py); 1 = no more aligned than chance. An inset
-#      shows the mean curves, without the bands, on a narrower y axis
-#      (INSETS).
+#      tau_vR: mean over pairs (line) and interquartile range (band). d_shift
+#      is the mean d_vR after shifting one train of the pair circularly by
+#      N_SHIFTS random intervals in [MIN_SHIFT, T - MIN_SHIFT]
+#      (sync_reg_toolbox/measures/van_rossum.py); 1 = no more aligned than
+#      chance. An inset shows the mean curves, without the bands, on a narrower
+#      y axis (INSETS).
 # over N_PAIRS random pairs of excitatory neurons, drawn with SEED, from
 # the spikes after T_START (the same pairs in B and C). Spike times lie on
 # the simulation grid, so all are computed in whole steps (dt).
@@ -21,9 +21,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from measures.STTC import sttc_pairs
-from measures.pearson import pearson_pairs
-from measures.van_rossum import van_rossum_shift_pairs
+from sync_reg_toolbox.measures.STTC import sttc_pairs
+from sync_reg_toolbox.measures.pearson import pearson_pairs
+from sync_reg_toolbox.measures.van_rossum import van_rossum_shift_pairs
 from settings import (COLORS, DELTA_SWEEP, N_PAIRS, ORDER, SEED, T_START,
                       panel_labels, save, simulate, style)
 

@@ -1,6 +1,6 @@
-# Figure: the runs of a (g, eta) grid (network/grid.py) in a measure space
-# of synchrony and regularity, for three STTC windows, and why the STTC of
-# the SI runs turns negative at the widest one.
+# Figure: the runs of a (g, eta) grid (sync_reg_toolbox/network/grid.py) in a
+# measure space of synchrony and regularity, for three STTC windows, and why
+# the STTC of the SI runs turns negative at the widest one.
 #   A, C, E  all active runs: mean STTC (horizontal) against the mean ISI
 #            CV of the neurons (vertical, log axis; --regularity cv2: the
 #            mean CV2 instead), with Delta = 1, 2 and 5 ms (DELTAS)
@@ -125,8 +125,8 @@ def run_sttc(args):
     """Mean STTC of the pairs of grid_metrics.py (N_PAIRS excitatory
     neurons, SEED) of one stored run, at every window of deltas."""
     path, deltas = args
-    from measures.STTC import sttc_pairs
-    from network.grid import load_run
+    from sync_reg_toolbox.measures.STTC import sttc_pairs
+    from sync_reg_toolbox.network.grid import load_run
     data = load_run(path)
     row = dict(g=float(data['g']), eta=float(data['eta']))
     for delta in deltas:
@@ -148,7 +148,7 @@ def grid_sttc(m, processes=2):
                 rows = {(round(float(r['g']), 1), round(float(r['eta']), 1)): r
                         for r in reader}
     key = lambda g, eta: (round(g, 1), round(eta, 1))
-    from network.grid import run_path
+    from sync_reg_toolbox.network.grid import run_path
     todo = [(run_path(GRID_DIR, g, eta), DELTAS)
             for g, eta, rate in zip(m['g'], m['eta'], m['rate'])
             if rate >= gr.RATE_Q and key(g, eta) not in rows]
@@ -174,8 +174,9 @@ def sttc_terms(name, deltas):
     reference simulation name, at every window of deltas: arrays
     (len(deltas), N_PAIRS, 2), the two terms of each pair (P_A with T_B,
     P_B with T_A)."""
-    from helpers.trains import active_trains, draw_pairs
-    from measures.STTC import coincidence_fraction, tiling_fraction
+    from sync_reg_toolbox.helpers.trains import active_trains, draw_pairs
+    from sync_reg_toolbox.measures.STTC import (
+        coincidence_fraction, tiling_fraction)
     data = simulate(name)
     dt, t_end = data['dt'], data['t_end']
     trains = active_trains(data['trains_E'], T_START, t_end, dt)

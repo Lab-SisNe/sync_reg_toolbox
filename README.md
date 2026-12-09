@@ -1,103 +1,45 @@
 # sync_reg_toolbox
 
-This toolbox is a companion piece to the chapter *A Practical Guide to
-Synchrony and Regularity Measures in Spiking Neural Networks*, by Pedro R.
-Pinheiro¹, Rafael F. Gigante¹, Thiago O. Bezerra² and Antonio C. Roque¹, featured in *Lecture Notes in Computational Neuroscience – Volume 1*
-(SISSA Medialab/OAPEN).
+Measures of regularity and synchrony of spiking neurons, each in a short
+NumPy module whose code follows the equations outlined in the chapter *A Practical Guide to Synchrony and Regularity Measures in Spiking
+Neural Networks* (see [About](#about)). Each module opens with a guide to the measure: what it captures, how to call it,
+and what to watch for when interpreting it.
 
-¹ Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of
-Philosophy, Sciences and Letters of Ribeirão Preto, University of São
-Paulo, 14040-901 Ribeirão Preto, SP, Brazil\
-² Center of Mathematics, Computing and Cognition, Federal University of
-ABC, 09606-045, São Bernardo do Campo, SP, Brazil
+## Install
 
-The toolbox sync_reg_toolbox brings together measures of regularity and synchrony of
-spiking neurons. Each
-measure is implemented in a short NumPy module whose code follows the
-equation it computes, and each module opens with a guide to the measure:
-what it captures, its equation, how to call it, and what to watch for when
-interpreting it. The measures work on plain arrays of spike times or
-signals, so they apply to simulated and recorded data alike. They cover
-four levels of description: single neurons, pairs of spike trains
-(including their time-resolved dissimilarity), populations, and
-continuous population signals.
-
-A network of excitatory and inhibitory neurons (Brunel 2000), simulated
-with [Brian 2](https://brian2.readthedocs.io), serves as the worked
-example. To read the guide of a measure, open its module or run
-`help(measures.<module>)`.
-
-## Setup
-
-The code needs Python with Brian 2, NumPy, SciPy and Matplotlib.
-`environment.yml` lists them with the versions the code was run and
-validated with (Python 3.14), together with a C++ compiler for Brian 2 and
-the packages the validation compares against.
-
-With [micromamba](https://mamba.readthedocs.io), from the repository root:
+With Python 3.10 or later:
 
 ```bash
-micromamba create -p ./.micromamba -f environment.yml
-micromamba run -p ./.micromamba pip install --no-deps spynal==0.1.5 neurolib==0.6.2 pyrasa==1.1.1
-micromamba run -p ./.micromamba pip install -e .
+pip install git+https://github.com/Lab-SisNe/sync_reg_toolbox
 ```
 
-The second command adds three validation references, Spynal, neurolib and
-PyRASA, without their dependencies (see `validation/README.md`). The
-functions used here do not need those of Spynal and neurolib; PyRASA
-asks for pandas below version 3 but runs with the pandas of the
-environment, which also holds its other dependencies. The third installs the repository in
-editable mode, so that `measures`, `helpers` and `network` can be imported
-from any script or notebook, and changes to the code take effect without
-reinstalling. Without micromamba, `pip install -e .` in any Python 3.10+
-environment installs the repository with Brian 2, NumPy, SciPy and
-Matplotlib, at their latest versions and without the validation packages.
-Without a C++ compiler, Brian 2 generates NumPy code instead of C++. Run
-scripts inside the environment, so that Brian 2 finds the compiler:
+This installs the measures with their two dependencies, NumPy and SciPy.
+Two extras add optional packages:
+
+- `network`: Brian 2, for the Brunel network in `sync_reg_toolbox.network`
+  (see [The network](#the-network));
+- `specparam`: specparam 2.0.0rc7, for the aperiodic exponent of
+  `aperiodic.py` with `method='specparam'`, the default; without it, the
+  exponent is the slope of a line fitted in log-log axes, with a warning.
 
 ```bash
-micromamba run -p ./.micromamba python validation/run_validation.py
-```
-
-or activate it first with `micromamba activate ./.micromamba`. Run
-the scripts in `figures/` from the repository root: the grid figures read
-the grid from `data/` by a relative path.
-
-## Repository layout
-
-```
-measures/                   one module per measure (or family of measures), each
-                            with its guide; plain NumPy
-helpers/                    code shared by the measures: windows and bins of spike
-                            times (time_grid.py), populations of spike trains
-                            (trains.py) and signal processing (signals.py)
-network/run_brunel.py       the Brunel network in Brian 2, and REGIMES, its four
-                            reference points (SR, AR, AI, SI)
-network/brian_data.py       the Brian 2 output of run_brunel as plain arrays
-network/grid.py             a 20 x 20 grid of runs over (g, eta), stored in data/grid_D2/,
-                            and the reference simulations, stored in data/reference/;
-                            see network/README.md
-validation/                 every measure compared with established packages and
-                            with theory; see validation/README.md
-figures/                    one script per figure, and settings.py, the settings they
-                            share (see Figures below); the figures go to
-                            figures/output/
-environment.yml             the environment, with the version of every package
-pyproject.toml              package metadata for pip install -e .
+pip install "sync_reg_toolbox[network,specparam] @ git+https://github.com/Lab-SisNe/sync_reg_toolbox"
 ```
 
 ## Quick start
 
 The measures take plain arrays: a population is a list of spike-time
-arrays, one per neuron, and a signal is an array sampled every dt.
+arrays, one per neuron, and a signal is an array sampled every dt. Each
+measure is a module of `sync_reg_toolbox.measures` (see
+[Measures](#measures)).
 
 ```python
 import numpy as np
-from measures.CV2 import cv2, cv2_population
-from measures.STTC import sttc_pairs
-from measures.pop_rate import binned_rate
-from measures.PSD import psd
-from measures.spectral_entropy import spectral_entropy
+from sync_reg_toolbox.measures.CV2 import cv2, cv2_population
+from sync_reg_toolbox.measures.STTC import sttc_pairs
+from sync_reg_toolbox.measures.pop_rate import binned_rate
+from sync_reg_toolbox.measures.PSD import psd
+from sync_reg_toolbox.measures.spectral_entropy import spectral_entropy
 
 # 100 independent Poisson neurons at 20 Hz, for 10 s
 rng = np.random.default_rng(0)
@@ -112,24 +54,97 @@ f, S = psd(r, dt=1e-3, segment_length=1.0)
 spectral_entropy(f, S)          # close to 1: flat spectrum, no rhythm
 ```
 
-On the Brunel network, `brunel_data` turns the Brian 2 output of
-`run_brunel` into the same form:
+Each module opens with a guide to its measure: what it captures, its
+equation, how to call it, and what to watch for when interpreting it. To
+read it, open the module or run
 
 ```python
-from network.run_brunel import run_brunel, REGIMES
-from network.brian_data import brunel_data
-from measures.FR import mean_firing_rate
-from measures.ISI_CV import isi_cv_population
-from measures.PLV import plv_rate_population
+import sync_reg_toolbox.measures.STTC
+help(sync_reg_toolbox.measures.STTC)
+```
 
-data = brunel_data(run_brunel(**REGIMES['AI']))  # g = 6, eta = 1.8, D = 2 ms, 5.5 s, N = 12500
-trains_E, t_end = data['trains_E'], data['t_end']  # one spike-time array (s) per E neuron
+## About
 
-rate_E = mean_firing_rate(trains_E, 0.5, t_end)    # Hz, transient dropped
-cv_E = isi_cv_population(trains_E, t_start=0.5)    # one value per neuron
-plv_i = plv_rate_population(data['trains_E'] + data['trains_I'], data['dt'],
-                            0.5, t_end, freq_band=(80, 140))
-                                   # PLV per neuron, against the rate of the others
+This toolbox is a companion piece to the chapter *A Practical Guide to
+Synchrony and Regularity Measures in Spiking Neural Networks*, by Pedro R.
+Pinheiro¹, Rafael F. Gigante¹, Thiago O. Bezerra² and Antonio C. Roque¹,
+featured in *Lecture Notes in Computational Neuroscience – Volume 1*
+(SISSA Medialab/OAPEN).
+
+¹ Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of
+Philosophy, Sciences and Letters of Ribeirão Preto, University of São
+Paulo, 14040-901 Ribeirão Preto, SP, Brazil\
+² Center of Mathematics, Computing and Cognition, Federal University of
+ABC, 09606-045, São Bernardo do Campo, SP, Brazil
+
+The toolbox brings together measures of regularity and synchrony of
+spiking neurons. The measures work on plain arrays of spike times or
+signals, so they apply to simulated and recorded data alike. They cover
+four levels of description: single neurons, pairs of spike trains
+(including their time-resolved dissimilarity), populations, and
+continuous population signals. A network of excitatory and inhibitory
+neurons (Brunel 2000), simulated with [Brian 2](https://brian2.readthedocs.io),
+serves as the worked example.
+
+## Reproducing the chapter
+
+The figures and the validation need Brian 2, Matplotlib and the packages
+the validation compares against. `environment.yml` lists them with the
+versions the code was run and validated with (Python 3.14), together with
+a C++ compiler for Brian 2. With [micromamba](https://mamba.readthedocs.io):
+
+```bash
+git clone https://github.com/Lab-SisNe/sync_reg_toolbox
+cd sync_reg_toolbox
+micromamba create -p ./.micromamba -f environment.yml
+micromamba run -p ./.micromamba pip install --no-deps spynal==0.1.5 neurolib==0.6.2 pyrasa==1.1.1
+micromamba run -p ./.micromamba pip install -e .
+```
+
+The fourth command adds three validation references, Spynal, neurolib and
+PyRASA, without their dependencies (see `validation/README.md`). The
+functions used here do not need those of Spynal and neurolib; PyRASA asks
+for pandas below version 3 but runs with the pandas of the environment,
+which also holds its other dependencies. The fifth installs the clone in
+editable mode, so that changes to the code take effect without
+reinstalling. Without micromamba, `pip install -e ".[network,specparam]"
+matplotlib` in any Python 3.10+ environment installs what the figures need,
+at their latest versions and without the validation packages. Without a C++
+compiler, Brian 2 generates NumPy code instead of C++. Run scripts inside
+the environment, so that Brian 2 finds the compiler:
+
+```bash
+micromamba run -p ./.micromamba python validation/run_validation.py
+```
+
+or activate it first with `micromamba activate ./.micromamba`. Run the
+scripts in `figures/` from the repository root: the grid figures
+(`GRID_DIR` in `figures/settings.py`) and `fig_perturbations.py` (its cache)
+find their files in `data/` by a path relative to the working directory.
+
+## Repository layout
+
+```
+sync_reg_toolbox/             the package that pip installs
+    measures/                 one module per measure (or family of measures),
+                              each with its guide; plain NumPy
+    helpers/                  code shared by the measures: windows and bins of
+                              spike times (time_grid.py), populations of spike
+                              trains (trains.py) and signal processing
+                              (signals.py)
+    network/run_brunel.py     the Brunel network in Brian 2, and REGIMES, its
+                              four reference points (SR, AR, AI, SI)
+    network/brian_data.py     the Brian 2 output of run_brunel as plain arrays
+    network/grid.py           a 20 x 20 grid of runs over (g, eta), stored in
+                              data/grid_D2/, and the reference simulations,
+                              stored in data/reference/; see network/README.md
+validation/                   every measure compared with established packages
+                              and with theory; see validation/README.md
+figures/                      one script per figure, and settings.py, the
+                              settings they share (see Figures below); the
+                              figures go to figures/output/
+environment.yml               the environment, with the version of every package
+pyproject.toml                package metadata for pip
 ```
 
 ## Measures
@@ -145,8 +160,9 @@ value per neuron (`*_population`), random pairs of a population
 Measures that are undefined for a neuron return NaN, so summarize with
 `np.nanmean` or `np.nanmedian`. The regularity measures (CV_ISI, CV₂,
 L_V) and the Fano factor are NaN for a neuron with fewer than 20 spikes in
-the window
-(`MIN_SPIKES` in `helpers/trains.py`; `min_spikes=` changes it per call).
+the window (`MIN_SPIKES` in `sync_reg_toolbox/helpers/trains.py`;
+`min_spikes=` changes it per call). The modules are in
+`sync_reg_toolbox/measures/`.
 
 | Level | Measure | Module | Main functions |
 |---|---|---|---|
@@ -185,35 +201,55 @@ J=0.1*mV, D=1.5*ms, *, n_seed=12345, record_v=False, v_fraction=0.02,
 connectivity='bernoulli')` simulates N leaky integrate-and-fire neurons
 (80% excitatory) with random connectivity (probability epsilon),
 transmission delay D, relative inhibition g, and external Poisson drive
-eta = nu_ext / nu_thr.
+eta = nu_ext / nu_thr. It needs Brian 2 (the `network` extra), and
+`brunel_data` turns its output into the plain arrays the measures take:
+
+```python
+from sync_reg_toolbox.network.run_brunel import run_brunel, REGIMES
+from sync_reg_toolbox.network.brian_data import brunel_data
+from sync_reg_toolbox.measures.FR import mean_firing_rate
+from sync_reg_toolbox.measures.ISI_CV import isi_cv_population
+from sync_reg_toolbox.measures.PLV import plv_rate_population
+
+data = brunel_data(run_brunel(**REGIMES['AI']))  # g = 6, eta = 1.8, D = 2 ms, 5.5 s, N = 12500
+trains_E, t_end = data['trains_E'], data['t_end']  # one spike-time array (s) per E neuron
+
+rate_E = mean_firing_rate(trains_E, 0.5, t_end)    # Hz, transient dropped
+cv_E = isi_cv_population(trains_E, t_start=0.5)    # one value per neuron
+plv_i = plv_rate_population(data['trains_E'] + data['trains_I'], data['dt'],
+                            0.5, t_end, freq_band=(80, 140))
+                                   # PLV per neuron, against the rate of the others
+```
 
 The reference simulations are four runs of the network at fixed
-parameters, the reference points (`REGIMES` in `network/run_brunel.py`),
-one typical example of each regime of Brunel (2000): synchronous regular
-(SR), asynchronous regular (AR), asynchronous irregular (AI) and
-synchronous irregular (SI). Every figure that compares regimes uses these
-four runs, and the grid maps mark their reference points. Each is a run of
-the (g, eta) grid below, well inside its region of the regime map (see
-`network/README.md`).
+parameters, the reference points (`REGIMES` in
+`sync_reg_toolbox/network/run_brunel.py`), one typical example of each
+regime of Brunel (2000): synchronous regular (SR), asynchronous regular
+(AR), asynchronous irregular (AI) and synchronous irregular (SI). Every
+figure that compares regimes uses these four runs, and the grid maps mark
+their reference points. Each is a run of the (g, eta) grid below, well
+inside its region of the regime map (see
+[sync_reg_toolbox/network/README.md](sync_reg_toolbox/network/README.md)).
 
 ### The (g, eta) grid
 
-`network/grid.py` simulates the network on a 20 × 20 grid covering the
-phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8 and
-η = 0.2, 0.4, …, 4. All runs use the same synapses and initial potentials
-(seed 12345) and otherwise the defaults (5.5 s, N = 12500), with D = 2 ms,
-the delay of Brunel's Fig. 2C. `--jobs` runs several at a time:
+`sync_reg_toolbox/network/grid.py` simulates the network on a 20 × 20
+grid covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …,
+8 and η = 0.2, 0.4, …, 4. All runs use the same synapses and initial
+potentials (seed 12345) and otherwise the defaults (5.5 s, N = 12500), with
+D = 2 ms, the delay of Brunel's Fig. 2C. `--jobs` runs several at a time:
 
 ```bash
-micromamba run -p ./.micromamba python network/grid.py --jobs 4
+micromamba run -p ./.micromamba python sync_reg_toolbox/network/grid.py --jobs 4
 ```
 
 Each run goes to its own file, `data/grid_D2/g<g>_eta<eta>.npz`, with the
 neuron of each spike in time order, the number of spikes in each time
 step, the in-degrees and the shortest ISI of the run (checked against the
-refractory period). Storing and loading runs and reference simulations, the
-measures of the grid, the regimes found from them and the `data/` folder
-(not in the repository; on Zenodo) are described in `network/README.md`.
+refractory period). Storing and loading runs and reference simulations,
+the measures of the grid, the regimes found from them and the `data/`
+folder (not in the repository; on Zenodo) are described in
+[sync_reg_toolbox/network/README.md](sync_reg_toolbox/network/README.md).
 
 ## Validation
 
@@ -243,11 +279,11 @@ style. Changing a value there changes it in every figure.
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
 | `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/reference/independent/`) |
 | `fig_perturbations.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data (spike deletion, jitter, subsampling, window duration) and the mean STTC against the number of pairs it averages, in AI and SI, for the E and the I neurons (measures cached in `data/perturbations.npz`) |
-| `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `network/README.md`) |
+| `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `sync_reg_toolbox/network/README.md`) |
 | `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI reference simulations against the window |
 
 The grid figures read the measures of `grid_metrics.py` (see
-`network/README.md`).
+`sync_reg_toolbox/network/README.md`).
 
 ## Citation
 
@@ -267,7 +303,7 @@ repository".
 
 ## Licensing
 
-The source code in this repository is licensed under the MIT License (see [LICENSE](LICENSE)).
+The source code in this repository is licensed under the BSD 3-Clause License (see [LICENSE](LICENSE)).
 
 Figures, documentation, and other non-code materials in this repository are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated. For details, see https://creativecommons.org/licenses/by/4.0/. The phase diagram in panel C of `Fig_network` is adapted from Brunel (2000), Fig. 2C, and is excluded from this license.
 

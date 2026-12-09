@@ -1,6 +1,7 @@
-# Figure: spike-to-population phase locking in the four reference
-# simulations (REGIMES of network/run_brunel.py, D = 2 ms), measured by
-# the pairwise phase consistency PPC (Vinck et al. 2010, measures/PPC.py).
+# Figure: spike-to-population phase locking in the four reference simulations
+# (REGIMES of sync_reg_toolbox/network/run_brunel.py, D = 2 ms), measured by
+# the pairwise phase consistency PPC (Vinck et al. 2010,
+# sync_reg_toolbox/measures/PPC.py).
 #
 # For every neuron i (E and I together), the phase of each of its spikes is
 # the Hilbert phase of the population rate of the other neurons, r_{-i}(t),
@@ -47,13 +48,13 @@ import numpy as np
 from brian2 import ms
 from matplotlib.patches import Patch
 
-from helpers.signals import analytic_signal
-from helpers.time_grid import bins
-from helpers.trains import flatten
-from measures.ISI_CV import isi_cv_population
-from measures.PLV import spike_phases_population
-from measures.PPC import ppc_values
-from network.run_brunel import REGIMES
+from sync_reg_toolbox.helpers.signals import analytic_signal
+from sync_reg_toolbox.helpers.time_grid import bins
+from sync_reg_toolbox.helpers.trains import flatten
+from sync_reg_toolbox.measures.ISI_CV import isi_cv_population
+from sync_reg_toolbox.measures.PLV import spike_phases_population
+from sync_reg_toolbox.measures.PPC import ppc_values
+from sync_reg_toolbox.network.run_brunel import REGIMES
 from settings import (COLORS, EDGE, FONTSIZE, NETWORK_SEED, ORDER, SEED,
                       SIMTIME, T_START, network_psd, panel_labels, phase_band,
                       save, simulate, style)
@@ -88,7 +89,8 @@ def independent_run(name):
     """An independent realization of a reference simulation: the same g,
     eta, D and SIMTIME with seed INDEPENDENT_SEED, stored in
     INDEPENDENT_DIR/<name>.npz the first time and loaded afterwards."""
-    from network.grid import ROOT, load_run, run_one, stored_matches
+    from sync_reg_toolbox.network.grid import (
+        ROOT, load_run, run_one, stored_matches)
     p = REGIMES[name]
     g, eta, D = p['g'], p['eta'], float(p['D'] / ms)
     path = os.path.join(ROOT, INDEPENDENT_DIR, f'{name}.npz')
@@ -117,7 +119,7 @@ def spike_samples(data):
 def population_signal(data, band):
     """Analytic signal of the spike counts of all the neurons of a run in
     bins of dt from T_START, band-passed in band (as in
-    measures.PLV.spike_phases_population)."""
+    sync_reg_toolbox.measures.PLV.spike_phases_population)."""
     idx, n, n_steps, _ = spike_samples(data)
     counts = np.bincount(n, minlength=n_steps).astype(float)
     return analytic_signal(counts, data['dt'], band)
