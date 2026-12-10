@@ -294,7 +294,7 @@ If you use the toolbox, please cite the chapter and the toolbox:
   Neuroscience – Volume 1* (pp. [pages]). SISSA Medialab/OAPEN.
   https://doi.org/[chapter DOI]
 - Pinheiro, P. R., Gigante, R. F., Bezerra, T. O. and Roque, A. C. (2026).
-  *sync_reg_toolbox* (version 0.1.0) [Software]. Zenodo.
+  *sync_reg_toolbox* (version 1.0.0) [Software]. Zenodo.
   https://doi.org/10.5281/zenodo.[record]
 
 `CITATION.cff` holds the same references, for GitHub's "Cite this

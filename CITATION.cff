@@ -30,8 +30,8 @@ authors:
     family-names: Roque
     orcid: "https://orcid.org/0000-0003-1260-4840"
     affiliation: "Laboratory of Neural Systems (SisNe), Department of Physics, Faculty of Philosophy, Sciences and Letters of Ribeirão Preto, University of São Paulo, 14040-901 Ribeirão Preto, SP, Brazil"
-version: 0.1.0
-date-released: "2026-12-06"
+version: 1.0.0
+date-released: "2026-12-10"
 # Zenodo DOI of the toolbox: uncomment and fill in.
 # doi: "10.5281/zenodo.XXXXXXX"
 license: BSD-3-Clause

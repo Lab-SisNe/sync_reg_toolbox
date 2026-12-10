@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sync_reg_toolbox"
-version = "0.1.0"
+version = "1.0.0"
 description = "Measures of regularity and synchrony in spiking neural networks, applied to the Brunel (2000) network in Brian 2"
 readme = "README.md"
 requires-python = ">=3.10"
