@@ -31,13 +31,13 @@ Notes
     trains is a list of spike-time arrays, one per neuron. Times in
     seconds; spikes must lie in [t_start, t_end]. Values agree with
     PySpike 0.9 (Mulansky and Kreuz 2016), whose treatment of the edges
-    this module follows (auxiliary_spikes); SPIKE_distance.py uses the same
-    edges. Two trains with the same rate but shifted spikes have D_I = 0
-    and SPIKE-distance D_S > 0: the two distances are complementary. dt
-    (optional, in isi_distance_pairs) is the step of the grid the spike
-    times lie on; given, the window is selected in whole steps (see
-    helpers/time_grid). Leave it out for times off a grid: with dt they
-    raise a ValueError.
+    (Satuvuori et al. 2017) this module follows (auxiliary_spikes);
+    SPIKE_distance.py uses the same edges. Two trains with the same rate
+    but shifted spikes have D_I = 0 and SPIKE-distance D_S > 0: the two
+    distances are complementary. dt (optional, in isi_distance_pairs) is
+    the step of the grid the spike times lie on; given, the window is
+    selected in whole steps (see helpers/time_grid). Leave it out for
+    times off a grid: with dt they raise a ValueError.
 """
 
 import numpy as np
@@ -49,11 +49,11 @@ def auxiliary_spikes(ts, t_start, t_end):
     """The sorted, non-empty spike train ts with a spike added at each end,
     so that every time in [t_start, t_end] lies between two spikes.
 
-    Kreuz et al. (2013) put them at t_start and t_end. As in PySpike 0.9,
-    an edge interval is never shorter than the neighbouring interspike
-    interval, so they are at min(t_start, t_1 - (t_2 - t_1)) and
-    max(t_end, t_M + (t_M - t_(M-1))). A single spike gets them at t_start
-    and t_end.
+    Kreuz et al. (2013) put them at t_start and t_end. As in Satuvuori
+    et al. (2017) and PySpike 0.9, an edge interval is never shorter than
+    the neighbouring interspike interval, so they are at
+    min(t_start, t_1 - (t_2 - t_1)) and max(t_end, t_M + (t_M - t_(M-1))).
+    A single spike gets them at t_start and t_end.
     """
     if len(ts) > 1:
         first = min(t_start, 2 * ts[0] - ts[1])

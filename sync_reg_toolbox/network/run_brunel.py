@@ -73,9 +73,10 @@ def run_brunel(g=5.0, eta=2.0, simtime=5.5*second, N=12500, epsilon=0.1,
     it, recurrent or external, is lost (on_pre multiplies the jump by
     not_refractory_post). Brian keeps a neuron refractory over the
     half-open interval [0, tau_ref) after a spike, so tau_ref = 2.1 ms
-    (2 ms + dt) gives the closed interval [0, 2 ms] of Brunel (2000) and
-    NEST: an input arriving exactly 2 ms after a spike, as with D = 2 ms,
-    is lost. The shortest ISI is tau_ref/dt = 21 steps.
+    (2 ms + dt) gives the closed interval [0, 2 ms] of NEST: an input
+    arriving exactly 2 ms after a spike, as with D = 2 ms, is lost.
+    Brunel (2000) sets tau_rp = 2 ms but does not say whether that end is
+    included. The shortest ISI is tau_ref/dt = 21 steps.
 
     External input: one Poisson source per neuron at rate C_E nu_ext (C_E
     external afferents at nu_ext), connected one-to-one with weight J. A

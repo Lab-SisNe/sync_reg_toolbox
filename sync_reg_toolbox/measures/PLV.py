@@ -13,8 +13,9 @@ Metric
       Against the population rate, phi_pop is the phase of r_{-i}(t), the
       rate of the other neurons, so that neuron i is not part of its own
       reference (plv_rate_population).
-    - PLV of two continuous signals x, y (Lachaux et al. 1999), amplitudes
-      ignored:
+    - PLV of two continuous signals x, y (Lachaux et al. 1999), averaged
+      over time instead of trials (mean phase coherence, Mormann et al.
+      2000), amplitudes ignored:
           PLV = | <exp(i (phi_x(t) - phi_y(t)))>_t |
 
 Computation

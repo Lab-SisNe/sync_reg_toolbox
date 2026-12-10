@@ -31,13 +31,13 @@ Notes
     trains is a list of spike-time arrays, one per neuron. Times in
     seconds; spikes must lie in [t_start, t_end]. Values agree with
     PySpike 0.9 (Mulansky and Kreuz 2016), whose treatment of the edges
-    this module follows, with the auxiliary spikes of ISI_distance.py.
-    Two trains with the same rate but shifted spikes have ISI-distance
-    D_I = 0 and D_S > 0: the two distances are complementary. dt
-    (optional, in spike_distance_pairs) is the step of the grid the spike
-    times lie on; given, the window is selected in whole steps (see
-    helpers/time_grid). Leave it out for times off a grid: with dt they
-    raise a ValueError.
+    (Satuvuori et al. 2017) this module follows, with the auxiliary spikes
+    of ISI_distance.py. Two trains with the same rate but shifted spikes
+    have ISI-distance D_I = 0 and D_S > 0: the two distances are
+    complementary. dt (optional, in spike_distance_pairs) is the step of
+    the grid the spike times lie on; given, the window is selected in
+    whole steps (see helpers/time_grid). Leave it out for times off a
+    grid: with dt they raise a ValueError.
 """
 
 import numpy as np
@@ -68,9 +68,10 @@ def spike_profile(ts_a, ts_b, t_start, t_end):
         S(t) = (S_1 x_ISI^(2) + S_2 x_ISI^(1)) / (2 <x_ISI>^2),
     with <x_ISI> the mean of x_ISI^(1) and x_ISI^(2), so 0 <= S(t) <= 1.
 
-    As in PySpike 0.9, the auxiliary spikes (ISI_distance.auxiliary_spikes)
-    are also nearest spikes of the other train, and the Delta t of an
-    auxiliary spike is that of the first (or last) real spike of its train.
+    As in Satuvuori et al. (2017) and PySpike 0.9, the auxiliary spikes
+    (ISI_distance.auxiliary_spikes) are also nearest spikes of the other
+    train, and the Delta t of an auxiliary spike is that of the first (or
+    last) real spike of its train.
 
     S(t) is linear between consecutive spikes of the two trains and can
     jump at the spikes: returns (edges, s_start, s_end), S(t) going
