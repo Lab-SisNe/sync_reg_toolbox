@@ -1,8 +1,8 @@
 # Figure: the runs of a (g, eta) grid (sync_reg_toolbox/network/grid.py) in a
 # measure space of synchrony and regularity, for three STTC windows, and why
 # the STTC of the SI runs turns negative at the widest one.
-#   A, C, E  all active runs: mean STTC (horizontal) against the mean ISI
-#            CV of the neurons (vertical, log axis; --regularity cv2: the
+#   A, C, E  all active runs: mean STTC (horizontal) against the mean
+#            CV_ISI of the neurons (vertical, log axis; --regularity cv2: the
 #            mean CV2 instead), with Delta = 1, 2 and 5 ms (DELTAS)
 #   B, D, F  zoom on the AI and SI runs (ZOOM; dotted box of A, C, E),
 #            crowded at a mean STTC near 0
@@ -53,7 +53,7 @@
 #
 # Run from the repository root:
 #   python figures/fig_measure_space.py                   (GRID_DIR, D = 2 ms)
-#   python figures/fig_measure_space.py --regularity cv2  (CV2 instead of CV)
+#   python figures/fig_measure_space.py --regularity cv2  (CV2 instead of CV_ISI)
 # Writes figures/output/Fig_measure_space.svg and .pdf (_cv2 for
 # --regularity cv2).
 
@@ -354,7 +354,7 @@ def plot(m, names, near, sttc, terms, key='cv'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description='Runs of the (g, eta) grid in the space of mean STTC '
-                    '(three windows) and CV2 or ISI CV, and the STTC terms '
+                    '(three windows) and CV2 or CV_ISI, and the STTC terms '
                     'of the SI and AI reference simulations')
     parser.add_argument('--regularity', choices=list(REGULARITY),
                         default='cv', help='vertical axis, default cv')

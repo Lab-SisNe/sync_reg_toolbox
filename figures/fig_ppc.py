@@ -20,8 +20,8 @@
 #     Z = R^2/M = 1 + (M - 1) PPC. With many spikes (AR, SR) even a small
 #     PPC is significant: the test says whether there is locking, PPC_i how
 #     strong it is.
-# (D) PPC_i against the ISI CV of the same neuron (grey: not significantly
-#     locked): neurons can fire irregularly (CV close to 1) and still be
+# (D) PPC_i against the CV_ISI of the same neuron (grey: not significantly
+#     locked): neurons can fire irregularly (CV_ISI close to 1) and still be
 #     locked to the rhythm, and regularly (AR) without being locked.
 # (E) Fraction of neurons significantly locked in the data and in two
 #     surrogates where the spikes keep no relation to the rhythm, with the
@@ -189,7 +189,7 @@ def analyse(name):
           f"(10-90%: {np.nanpercentile(ppc_i, 10):.3f}.."
           f"{np.nanpercentile(ppc_i, 90):.3f}), "
           f"locked {d['locked'].sum() / n_ok:.0%} of {n_ok} neurons, "
-          f"CV median {np.nanmedian(cv):.2f}")
+          f"CV_ISI median {np.nanmedian(cv):.2f}")
     return d
 
 
@@ -281,7 +281,7 @@ def plot(data):
              color='0.4', va='bottom')
     axD.set_xlim(0, 1.6)
     axD.set_ylim(PPC_BINS[0], 1.05)
-    axD.set_xlabel('ISI CV')
+    axD.set_xlabel(r'$\mathrm{CV}_{\mathrm{ISI}}$')
     axD.set_ylabel('PPC$_i$')
     axD.legend(frameon=False, loc='upper right', markerscale=0.8)
 

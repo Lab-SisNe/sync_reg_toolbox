@@ -185,13 +185,13 @@ the window (`MIN_SPIKES` in `sync_reg_toolbox/helpers/trains.py`;
 | | Autocovariance and oscillation period | `autocovariance.py` | `autocovariance`, `oscillation_period` |
 | | Power spectral density (Welch, multitaper) | `PSD.py` | `psd`, `multitaper_psd` |
 | | Dominant oscillation frequency f_peak | `PSD.py` | `peak_frequency` |
+| | Aperiodic exponent and spectral prominence | `aperiodic.py` | `aperiodic_exponent`, `aperiodic_fit`, `spectral_prominence` |
 | | Spectral entropy | `spectral_entropy.py` | `spectral_entropy` |
 | | Spike-to-population PLV | `PLV.py` | `plv_rate_population`, `plv_population`, `spike_phases_population` |
 | | Spike-to-population pairwise phase consistency (PPC) | `PPC.py` | `ppc_population`, `ppc_population_exact`, `ppc_pairs` |
 | (iv) continuous signals | LFP proxy (filtered spikes, synaptic currents, smoothed rate) | `LFP.py` | `phenomenological_lfp`, `lfp_proxy`, `lfp_rate_proxy` |
 | | Coherence and cross-spectrum | `coherence.py` | `coherence`, `cross_spectrum` |
 | | Continuous-signal PLV | `PLV.py` | `plv_signal_pair`, `plv_signals` |
-| | Aperiodic exponent and spectral prominence | `aperiodic.py` | `aperiodic_exponent`, `aperiodic_fit`, `spectral_prominence` |
 
 ## The network
 
@@ -270,16 +270,16 @@ style. Changing a value there changes it in every figure.
 |---|---|
 | `fig_network.py` | the network, what J, −gJ and D mean, and the phase diagram adapted from Brunel (2000), Fig. 2C |
 | `fig_regimes.py` | the four reference simulations: raster, rate, ISI histogram and PSD of the excitatory neurons |
-| `fig_isi_measures.py` | distributions of CV, CV₂ and L_V across the excitatory neurons of the four regimes |
+| `fig_isi_measures.py` | distributions of CV_ISI, CV₂ and L_V across the excitatory neurons of the four regimes |
 | `fig_correlations.py` | pairs of excitatory neurons against the time scale (0.1–20 ms): mean Pearson ρ against the bin width, mean STTC against the coincidence window Δ, and the van Rossum distance, normalized by that of circularly shifted trains, against its time constant τ_vR |
 | `fig_sr_si_volleys.py` | the volleys of SR and SI: raster and rate, volleys shaded |
 | `fig_lfp_proxy.py` | from spikes to a continuous signal in SI: raster, filtered E and I activity, LFP proxy and their PSDs |
 | `fig_synchrony_index.py` | synchrony index χ of the E cells against the number N of recorded cells, from the membrane potentials and from the filtered spike trains, in AI and SI, and its limit N → ∞; it simulates AI and SI again, recording the membrane potentials, instead of reading `data/reference/` |
 | `fig_coherence.py` | coherence and phase differences between two disjoint groups of excitatory neurons, in AI and SI |
-| `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against ISI CV, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/reference/independent/`) |
+| `fig_ppc.py` | spike-to-population phase locking in the four regimes: PSD and phase band, spike-phase histograms, PPC per neuron, PPC against CV_ISI, and the fraction of significantly locked neurons in the data and in two surrogates (segments of the trains shifted; phases from an independent run, stored in `data/reference/independent/`) |
 | `fig_perturbations.py` | sensitivity of STTC, L_V and spectral entropy to perturbations of the data (spike deletion, jitter, subsampling, window duration) and the mean STTC against the number of pairs it averages, in AI and SI, for the E and the I neurons (measures cached in `data/perturbations.npz`) |
 | `fig_grid_regimes.py` | the maps of the measures over the grid, their borders and the regimes (see `sync_reg_toolbox/network/README.md`) |
-| `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean ISI CV (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI reference simulations against the window |
+| `fig_measure_space.py` | the runs of the grid in the space of mean STTC and mean CV_ISI (or CV₂), by regime, colored by oscillatory power, for STTC windows of 1, 2 and 5 ms (cached in `data/grid_D2/sttc_delta.csv`); and the STTC terms P and T of the SI and AI reference simulations against the window |
 
 The grid figures read the measures of `grid_metrics.py` (see
 `sync_reg_toolbox/network/README.md`).

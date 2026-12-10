@@ -65,7 +65,12 @@ sgn⟨PPC⟩·√|⟨PPC⟩|) and the spectral entropy and the oscillatory power
 the network rate for synchrony; and the mean STTC and Pearson correlation of pairs of
 excitatory neurons. They are computed once, only when all 400 runs are
 stored, and cached in `data/grid_D2/metrics.csv`; a `metrics.csv` without
-every run is refused. Every grid script reads the D = 2 ms grid,
+every run is refused. The column `plv` of `metrics.csv` is not the PLV
+itself but the signed square root of the mean PPC,
+sgn⟨PPC⟩·√|⟨PPC⟩|. The PPC estimates the squared PLV without the bias of
+neurons with few spikes, so its square root is on the scale of a PLV; the
+sign keeps a negative mean PPC (locking not distinguishable from chance)
+below the runs with locking. Every grid script reads the D = 2 ms grid,
 `data/grid_D2/` (`GRID_DIR` in `figures/settings.py`).
 
 ## Regimes from the maps, and the reference points
@@ -113,7 +118,7 @@ be made again with the commands below; the same seed gives the same spikes.
 |---|---|---|
 | `grid_D2/g<g>_eta<eta>.npz` | the spikes of one run of the grid, e.g. `g6.0_eta1.8.npz` | `sync_reg_toolbox/network/grid.py` |
 | `grid_D2/summary.csv` | per run: g, η, mean E and I rate after 0.5 s (Hz), number of spikes, wall time (s), file | `sync_reg_toolbox/network/grid.py`, at the end |
-| `grid_D2/metrics.csv` | per run, after 0.5 s: `rate` (Hz), mean `cv`, `cv2`, `lv` over the neurons with at least 20 spikes (`MIN_SPIKES` in `sync_reg_toolbox/helpers/trains.py`), dominant frequency `f_peak` (Hz), phase locking `plv` (signed √ of the mean PPC, sgn⟨PPC⟩·√|⟨PPC⟩|), spectral entropy `se`, oscillatory `power`, mean `sttc` and Pearson `rho` of pairs of E neurons; NaN for quiescent runs (rate < 0.1 Hz) | `figures/grid_metrics.py` (`--recompute`: again) |
+| `grid_D2/metrics.csv` | per run, after 0.5 s: `rate` (Hz), mean `cv`, `cv2`, `lv` over the neurons with at least 20 spikes (`MIN_SPIKES` in `sync_reg_toolbox/helpers/trains.py`), dominant frequency `f_peak` (Hz), phase locking `plv` (not the PLV itself: the signed √ of the mean PPC, sgn⟨PPC⟩·√|⟨PPC⟩|), spectral entropy `se`, oscillatory `power`, mean `sttc` and Pearson `rho` of pairs of E neurons; NaN for quiescent runs (rate < 0.1 Hz) | `figures/grid_metrics.py` (`--recompute`: again) |
 | `grid_D2/sttc_delta.csv` | per active run, the mean STTC of the pairs of `metrics.csv` with Δ = 1, 2 and 5 ms (`sttc_1ms`, `sttc_2ms`, `sttc_5ms`; the first equals `sttc` of `metrics.csv`) | `figures/fig_measure_space.py`, for the runs it lacks |
 | `grid_D2/run.log` | the output of `sync_reg_toolbox/network/grid.py`, saved from the terminal | — |
 | `reference/<name>.npz` | the four reference simulations, the same spikes as their runs of the grid | `sync_reg_toolbox/network/grid.py --reference`, or the first figure that uses each |
