@@ -1,42 +1,47 @@
-# Grid of (g, eta) simulations of the Brunel network (run_brunel.py),
-# covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, ..., 8
-# and eta = 0.2, 0.4, ..., 4 (20 x 20 runs). Every run uses the same network
-# (same seed: same synapses and initial potentials); all other parameters
-# are the defaults of run_brunel (N = 12500, 5.5 s, dt = 0.1 ms, J = 0.1 mV),
-# with D = 2 ms, the delay of Brunel (2000), Fig. 2C, unless --delay says
-# otherwise.
-#
-# The spikes of each run are stored in data/grid_D<D>/g<g>_eta<eta>.npz
-# (np.savez_compressed):
-#   i       neuron of each spike, in time order (uint16; E cells
-#           0 .. NE-1, then I cells NE .. N-1)
-#   counts  number of spikes in each time step (uint16): spike times are on
-#           the dt grid (start of the step), so the step of every spike is
-#           np.repeat(np.arange(len(counts)), counts)
-#   and the parameters of the run (g, eta, N, NE, dt, simtime, n_seed, ...),
-#   the in-degree of every neuron (indegree_E, indegree_I, uint16) and the
-#   shortest ISI of the run in time steps (min_isi_steps).
-#
-# Runs already stored are skipped, so an interrupted grid is resumed by
-# running the script again. At the end, data/grid_D<D>/summary.csv lists the
-# mean E and I rates of every run.
-#
-# Run from the repository root:
-#   python sync_reg_toolbox/network/grid.py [options]
-# with the options
-#   (none)          full grid, D = 2 ms, in data/grid_D2
-#   --delay 1.5     D = 1.5 ms, in data/grid_D1.5
-#   --jobs 4        4 runs in parallel
-#   --help          simulation time, seed, ...
-#
-# load_run returns a stored run as the plain data of
-# network.brian_data.brunel_data, which the functions in measures/ take:
-#   from sync_reg_toolbox.network.grid import load_run
-#   data = load_run('data/grid_D2/g6.0_eta1.8.npz')
-# regime_run(name) is a reference simulation (REGIMES of run_brunel.py),
-# in the same form. Each is simulated once and stored in
-# data/reference/<name>.npz (same format); later calls load it. With the
-# option --reference, the script runs only the four reference simulations.
+"""
+The (g, eta) grid of the Brunel network
+=======================================
+
+Grid of (g, eta) simulations of the Brunel network (run_brunel.py),
+covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, ..., 8
+and eta = 0.2, 0.4, ..., 4 (20 x 20 runs). Every run uses the same network
+(same seed: same synapses and initial potentials); all other parameters
+are the defaults of run_brunel (N = 12500, 5.5 s, dt = 0.1 ms, J = 0.1 mV),
+with D = 2 ms, the delay of Brunel (2000), Fig. 2C, unless --delay says
+otherwise.
+
+The spikes of each run are stored in data/grid_D<D>/g<g>_eta<eta>.npz
+(np.savez_compressed):
+  i       neuron of each spike, in time order (uint16; E cells
+          0 .. NE-1, then I cells NE .. N-1)
+  counts  number of spikes in each time step (uint16): spike times are on
+          the dt grid (start of the step), so the step of every spike is
+          np.repeat(np.arange(len(counts)), counts)
+  and the parameters of the run (g, eta, N, NE, dt, simtime, n_seed, ...),
+  the in-degree of every neuron (indegree_E, indegree_I, uint16) and the
+  shortest ISI of the run in time steps (min_isi_steps).
+
+Runs already stored are skipped, so an interrupted grid is resumed by
+running the script again. At the end, data/grid_D<D>/summary.csv lists the
+mean E and I rates of every run.
+
+Run from the repository root:
+  python sync_reg_toolbox/network/grid.py [options]
+with the options
+  (none)          full grid, D = 2 ms, in data/grid_D2
+  --delay 1.5     D = 1.5 ms, in data/grid_D1.5
+  --jobs 4        4 runs in parallel
+  --help          simulation time, seed, ...
+
+load_run returns a stored run as the plain data of
+network.brian_data.brunel_data, which the functions in measures/ take:
+  from sync_reg_toolbox.network.grid import load_run
+  data = load_run('data/grid_D2/g6.0_eta1.8.npz')
+regime_run(name) is a reference simulation (REGIMES of run_brunel.py),
+in the same form. Each is simulated once and stored in
+data/reference/<name>.npz (same format); later calls load it. With the
+option --reference, the script runs only the four reference simulations.
+"""
 
 import argparse
 import csv
@@ -200,7 +205,7 @@ def load_run(path):
                 J=float(data['J_mV']), D=float(data['D_ms'])*1e-3,
                 CE=int(data['CE']), CI=int(data['CI']),
                 n_seed=int(data['n_seed']),
-                simulator=str(data.get('simulator', 'nest')))
+                simulator=str(data['simulator']))
 
 
 def run_one(args):

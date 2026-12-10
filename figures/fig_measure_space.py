@@ -22,8 +22,8 @@
 #   AR  asynchronous regular     triangles
 #   SI  synchronous irregular    squares
 #   SR  synchronous regular      diamonds
-#   *   transitional: within EDGE grid steps of a run of another regime,
-#       faded (STAR_ALPHA; 0 leaves them out)
+#   *   transitional: within TRANSITION_STEPS grid steps of a run of
+#       another regime, faded (STAR_ALPHA; 0 leaves them out)
 # with the regime of its point of the (g, eta) plane, from the borders of
 # fig_grid_regimes.py (no thresholds on these measures). The color is the
 # oscillatory power of the network rate. The dashed outlines surround the
@@ -70,7 +70,7 @@ from scipy.spatial import ConvexHull
 
 import fig_grid_regimes as gg
 import grid_metrics as gr
-from settings import (COLORS, DELTA_SWEEP, GRID_DIR, N_PAIRS, SEED,
+from settings import (COLORS, DELTA_SWEEP, GRID_DIR, MARKERS, N_PAIRS, SEED,
                       STTC_DELTA, T_START, panel_labels, phase_band, save,
                       simulate, style)
 
@@ -79,14 +79,13 @@ DELTAS = (1e-3, 2e-3, 5e-3)   # s, STTC windows of the rows (STTC_DELTA
 STTC_CSV = os.path.join(GRID_DIR, 'sttc_delta.csv')
 TERMS = ('SI', 'AI')       # reference simulations whose STTC terms are
                            # shown (G)
-EDGE = 1.0                 # grid steps: closer to another regime is
+TRANSITION_STEPS = 1.0     # grid steps: closer to another regime is
                            # transitional
 STAR_ALPHA = 0.2           # opacity of the transitional runs (0: hidden)
 PAD = 0.03                 # widening of the outlines (axes fraction)
 REGULARITY = {'cv2': r'$\mathrm{CV}_2$',
               'cv': r'$\mathrm{CV}_{\mathrm{ISI}}$'}
 ZOOM = ['AI', 'SI']        # regimes of the zoom panels
-MARKERS = {'AI': 'o', 'AR': '^', 'SI': 's', 'SR': 'D'}
 CMAP = 'viridis'
 ZOOM_TICKS = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2]   # labelled, zoom
 DELTA_SHADES = {1e-3: 0.35, 2e-3: 0.6, 5e-3: 0.95}  # of Reds, in H
@@ -97,8 +96,8 @@ DIFF_BINS = np.linspace(-0.4, 0.6, 51)     # P - T, in H
 
 def regimes(m):
     """Regime of every run (fig_grid_regimes), and whether it is
-    transitional: within EDGE grid steps of a point of another active
-    regime."""
+    transitional: within TRANSITION_STEPS grid steps of a point of another
+    active regime."""
     codes = gg.analyse(m, gg.SIGMA)['codes']
     r, c = gg.pixels(np.column_stack([m['g'], m['eta']]))
     r, c = np.rint(r).astype(int), np.rint(c).astype(int)
@@ -112,7 +111,7 @@ def regimes(m):
         if not other.any():
             continue
         depth = distance_transform_edt(~other)[r, c] / gg.grid_step(m)
-        near |= (own == k) & (depth < EDGE)
+        near |= (own == k) & (depth < TRANSITION_STEPS)
     return np.array(gg.REGIME_NAMES)[own], near
 
 
@@ -135,7 +134,7 @@ def run_sttc(args):
     return row
 
 
-def grid_sttc(m, processes=2):
+def grid_sttc(m, jobs=2):
     """{delta: mean STTC of every run} for DELTAS, from STTC_CSV; the active
     runs it lacks (or all, if a delta is missing) are computed first."""
     fields = ['g', 'eta'] + [column(d) for d in DELTAS]
@@ -153,7 +152,7 @@ def grid_sttc(m, processes=2):
             if rate >= gr.RATE_Q and key(g, eta) not in rows]
     if todo:
         print(f'Mean STTC at {len(DELTAS)} windows for {len(todo)} runs ...')
-        with Pool(processes, maxtasksperchild=1) as pool:
+        with Pool(jobs, maxtasksperchild=1) as pool:
             for row in pool.imap_unordered(run_sttc, todo):
                 rows[key(row['g'], row['eta'])] = row
         with open(STTC_CSV, 'w', newline='') as f:
@@ -358,12 +357,12 @@ if __name__ == '__main__':
                     'of the SI and AI reference simulations')
     parser.add_argument('--regularity', choices=list(REGULARITY),
                         default='cv', help='vertical axis, default cv')
-    parser.add_argument('--processes', type=int, default=2,
-                        help='for the STTC of runs missing from '
-                             'sttc_delta.csv')
+    parser.add_argument('--jobs', type=int, default=2,
+                        help='runs in parallel for the STTC of runs missing '
+                             'from sttc_delta.csv, default 2')
     args = parser.parse_args()
     m = gr.read_metrics()
-    sttc = grid_sttc(m, args.processes)
+    sttc = grid_sttc(m, args.jobs)
     same = np.isfinite(m['sttc'])
     assert np.allclose(sttc[STTC_DELTA][same], m['sttc'][same]), \
         f'{STTC_CSV} does not match the STTC of metrics.csv'

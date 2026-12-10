@@ -241,7 +241,7 @@ def merge_islands(codes, min_px):
                         if sizes[j] < min_px]
         if not regions:
             return codes
-        size, region = min(regions, key=lambda r: r[0])
+        _, region = min(regions, key=lambda r: r[0])
         ring = binary_dilation(region) & ~region
         codes[region] = np.bincount(codes[ring]).argmax()
 
@@ -422,7 +422,7 @@ def gradient_map(ax, fig, b, quiet, vmax, steps):
     draw_lines(ax, strong(b, quiet), quiet, color='w')
 
 
-def plot(m, D, sigma, a):
+def plot(m, D, a):
     quiet, fine, found = a['quiet'], a['fine'], a['found']
     masked = lambda Z: np.where(quiet, np.nan, Z)
 
@@ -495,7 +495,7 @@ if __name__ == '__main__':
     D = gr.grid_delay(args.grid)
     a = analyse(m, args.sigma)
     codes = run_codes(m, a)
-    fig = plot(m, D, args.sigma, a)
+    fig = plot(m, D, a)
 
     print('borders (values on them: median, 10-90%):')
     for axis, b in a['found'].items():

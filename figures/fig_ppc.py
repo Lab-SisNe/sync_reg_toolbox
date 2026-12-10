@@ -117,7 +117,7 @@ def population_signal(data, band):
     """Analytic signal of the spike counts of all the neurons of a run in
     bins of dt from T_START, band-passed in band (as in
     sync_reg_toolbox.measures.PLV.spike_phases_population)."""
-    idx, n, n_steps, _ = spike_samples(data)
+    _, n, n_steps, _ = spike_samples(data)
     counts = np.bincount(n, minlength=n_steps).astype(float)
     return analytic_signal(counts, data['dt'], band)
 

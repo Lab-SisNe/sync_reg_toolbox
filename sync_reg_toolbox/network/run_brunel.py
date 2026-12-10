@@ -1,6 +1,29 @@
-from brian2 import *
-import numpy as np
+"""
+The Brunel (2000) network in Brian 2
+====================================
 
+N leaky integrate-and-fire neurons (80% excitatory) with random
+connectivity (probability epsilon), delta synapses with delay D, relative
+inhibition g and external Poisson drive eta = nu_ext/nu_thr. REGIMES holds
+the four reference points (SR, AR, AI, SI).
+
+Functions
+    run_brunel(g, eta, simtime, N, epsilon, J, D, *, n_seed, ...)
+        one simulation; returns a dict of Brian monitors, synapses and
+        parameters, which network.brian_data.brunel_data turns into the
+        plain arrays the measures take
+    fixed_indegree(n_pre, n_post, C, offset, rng)
+        connections with a fixed in-degree (connectivity='fixed_indegree')
+
+Example
+    from sync_reg_toolbox.network.run_brunel import run_brunel, REGIMES
+    result = run_brunel(**REGIMES['AI'])
+"""
+
+import numpy as np
+from brian2 import (NeuronGroup, PopulationRateMonitor, SpikeMonitor,
+                    Synapses, defaultclock, mV, ms, network_operation, run,
+                    second, seed, start_scope)
 
 # (g, eta, D) of the four reference points, all with D = 2 ms: synchronous
 # regular, asynchronous regular, asynchronous irregular and synchronous
@@ -43,7 +66,6 @@ def fixed_indegree(n_pre, n_post, C, offset, rng, chunk=500):
     i, j = np.concatenate(i), np.concatenate(j)
     order = np.argsort(i, kind='stable')     # by source, then target
     return i[order], j[order]
-
 
 
 def run_brunel(g=5.0, eta=2.0, simtime=5.5*second, N=12500, epsilon=0.1,

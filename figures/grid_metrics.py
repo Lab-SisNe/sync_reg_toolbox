@@ -59,9 +59,6 @@ def metrics_path(grid_dir=GRID_DIR):
     return os.path.join(grid_dir, 'metrics.csv')
 
 
-METRICS_PATH = metrics_path()
-
-
 def run_metrics(path):
     """The measures (FIELDS) of one stored run."""
     from sync_reg_toolbox.measures.CV2 import cv2_population
@@ -111,7 +108,7 @@ def grid_paths(grid_dir=GRID_DIR):
     return [run_path(grid_dir, g, eta) for g in G_VALUES for eta in ETA_VALUES]
 
 
-def compute_metrics(processes=2, grid_dir=GRID_DIR):
+def compute_metrics(jobs=2, grid_dir=GRID_DIR):
     """The measures of every run, written to metrics.csv; only from the
     whole grid, so that the grid figures never read part of it."""
     paths = grid_paths(grid_dir)
@@ -121,7 +118,7 @@ def compute_metrics(processes=2, grid_dir=GRID_DIR):
                            f"grid are not in {grid_dir} (e.g. {missing[0]}); "
                            f"run sync_reg_toolbox/network/grid.py first")
     # a new worker process for every run
-    with Pool(processes, maxtasksperchild=1) as pool:
+    with Pool(jobs, maxtasksperchild=1) as pool:
         rows = []
         for n, row in enumerate(pool.imap_unordered(run_metrics, paths), 1):
             rows.append(row)
@@ -191,12 +188,13 @@ if __name__ == '__main__':
                     'in metrics.csv')
     parser.add_argument('--recompute', action='store_true',
                         help='compute the measures again')
-    parser.add_argument('--processes', type=int, default=2)
+    parser.add_argument('--jobs', type=int, default=2,
+                        help='runs in parallel, default 2')
     parser.add_argument('--grid', default=GRID_DIR,
                         help=f'folder of the grid, default {GRID_DIR}')
     args = parser.parse_args()
     if args.recompute or not os.path.exists(metrics_path(args.grid)):
-        compute_metrics(args.processes, args.grid)
+        compute_metrics(args.jobs, args.grid)
     m = read_metrics(args.grid)
     print(f"{len(m['g'])} runs, D = {grid_delay(args.grid):g} ms, "
           f"{np.sum(m['rate'] < RATE_Q)} quiescent; measures in "
