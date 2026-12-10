@@ -2,8 +2,7 @@
 
 Measures of regularity and synchrony of spiking neurons, each in a short
 NumPy module whose code follows the equations outlined in the chapter *A Practical Guide to Synchrony and Regularity Measures in Spiking
-Neural Networks* (see [About](#about)). Each module opens with a guide to the measure: what it captures, how to call it,
-and what to watch for when interpreting it.
+Neural Networks* (see [About](#about)).
 
 ## Install
 

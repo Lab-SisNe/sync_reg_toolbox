@@ -12,9 +12,8 @@
 #   E  number of pairs N_pairs the mean STTC is taken over
 # L_V and H_S are shown relative to their value on the unperturbed data
 # (X / X_0, top row of A-D), the STTC as its difference from it
-# (STTC - STTC_0, bottom row of A-D, and E): the mean STTC of AI is close
-# to 0, and a ratio to it would swing widely and change sign with small
-# changes of the data.
+# (STTC - STTC_0, bottom row of A-D, and E), since the mean STTC of AI is
+# close to 0.
 #
 # Only the recorded spikes or the analysis are modified. Each perturbation
 # is repeated with N_SEEDS seeds (which spikes are deleted, the jitter,

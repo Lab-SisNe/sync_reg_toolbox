@@ -90,10 +90,9 @@ def run_brunel(g=5.0, eta=2.0, simtime=5.5*second, N=12500, epsilon=0.1,
                neurons of each population in v_populations ('E', 'I'; at
                least one cell each) at the start of every step, as a
                StateMonitor would, into float32 arrays in mV: v_E, v_I,
-               shape (n_cells, n_steps), and their times t_v (s). float32
-               halves the memory of a StateMonitor (all 10000 E cells for
-               5.5 s: 2.2 GB). The cells are wired at random, so the first
-               ones are a random sample.
+               shape (n_cells, n_steps), and their times t_v (s). The
+               cells are wired at random, so the first ones are a random
+               sample.
 
     Returns a dict of Brian monitors, synapses and parameters;
     network.brian_data.brunel_data turns it into the plain arrays the

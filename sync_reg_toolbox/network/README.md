@@ -8,7 +8,7 @@ covering the phase diagram of Brunel (2000), Fig. 2: g = 0.4, 0.8, …, 8
 N_I = 2500), ε = 0.1 (C_E ≈ 1000, C_I ≈ 250), J = 0.1 mV, τ_ref = 2.1 ms,
 dt = 0.1 ms and 5.5 s (0.5 s of warm-up, then 5 s analysed), with D = 2 ms,
 the delay of Brunel's Fig. 2C. Commands run from the repository root.
-`--jobs` runs several at a time:
+`--jobs n` runs n simulations at a time, in parallel (default 1):
 
 ```bash
 micromamba run -p ./.micromamba python sync_reg_toolbox/network/grid.py --jobs 4
@@ -41,10 +41,10 @@ stored, so a measure that needs them
 `g6.0_eta1.8.npz`). `regime_run(name)` returns a reference simulation in
 the same form. Each is simulated once and stored in
 `data/reference/<name>.npz`; later calls, and every figure (`simulate` in
-`figures/settings.py`), load it instead of simulating again (about 1 s
-instead of 1–4 min). A stored reference simulation whose g, η, D, seed or
-duration no longer match `REGIMES` and the settings is simulated again. To
-store the four at once:
+`figures/settings.py`), load it instead of simulating again. A stored
+reference simulation whose g, η, D, seed or duration no longer match
+`REGIMES` and the settings is simulated again. To store the four at once,
+four at a time:
 
 ```bash
 micromamba run -p ./.micromamba python sync_reg_toolbox/network/grid.py --reference --jobs 4
@@ -70,27 +70,29 @@ every run is refused. Every grid script reads the D = 2 ms grid,
 
 ## Regimes from the maps, and the reference points
 
-`figures/fig_grid_regimes.py` finds the regimes empirically, without
-thresholds on the measures: the borders between them are the lines where
-the maps of the measures change fastest. The two maps of each axis (CV2
-and L_V; PLV and spectral entropy) are smoothed over 2 grid steps and
-taken together as a two-color image, and a border is a ridge of its rate
-of change (multichannel edge detection). The borders of an axis cut the
-plane into pieces, and each piece is named by its own values: the pieces
-split in two groups at the widest gap between their medians of the two
-maps, irregular where CV2 is higher, synchronous where PLV is higher (so a
-weak border inside one regime, e.g. between two SR pieces, does not create
-a new region). In each region, the run farthest from every border is
-its most representative example; on the D = 2 ms grid these are the AI,
-AR and SI reference points (for SI, g = 6.4, 6.8 and 7.2 at eta = 3.6 are
-equally far). The SR reference point (g = 3.2, eta = 1.0) lies close to
-the AR border by choice: the cluster states deeper in the SR region
-(g <= 2.4), with their strongly harmonic spectra, are less representative
-of the regime. The four reference points are runs of
-the grid; all four (`REGIMES`) are marked on the map. Panels E and F show how fast the maps
-of each axis change, and G the regimes. The script prints the borders and
-the runs farthest from them. It reads the cached `metrics.csv`; `--sigma`
-changes the smoothing.
+`figures/fig_grid_regimes.py` finds the regimes from the maps of the
+measures, without thresholds: the borders between regimes are the lines
+where the maps change fastest. Regularity is read from the maps of CV2 and
+L_V, synchrony from those of the spectral entropy and of the phase
+locking, measured by the signed square root of the mean PPC of the
+neurons, sgn⟨PPC⟩·√|⟨PPC⟩| (an estimate of the PLV without the bias of
+neurons with few spikes). The two maps of each axis are smoothed over 2
+grid steps and treated as one two-color image, and a border is a ridge of
+its rate of change (multichannel edge detection). The borders of an axis
+cut the (g, η) plane into pieces, and each piece is labelled by its own
+values (irregular where CV2 is higher, synchronous where √⟨PPC⟩ is
+higher), so a weak border inside one regime does not create a new region.
+
+In each region, the run farthest from every border is its most
+representative example. On the D = 2 ms grid these are the AI, AR and SI
+reference points (for SI, g = 6.4, 6.8 and 7.2 at η = 3.6 are equally
+far). The SR reference point (g = 3.2, η = 1.0) lies close to the AR
+border by choice: the cluster states deeper in the SR region (g ≤ 2.4),
+with their strongly harmonic spectra, are less representative of the
+regime. The figure marks the four reference points (`REGIMES`) on the
+map of the regimes (panel G); panels E and F show how fast the maps of
+each axis change. The script prints the borders and the runs farthest from
+them. It reads `metrics.csv`; `--sigma` changes the smoothing.
 
 ```bash
 micromamba run -p ./.micromamba python figures/fig_grid_regimes.py
@@ -129,10 +131,10 @@ micromamba run -p ./.micromamba python figures/fig_ppc.py
 
 Each `.npz` (compressed NumPy) holds:
 
-- `i`: neuron of each spike, in time order (uint16; E cells 0 … 9999,
-  then I cells 10000 … 12499)
-- `counts`: number of spikes in each time step of dt (uint16, 55000
-  steps). Spike times are on the dt grid, so the step of every spike is
+- `i`: neuron of each spike, in time order (E cells 0 … 9999, then I
+  cells 10000 … 12499)
+- `counts`: number of spikes in each time step of dt. Spike times are on
+  the dt grid, so the step of every spike is
   `np.repeat(np.arange(len(counts)), counts)` and its time that times dt
 - `indegree_E`, `indegree_I`: number of E and I inputs of every neuron
 - `min_isi_steps`: shortest ISI of the run in steps (≥ 21: none shorter

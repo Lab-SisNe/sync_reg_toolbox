@@ -79,7 +79,7 @@ def brunel_data(result):
         for name in ('E', 'I'):
             S = result['S_' + name]
             data['synapses_' + name] = (np.asarray(S.i), np.asarray(S.j))
-    for key in ('t_v', 'v_E', 'v_I'):      # plain arrays already (no copy)
+    for key in ('t_v', 'v_E', 'v_I'):      # plain arrays already
         if key in result:
             data[key] = result[key]
     return data

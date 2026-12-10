@@ -20,11 +20,11 @@ Metric
 
 Computation
     spike_phases_population gives the phase of r_{-i} at the spikes of
-    every neuron i, filtering the rate only once. Band-pass and Hilbert
-    transform are linear, so the analytic signal of r_{-i} is z - z_i, with
-    z that of the whole rate and z_i(t) = sum_k h(t - t_ik) the
-    contribution of neuron i, h the response of the filters to one spike
-    (analytic_kernel); z_i is only needed at i's own spikes. The PPC
+    every neuron i from the filtered rate of the whole population. Band-pass
+    and Hilbert transform are linear, so the analytic signal of r_{-i} is
+    z - z_i, with z that of the whole rate and z_i(t) = sum_k h(t - t_ik)
+    the contribution of neuron i, h the response of the filters to one
+    spike (analytic_kernel); z_i is only needed at i's own spikes. The PPC
     (PPC.py) takes the same phases.
 
 Functions

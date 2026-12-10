@@ -120,7 +120,7 @@ def compute_metrics(processes=2, grid_dir=GRID_DIR):
         raise RuntimeError(f"{len(missing)} of the {len(paths)} runs of the "
                            f"grid are not in {grid_dir} (e.g. {missing[0]}); "
                            f"run sync_reg_toolbox/network/grid.py first")
-    # a fresh worker per run: a run of high rate takes up to 3.5 GB
+    # a new worker process for every run
     with Pool(processes, maxtasksperchild=1) as pool:
         rows = []
         for n, row in enumerate(pool.imap_unordered(run_metrics, paths), 1):

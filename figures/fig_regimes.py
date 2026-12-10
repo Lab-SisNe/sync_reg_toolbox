@@ -3,9 +3,8 @@
 # regime:
 #   A  spike raster of the first 100 excitatory neurons
 #   B  rate of the excitatory population, in bins of dt (light) and of
-#      1 ms (dark); in SR the dark one in bins of 0.5 ms: the period of its
-#      rhythm, ~2.1 ms, is about two bins of 1 ms, so the rate in 1 ms bins
-#      alternates between high and low bins (a zig-zag, not the rhythm)
+#      1 ms (dark); in SR the dark one in bins of 0.5 ms, several per period
+#      of its ~2.1 ms rhythm
 #   C  histogram of the interspike intervals of all excitatory neurons
 #   D  power spectral density of the excitatory rate (bins of dt)
 # Spikes from T_START on; the raster and rate windows start at

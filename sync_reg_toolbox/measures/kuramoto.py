@@ -35,8 +35,7 @@ Notes
     phases are built from all the spikes in trains, also those outside
     [t_start, t_end); the window only sets where rho(t) is averaged. Before
     its first spike and from its last one a neuron has no phase and is left
-    out: N(t) counts the neurons with a phase at t. (Holding the phase at 0
-    there would point every such neuron the same way and fake synchrony.)
+    out: N(t) counts the neurons with a phase at t.
 
     Keep the window a few mean interspike intervals from both ends of the
     recording: just after the start, the neurons with a phase are those

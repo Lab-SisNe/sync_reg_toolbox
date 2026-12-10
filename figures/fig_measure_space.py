@@ -28,9 +28,7 @@
 # fig_grid_regimes.py (no thresholds on these measures). The color is the
 # oscillatory power of the network rate. The dashed outlines surround the
 # runs of each regime that are not transitional (their convex hull,
-# widened by PAD); they are drawn from the runs, not fitted confidence
-# regions or phase boundaries. Quiescent runs have no ISIs and are left
-# out.
+# widened by PAD). Quiescent runs have no ISIs and are left out.
 #
 # The measures of every run are those of grid_metrics.py: the mean STTC of
 # pairs of excitatory neurons (window STTC_DELTA), the mean CV_ISI or CV2,
@@ -38,10 +36,11 @@
 # that lies in the band around its dominant frequency. The mean STTC at the
 # other windows of DELTAS, with the same pairs, is read from
 # GRID_DIR/sttc_delta.csv (computed first for the runs it lacks). The
-# regimes come from CV2, L_V, PLV and spectral entropy (fig_grid_regimes);
-# CV_ISI goes with CV2 and L_V, and the oscillatory power with PLV and
-# spectral entropy, so their separation of the regimes is not an
-# independent test of the classification; the STTC is not used in it.
+# regimes come from CV2, L_V, the signed square root of the mean PPC and
+# the spectral entropy (fig_grid_regimes), not from the STTC. CV_ISI
+# measures regularity like CV2 and L_V, and the oscillatory power
+# synchrony like the other two, so the regimes are expected to separate
+# along them.
 #
 # Why the STTC of SI is negative at 5 ms (G, H): a spike of the SI rhythm
 # (period ~7 ms) falls in a volley, and a neuron fires in about one cycle

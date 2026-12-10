@@ -44,8 +44,8 @@ GRID_DIR = 'data/grid_D2'  # grid of the grid figures
 # --- analysis ---------------------------------------------------------------
 T_START = 0.5              # s, initial transient left out of every analysis
 # Every PSD is that of a rate sampled every dt = 0.1 ms, the simulation step
-# (Nyquist frequency 5 kHz), never of a rate in 1 ms bins (Nyquist 500 Hz,
-# below the ~476 Hz of SR and the ~950 Hz rhythms of g < 3)
+# (Nyquist frequency 5 kHz), so that the fast rhythms of SR (up to 3.5 kHz)
+# are resolved
 SEGMENT = 0.5              # s, Welch segment of every PSD (2 Hz resolution)
 PSD_F_MAX = 2000           # Hz, upper limit of the frequency axis of the PSDs
 F_PEAK_RANGE = (5, 3500)   # Hz, where the dominant frequency is looked for: the

@@ -61,7 +61,7 @@ def analyse(name):
     the filtered spike trains of the E cells that fire ('S')."""
     data = simulate(name, record_v=True, v_fraction=1.0, v_populations=('E',))
     dt, t_end = data['dt'], data['t_end']
-    v = data['v_E'][:, int(np.searchsorted(data['t_v'], T_START)):]   # a view
+    v = data['v_E'][:, int(np.searchsorted(data['t_v'], T_START)):]   # from T_START
     firing = active_trains(data['trains_E'], T_START, t_end, dt)
     rate = sum(len(ts) for ts in data['trains_E']) / len(data['trains_E']) \
         / t_end

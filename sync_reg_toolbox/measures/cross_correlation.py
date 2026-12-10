@@ -110,9 +110,8 @@ def cross_correlogram_pairs(trains, bin_size, max_lag, t_start, t_end,
 
     normalize : divide every R_ij by <nu_i nu_j> (1 - |tau|/T), the level of
                 independent trains averaged over the drawn pairs, so that
-                R.mean(axis=0) = sum R_ij / sum nu_i nu_j. (The mean of each
-                pair's own ratio would be dominated by pairs with few
-                spikes, whose chance coincidences give large ratios.)
+                R.mean(axis=0) = sum R_ij / sum nu_i nu_j, which pairs with
+                few spikes do not dominate
     """
     if t_end <= t_start:
         raise ValueError("t_end must be greater than t_start")

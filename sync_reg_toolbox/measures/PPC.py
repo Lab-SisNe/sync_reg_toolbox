@@ -31,14 +31,13 @@ Metric
 
 Computation
     ppc_population takes the spike phases of PLV.spike_phases_population,
-    which filters the whole rate once and subtracts the contribution of
-    each neuron (see PLV.py). ppc_population_exact follows the definition:
-    for each neuron it builds r_{-i}, filters it and takes its phase at the
-    neuron's spikes, one filtering per neuron. The two differ only because
-    the filtering is not exactly shift-invariant near the ends of the
-    signal (zero-phase padding, FFT-based Hilbert transform); spikes within
-    `edge` of the ends are left out, and the PPC values differ by less than
-    1e-6 for recordings of 20 s and about 1e-5 for 1 s.
+    which filters the whole rate and subtracts the contribution of each
+    neuron (see PLV.py). ppc_population_exact follows the definition: for
+    each neuron it builds r_{-i}, filters it and takes its phase at the
+    neuron's spikes. The two differ only because the filtering is not
+    exactly shift-invariant near the ends of the signal (zero-phase
+    padding, FFT-based Hilbert transform), and spikes within `edge` of the
+    ends are left out.
 
 Functions
     ppc_spikes(phases)
@@ -130,8 +129,7 @@ def ppc_population_exact(trains, dt, t_start, t_end, freq_band, edge=0.1,
     """PPC of every neuron from the definition: for each neuron i, the rate
     of the other neurons r_{-i} is band-passed in freq_band and its phase
     taken at i's spikes in [t_start + edge, t_end - edge). Gives the values
-    of ppc_population up to filter edge effects (see Computation), with one
-    filtering per neuron."""
+    of ppc_population up to filter edge effects (see Computation)."""
     k0, n_steps, e = _steps(dt, t_start, t_end, edge)
     steps = []                               # sample of each spike, per neuron
     for ts in trains:

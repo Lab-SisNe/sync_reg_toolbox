@@ -42,9 +42,8 @@
 #    frequency. A region smaller than MIN_AREA grid steps squared (a sliver
 #    where borders of the two axes nearly meet) joins the neighbouring
 #    regime it shares the longest border with.
-# SIGMA sets the scale of the borders: with less smoothing the weak border
-# of the SI corner breaks into noise, with more the borders move towards
-# the middle of the broad ramps (CV2 and LV rise steadily from g ~ 3.5).
+# SIGMA sets the scale of the borders: with less smoothing weak borders
+# break into noise, with more they move towards the middle of broad ramps.
 #
 # Reference points: in each region, the run of the grid farthest from every
 # border of the region (and from the edges of the plane) is its most

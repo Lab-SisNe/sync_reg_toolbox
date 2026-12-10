@@ -25,8 +25,7 @@ Computation on the simulation grid
         d_vR^2 = (1 - a^2)/2 sum_j (f_A,j - f_B,j)^2,   a = exp(-dt/tau),
     with f_j = a f_(j-1) + (spikes at step j), a recursive filter
     (scipy.signal.lfilter). This is exact, not a Riemann sum, so it holds
-    for tau down to dt, and it equals van_rossum(..., t_end). It costs
-    O(steps) instead of O(n_A n_B), which matters at high rates.
+    for tau down to dt, and it equals van_rossum(..., t_end).
 
 Shift-normalized distance
     The raw distance grows with the spike counts. van_rossum_shift_pairs

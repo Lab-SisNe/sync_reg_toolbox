@@ -14,9 +14,8 @@ Computation
     For spikes, u_i is the spike train of neuron i filtered by the Gaussian
     kernel of pop_rate_kernel (so u_bar is the kernel rate r_h), sampled
     every dt. synchrony_index gives the same value as
-    synchrony_index_signals on the array of all u_i, but builds it block
-    neurons at a time, adding up sum_i u_i and sum_i var_t[u_i], so that
-    the (N, n_samples) array is never stored.
+    synchrony_index_signals on the array of all u_i; it builds the u_i in
+    blocks of neurons and adds up sum_i u_i and sum_i var_t[u_i].
 
 Functions
     synchrony_index_signals(u)
@@ -64,8 +63,7 @@ from sync_reg_toolbox.helpers.trains import flatten
 def synchrony_index_signals(u, block=500):
     """chi of N signals u, an array of shape (N, n_samples) on a common
     time grid. Independent signals of equal variance give chi^2 = 1/N.
-    NaN if no signal varies. The signals are taken block at a time (in
-    float64), so that a large float32 u is never copied whole."""
+    NaN if no signal varies. The signals are taken in blocks of rows."""
     u = np.asarray(u)
     N = u.shape[0]
     total = np.zeros(u.shape[1])             # sum_i u_i(t)

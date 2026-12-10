@@ -8,12 +8,11 @@
 # band-passed in f_peak +- 20% (PHASE_BAND) around the peak of the PSD of the
 # rate r(t) (settings; 0 = peak of the filtered rate).
 #
-# (A) PSD of r(t); shaded: the band of each regime. SR is a control: its
-#     rhythm, of period about D, is faster than the neurons fire (each fires
-#     every other cycle, in one of two clusters), so a band at the
-#     subharmonic would split the clusters and give a low PPC; at f_peak the
-#     PPC is close to 1. AR has no rhythm: its f_peak is the top of a
-#     broad bump of the PSD, and its PPC is close to 0.
+# (A) PSD of r(t); shaded: the band of each regime. In SR the rhythm, of
+#     period about D, is faster than the neurons fire: each fires every
+#     other cycle, in one of two clusters, and its PPC at f_peak is close
+#     to 1. AR has no rhythm: its f_peak is the top of a broad bump of the
+#     PSD, and its PPC is close to 0.
 # (B) Phase histogram of all the spikes of the network.
 # (C) Distribution across neurons of PPC_i (0 without locking: the PPC has
 #     no bias). Legend: median and, in parentheses, fraction of neurons
@@ -27,15 +26,13 @@
 # (E) Fraction of neurons significantly locked in the data and in two
 #     surrogates where the spikes keep no relation to the rhythm, with the
 #     same Rayleigh test: (i) every SURROGATE_SEGMENT of every train is
-#     shifted circularly, within the segment, by its own random amount (one
-#     shift of the whole train would only move the preferred phase of a
-#     neuron locked to a steady rhythm); (ii) the phases of the spikes are
-#     taken in the rate of an independent realization of the same regime
-#     (seed INDEPENDENT_SEED: other synapses, initial potentials and
-#     external input). A calibrated test gives P_LOCK (dashed). With a
-#     steady rhythm and regular neurons (SR), the spikes of one segment or
-#     of the whole run stay at a fixed phase of any rhythm of that period,
-#     so neither surrogate can remove the locking there.
+#     shifted circularly, within the segment, by its own random amount;
+#     (ii) the phases of the spikes are taken in the rate of an independent
+#     realization of the same regime (seed INDEPENDENT_SEED: other
+#     synapses, initial potentials and external input). A calibrated test
+#     gives P_LOCK (dashed). In SR, regular neurons stay at a fixed phase of
+#     any rhythm of the same period, so neither surrogate removes the
+#     locking there.
 #
 # Run from the repository root:
 #   python figures/fig_ppc.py
